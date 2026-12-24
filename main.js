@@ -29,7 +29,7 @@ function piano() { if (!me?.out || S.over || S.t > ROUND - 4 || S.t < (me.pianoA
 // ---------- rounds ----------
 const clean = s => String(s ?? '').replace(/[^\p{L}\p{N}\p{Emoji_Presentation} _.'-]/gu, '').trim().slice(0, 14) || 'Mystery Thief';
 const fill = ps => { while (ps.length < MAXP) ps.push(makeBot('b' + Math.random().toString(36).slice(2, 7), ps)); return ps; };
-function begin(lvl, seed, players) { S = newWorld(lvl, seed, players); for (const p of players) { delete p.fl; delete p.rope; p.lost = 0; } enter(); }
+function begin(lvl, seed, players) { S = newWorld(lvl, seed, players, clamp((5 - lvlOf(prof.xp)) / 4, 0, 1)); for (const p of players) { delete p.fl; delete p.rope; p.lost = 0; } enter(); }
 function enter() {
   round++; tipT = 0; view.load(S, me?.id); sentL.clear(); sentB = []; votes = {}; myVote = -1; nextAt = 0; $('over').hidden = true; $('feed').textContent = ''; evacShown = 0; snd.speed = 0; tagEls.forEach(t => t.hidden = true); dist = 0; lastTick = 9; jobs = [...JOBS].sort(() => Math.random() - .5).slice(0, 3).map(([k, of, s]) => ({ k, of, s, n: 0 })); chain = { n: 0, k: '', t: 0, best: 0 }; drawJobs(); if (me) me.pianoAt = 0;
   view.c.look = null; view.c.cut = !playing; if (playing) { const L = LEVELS[S.lvl]; big(L.n, L.tag, 3.2); }

@@ -22,6 +22,8 @@ for (let lvl = 0; lvl < LEVELS.length; lvl++) {
 }
 // ---- nobody starts a round staring at a wall
 { let min = 99, n = 0, sum = 0; for (let i = 0; i < 18; i++) { const S = newWorld(i % LEVELS.length, 500 + i, Array.from({ length: 8 }, (_, j) => makeBot('b' + j))); for (const p of S.players) { const h = cast(S.E, p.x, p.y + 1.2, p.z, -Math.sin(p.yaw), 0, -Math.cos(p.yaw), 40), d = h ? h.t : 40; min = Math.min(min, d); sum += d; n++; } } console.log('view at spawn: shortest', min.toFixed(1), 'm, average', (sum / n).toFixed(1), 'm'); assert(min > 3, 'spawn view is open'); }
+// ---- bots go easy on new players
+if (N) { const avg = ease => { let sum = 0; for (let l = 0; l < LEVELS.length; l++) { const ps = []; for (let i = 0; i < 8; i++) ps.push(makeBot('b' + i, ps)); const S = newWorld(l, 77 + l, ps, ease); while (!S.over) { stepWorld(S, 1 / 60); if (!S.over) S.ev.length = 0; for (const p of ps) p.fx.length = 0; } sum += Math.max(...ps.map(p => p.bank)); } return sum / LEVELS.length | 0; }, hard = avg(0), easy = avg(1); console.log('winning bot, level 5+: $' + hard + ', level 1: $' + easy); assert(easy < hard * .8 && easy > 8000, 'easy bots are easier but still play'); }
 // ---- one full round of every twist
 for (const [i, k] of (N ? Object.keys(TWISTS) : []).entries()) {
   let seed = 1; while (twistOf(seed) !== k) seed++; const ps = Array.from({ length: 8 }, (_, j) => makeBot('b' + j)), S = newWorld(i % LEVELS.length, seed, ps); for (let q = 0; !S.over && q < 60 * 130; q++) { stepWorld(S, 1 / 60); if (!S.over) S.ev.length = 0; for (const p of ps) p.fx.length = 0; }

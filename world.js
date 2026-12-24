@@ -7,9 +7,9 @@ const live = S => S.players.filter(p => !p.out);
 const r1 = v => Math.round(v * 100) / 100;
 export const leapMult = t => 1 + 1.5 * clamp((t - EVAC) / (ROUND - EVAC), 0, 1);
 
-export function newWorld(lvl, seed, players) {
+export function newWorld(lvl, seed, players, ease = 0) {
   const m = genMap(lvl, seed), r = rng(seed ^ 0x5bd1), L = LEVELS[lvl];
-  const S = { lvl, seed, m, t: -4, over: 0, players, props: [], loot: [], nid: 1, ev: [], r, ambient: null, cracks: [], nextC: 6, broken: [], drip: 0, boss: null, drops: [], tw: twistOf(seed), bossAt: twistOf(seed) === 'early' ? 5 : 24 + r() * 8, E: { m, props: [], gm: 1, wet: 0, evac: 0 } };
+  const S = { ease, lvl, seed, m, t: -4, over: 0, players, props: [], loot: [], nid: 1, ev: [], r, ambient: null, cracks: [], nextC: 6, broken: [], drip: 0, boss: null, drops: [], tw: twistOf(seed), bossAt: twistOf(seed) === 'early' ? 5 : 24 + r() * 8, E: { m, props: [], gm: 1, wet: 0, evac: 0 } };
   setTilt(S.E, 0); S.E.props = S.props; for (const b of m.boxes) if (b.cut) { b.log = 1; S.broken.push(b.id); }
   for (let tries = 0; S.props.length < Math.min(120, m.solid.length * .8) && tries < 1200; tries++) {
     const k = L.props[r() * L.props.length | 0], P = PROPS[k], c = cellPos(m, m.solid[r() * m.solid.length | 0]), turn = r() < .5 && P.w !== P.d;
@@ -30,7 +30,7 @@ export function spawn(S, p) {
     for (let i = 0; i < 16; i++) { const a = a0 + i * Math.PI / 8, h = cast(S.E, q[0], q[1] + 1.3, q[2], -Math.sin(a), 0, -Math.cos(a), 40), d = h ? h.t : 40; if (d > far + .5) { far = d; yaw = a; c = q; } }
   }
   Object.assign(p, newPlayer(p.id, p.n, p.skin, p.bot), { x: c[0], y: c[1] + .1, z: c[2], yaw });
-  p.remote = keep; p.h_ = null; p.nextDrop = 0; if (keep) { p.tx = p.x; p.ty = p.y; p.tz = p.z; p.tyaw = p.yaw; } if (p.bot) { p.sk = .8 + r() * .16; p.ai = { greed: 2 + r() * 6 | 0, nerve: 3 + r() * 36, mean: r(), re: 0, still: 0 }; }
+  p.remote = keep; p.h_ = null; p.nextDrop = 0; if (keep) { p.tx = p.x; p.ty = p.y; p.tz = p.z; p.tyaw = p.yaw; } if (p.bot) { p.sk = .8 + r() * .16 - S.ease * .24; p.ai = { greed: 2 - S.ease + r() * (6 - 3 * S.ease) | 0, nerve: 3 + r() * 36, mean: r() * (1 - S.ease * .6), re: 0, still: 0 }; }
 }
 export function spawnLoot(S, i, x, y, z, v) {
   const { r, m } = S, pool = LEVELS[S.lvl].loot; if (i === undefined) { const a = pool[r() * pool.length | 0], b = pool[r() * pool.length | 0]; i = r() < .5 && ITEMS[a].v > ITEMS[b].v ? b : a; }
@@ -80,7 +80,7 @@ function boom(S, x, y, z, by) {
   if (S.boss && Math.hypot(S.boss.x - x, S.boss.y + 1.5 - y, S.boss.z - z) < 5.5) hitBoss(S, by);
   const ids = []; near(S.m, x - 3.4, y - 3.4, z - 3.4, x + 3.4, y + 3.4, z + 3.4, b => { if (b.br && b.k !== 'facade' && Math.hypot(b.x - x, b.y - y, b.z - z) < 3.3) ids.push(b.id); }); smash(S, ids, 'boom', x, y, z);
 }
-function bank(S, p, items, combo, mult = 1) { const got = Math.round(items.reduce((a, i) => a + ITEMS[i].v, 0) * comboOf(combo) * mult * (S.tw === 'gold' ? 2 : 1)); p.bank += got; p.s.items += items.length; p.s.best = Math.max(p.s.best, got); return got; }
+function bank(S, p, items, combo, mult = 1) { const got = Math.round(items.reduce((a, i) => a + ITEMS[i].v, 0) * comboOf(combo) * mult * (S.tw === 'gold' ? 2 : 1) * (p.bot ? 1 - .55 * S.ease : 1)); p.bank += got; p.s.items += items.length; p.s.best = Math.max(p.s.best, got); return got; }
 export function throwTop(S, p, dx, dy, dz) { // world direction
   if (p.out || p.stun > 0 || !p.st.length || S.t < 0) return; const l0 = Math.hypot(dx, dy, dz) || 1, i = p.st.pop(), v = 17; dx /= l0; dy /= l0; dz /= l0;
   const [vx, vy] = W2L(S, dx * v + p.vx * .6, dy * v + 2.2 + p.vy * .3), [ox, oy] = W2L(S, dx * .7, dy * .7 + 1.45), l = spawnLoot(S, i, p.x + ox, p.y + oy, p.z + dz * .7, [vx, vy, dz * v + p.vz * .6]);
@@ -248,11 +248,13 @@ function flood(S, from) { // cheapest way from here to every room, given what is
 export function botThink(S, p, dt) {
   const a = p.ai, { m, E, r } = S, inp = { mx: 0, mz: 0, hold: true, jump: false, dash: false, crouch: false, hook: false, hookHold: true };
   const bo = S.boss; if (bo && bo.tgt === p.id && bo.stun <= 0 && p.st.length && Math.hypot(bo.x - p.x, bo.y - p.y, bo.z - p.z) < 7 && p.stun <= 0 && r() < dt * .9) { const [ex, ey] = L2W(S, bo.x - p.x, bo.y - p.y); throwTop(S, p, ex, ey + .4, bo.z - p.z); }
+  if (p.bank > (a.had || 0)) { a.nap = 9 * S.ease; a.had = p.bank; } // against new players, bots stop for a victory dance after every haul
+  if (a.nap > 0 && S.t < EVAC && p.stun <= 0) { a.nap -= dt; a.still = 0; p.yaw += dt * 7; inp.jump = p.on > 0 && r() < dt * 2; return inp; }
   if (p.stun > 0 || p.man || p.zip) return inp; const cx = p.x - E.s * .9, cy = p.y + E.c * .9, here = cellAt(m, cx, cy, p.z); a.re -= dt; a.jc = (a.jc || 0) - dt; a.pan = Math.max(0, (a.pan || 0) - dt); a.still += dt;
   if (a.re <= 0 || (a.lid && !S.loot.some(l => l.id === a.lid))) {
     a.re = .8 + r() * .7; a.lid = 0; const F = flood(S, here); let g = null; a.exit = 0;
     if (S.t > EVAC + a.nerve) { let bd = 1e9; for (let c = 0; c < F.d.length; c++) { const i = c % m.nx, k = (c / m.nx | 0) % m.nz, q = cellPos(m, c); for (const [ok, x, z] of [[i === m.nx - 1, m.X + 4, q[2]], [k === 0, q[0], -4], [k === m.nz - 1, q[0], m.Z + 4]]) if (ok && F.d[c] < bd) { bd = F.d[c]; g = { x, y: q[1] + 1.2, z, c }; } } a.exit = 1; }
-    else if (p.st.length >= a.greed || value(p) > 22000 || (p.fuse > 0 && p.fuse < 6)) { let bd = 1e9; for (const h of m.chutes) if (F.d[h.c] < bd) { bd = F.d[h.c]; g = h; } }
+    else if (p.st.length >= a.greed || value(p) > 22000 - 14000 * S.ease || (p.fuse > 0 && p.fuse < 6)) { let bd = 1e9; for (const h of m.chutes) if (F.d[h.c] < bd) { bd = F.d[h.c]; g = h; } }
     else { let bs = -1; for (const l of S.loot) { const c = cellAt(m, l.x, l.y, l.z); if (F.d[c] > 1e8) continue; const sc = ((ITEMS[l.i].v || 3000) + 400) / (F.d[c] * 4 + Math.hypot(l.x - p.x, l.z - p.z) * .4 + 3) * (.6 + r() * .8); if (sc > bs) { bs = sc; g = l; a.lid = l.id; } } }
     a.goal = g; a.path = null; if (g) { let c = g.c ?? cellAt(m, g.x, g.y, g.z), n = 0; const path = []; while (c !== here && c >= 0 && n++ < 99) { path.push(c); c = F.prev[c]; } if (c === here) a.path = path; }
   }
