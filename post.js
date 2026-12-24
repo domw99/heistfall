@@ -23,6 +23,7 @@ export class Post {
       if(sp>.35){float a=atan(d.y,d.x*asp)*11.,i=floor(a),n=h2(vec2(i,floor(t*12.)*7.3)),w=abs(fract(a)-.5)*2.;float q=smoothstep(0.,.03,(r-(.5+.42*n))*.9-w*.55)*step(.45,n*1.6);c=mix(c,vec3(1.,.97,.88),q*min(.75,(sp-.35)*1.3));} // drawn wedges, like a comic: they grow with speed and redraw 12 times a second
       float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.16);c=mix(c,c*c*(3.-2.*c),.18);if(ink>0.)c=mix(c,vec3(.075,.045,.11),line()*ink);c*=tint;c*=1.-vig*smoothstep(.45,1.15,r);c=mix(c,vec3(.75,.05,.04),hurt*.55*smoothstep(.25,.95,r));gl_FragColor=vec4(c+(h2(u+fract(t))-.5)*.012,1.);}`, { toneMapped: true });
     this.uniforms = this.fin.uniforms; const gl = this.g = r.getContext(); this.tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.wait = []; this.hist = []; this.hold = 0;
+    r.domElement.addEventListener('webglcontextrestored', () => { this.tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.wait = []; this.hist = []; }); // after a driver reset the old timers are gone
   }
   size(w, h, samples, bloom) { // w and h in real pixels
     this.free(); this.w = w; this.h = h; this.rt = new THREE.WebGLRenderTarget(w, h, { ...small, depthBuffer: true, samples }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType); this.mips = []; if (bloom) for (let i = 0, a = w, b = h; i < MIPS; i++) this.mips.push(new THREE.WebGLRenderTarget(a = Math.max(2, a >> (i ? 1 : 2)), b = Math.max(2, b >> (i ? 1 : 2)), small)); this.uniforms.asp.value = w / h; this.area();
