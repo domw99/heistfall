@@ -10,6 +10,7 @@ import { B, G, clamp, EYE } from './physics.js';
 import { surfaces, posters, softDot, smokePuff, tex } from './tex.js';
 import { buildEnv, TIMES } from './env.js';
 import { kitMaterial, merge, box as kbox, cyl, ringg, pill } from './kit.js';
+import * as PH from './physics.js';
 import * as OBJ from './objects.js';
 const { itemGeo, propGeo } = OBJ;
 import * as CHR from './characters.js';
@@ -229,16 +230,17 @@ export class View {
     ch.root.visible = true; ch.root.position.copy(f.p); ch.root.rotation.set(0, Math.atan2(-out.x, -out.z), Math.sin(t * 1.5) * .1); ch.update(dt, { speed: 0, vy: out.y, pose: f.p.y > .2 ? 'para' : 'cheer', side: 1, t }); this.stack(ch, { st: [] });
   }
   camera(dt, t, me, fp, o) {
-    const { cam, c, S, sh } = this, m = S.m; sh.tr = Math.max(0, sh.tr - dt * 1.5); const q = sh.tr ** 2 * (o.calm ? .35 : 1), n = (a, b) => Math.sin(t * a + b) * Math.sin(t * a * 1.7 + b * 3);
+    const { cam, c, S, sh } = this, m = S.m; sh.tr = Math.max(0, sh.tr - dt * 1.5); const q = sh.tr ** 2 * (o.calm ? .2 : .55), n = (a, b) => Math.sin(t * a + b) * Math.sin(t * a * 1.7 + b * 3);
     if (this.arms) this.arms.root.visible = !!fp;
     if (fp) {
       if (!this.arms || this.arms.skin !== me.skin) { if (this.arms) cam.remove(this.arms.root); this.arms = new Arms(me.skin); this.arms.skin = me.skin; this.arms.root.traverse(a => { if (a.isMesh) { a.material = armMat; a.castShadow = false; a.frustumCulled = false; } }); cam.add(this.arms.root); this.ap = ''; this.at0 = 0; }
       const hs = Math.hypot(me.vx, me.vz), low = me.pose === 'slide' ? .78 : o.crouch && me.on ? 1.05 : me.pose === 'mantle' ? 1.35 : EYE, sw = o.calm ? .35 : 1; c.eye = damp(c.eye, low, 13, dt);
       c.dv += (-c.dip * 190 - c.dv * 17) * dt; c.dip = clamp(c.dip + c.dv * dt, -.55, .25); if (me.pose === 'ground' && hs > 1) c.bob += dt * (5.4 + hs * .95); const ba = me.pose === 'ground' ? Math.min(1, hs / 8) : me.pose === 'wallrun' ? .8 : 0; if (me.pose === 'wallrun') c.bob += dt * 15; c.ba = damp(c.ba || 0, ba * sw, 9, dt);
-      const side = o.mx || 0, roll = me.pose === 'wallrun' ? me.side * .21 : me.pose === 'slide' ? .055 : me.zip ? Math.sin(t * 3) * .05 : -side * .022; c.roll = damp(c.roll, roll * sw, 8, dt); c.pit = damp(c.pit, me.man ? -.2 * sw : me.climb > 0 ? .12 : 0, 11, dt); if (me.roll > 0 && !c.fl) c.fl = 1e-3; if (c.fl) { c.fl += dt / .46; if (c.fl >= 1) c.fl = 0; } const fl = c.fl && !o.calm ? c.fl * c.fl * (3 - 2 * c.fl) * Math.PI * 2 : 0;
-      this.world(me.x, me.y, me.z, cam.position); cam.position.y += c.eye + me.oy + c.dip + Math.sin(c.bob * 2) * .042 * c.ba - (fl ? Math.sin(fl / 2) * .75 : 0); const bx = Math.cos(c.bob) * .03 * c.ba; cam.position.x += Math.cos(me.yaw) * bx + me.ox; cam.position.z += me.oz - Math.sin(me.yaw) * bx;
-      cam.rotation.order = 'YXZ'; cam.rotation.set(me.pitch + c.pit + c.dip * .22 - fl + n(31, 1) * q * .09 + (me.stun > 0 ? Math.sin(t * 13) * .12 : 0), me.yaw + n(27, 5) * q * .07, c.roll + Math.cos(c.bob) * .006 * c.ba + n(23, 9) * q * .1 + (me.stun > 0 ? Math.sin(t * 9) * .4 * Math.min(1, me.stun * 2) : 0));
-      const sp3 = Math.hypot(hs, me.vy * .7); c.fov = damp(c.fov, clamp((sp3 - 6) * 1.5, 0, 17) + (me.dash > 0 ? 9 : 0), 7, dt); c.sp = damp(c.sp, clamp((sp3 - 9.2) / 8, 0, 1) + (me.dash > 0 ? .5 : 0), 8, dt); const vf = 2 * Math.atan(Math.tan((this.fov + (o.calm ? 0 : c.fov)) * Math.PI / 360) / Math.max(1.2, cam.aspect)) * 180 / Math.PI; cam.fov = vf; if (this.ap !== me.pose) { this.ap = me.pose; this.at0 = 0; } this.at0 += dt;
+      const side = o.mx || 0, roll = me.pose === 'wallrun' ? me.side * .15 : me.pose === 'slide' ? .055 : me.zip ? Math.sin(t * 3) * .05 : -side * .012; c.roll = damp(c.roll, roll * sw, 8, dt); c.pit = damp(c.pit, me.man ? -.05 * sw : 0, 9, dt); if (me.roll > 0 && !c.fl) c.fl = 1e-3; if (c.fl) { c.fl += dt / .46; if (c.fl >= 1) c.fl = 0; } const fl = Math.sin((c.fl || 0) * Math.PI) ** 2, st = c.st = damp(c.st || 0, me.stun > 0 ? sw : 0, 9, dt);
+      this.world(me.x, me.y, me.z, cam.position); cam.position.y += c.eye + me.oy + c.dip + Math.sin(c.bob * 2) * .03 * c.ba - fl * .6; const bx = Math.cos(c.bob) * .02 * c.ba; cam.position.x += Math.cos(me.yaw) * bx + me.ox; cam.position.z += me.oz - Math.sin(me.yaw) * bx;
+      { const g = this.world(me.x, me.y, me.z, P), E = S.E, ex = cam.position.x - g.x, ey = cam.position.y - g.y, ez = cam.position.z - g.z, d = Math.hypot(ex, ey, ez), h = d > .3 && PH.cast(E, me.x + E.s * -.3, me.y + E.c * .3, me.z, ...(([a, b, z]) => { const l = Math.hypot(a, b, z) || 1; return [(a * E.c - b * E.s) / l, (a * E.s + b * E.c) / l, z / l]; })([ex, ey - .3, ez]), d); if (h && !h.inside && h.t < d - .3 + .12) { const l = Math.hypot(ex, ey - .3, ez), k = Math.max(0, h.t - .12) / l; cam.position.set(g.x + ex * k, g.y + .3 + (ey - .3) * k, g.z + ez * k); } } // the eye never goes through a wall or ceiling
+      cam.rotation.order = 'YXZ'; cam.rotation.set(me.pitch + c.pit + c.dip * .12 - fl * .1 * sw + n(31, 1) * q * .06 + Math.sin(t * 7) * .03 * st, me.yaw + n(27, 5) * q * .045, c.roll + Math.cos(c.bob) * .003 * c.ba + n(23, 9) * q * .06 + fl * .14 * sw + Math.sin(t * 5) * .12 * st);
+      const sp3 = Math.hypot(hs, me.vy * .7); c.fov = damp(c.fov, clamp((sp3 - 7) * 1.1, 0, 9) + (me.dash > 0 ? 4 : 0), 4.5, dt); c.sp = damp(c.sp, clamp((sp3 - 9.2) / 8, 0, 1) + (me.dash > 0 ? .5 : 0), 8, dt); const vf = 2 * Math.atan(Math.tan((this.fov + (o.calm ? 0 : c.fov)) * Math.PI / 360) / Math.max(1.2, cam.aspect)) * 180 / Math.PI; cam.fov = vf; if (this.ap !== me.pose) { this.ap = me.pose; this.at0 = 0; } this.at0 += dt;
       this.arms.update(dt, { speed: hs, vy: me.vy, pose: me.pose, side: me.side || 1, pitch: me.pitch, holding: false, swayX: o.swayX || 0, swayY: o.swayY || 0, t0: this.at0 });
     } else {
       c.sp = damp(c.sp, 0, 5, dt); cam.fov = damp(cam.fov, 58, 4, dt); cam.rotation.order = 'YXZ'; const mid = this.world(m.X / 2, m.Y * .52, m.Z / 2);
