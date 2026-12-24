@@ -86,7 +86,7 @@ export function leap(S, p) {
   if (S.t < EVAC) { // too early: a drone brings you back, minus your things
     const n = p.st.length; spill(S, p, 0); p.st = []; p.fuse = 0; const keep = { bank: p.bank, s: p.s, ai: p.ai, tx: undefined }; spawn(S, p); Object.assign(p, keep, { inv: 2 }); say(S, 'rescue', { id: p.id, n, x: r1(p.x), y: r1(p.y), z: r1(p.z) }); return;
   }
-  p.out = 1; const k = leapMult(S.t), n = p.st.length, got = bank(S, p, p.st, n, k), bonus = Math.round(2500 * k); p.bank += bonus; p.st = []; p.fuse = 0; say(S, 'out', { id: p.id, v: got + bonus, k: r1(k) });
+  p.out = 1; const k = leapMult(S.t), n = p.st.length, got = bank(S, p, p.st, n, k), bonus = Math.round(2500 * k); p.bank += bonus; p.st = []; p.fuse = 0; say(S, 'out', { id: p.id, v: got + bonus, m: r1(k) });
 }
 
 // ---------- furniture ----------
@@ -195,7 +195,7 @@ export function stepWorld(S, dt) {
   const ps = live(S);
   for (const p of ps) {
     const cx = p.x - E.s * .9, cy = p.y + E.c * .9;
-    if (p.remote) { p.stun = Math.max(0, p.stun - dt); p.inv = Math.max(0, p.inv - dt); }
+    if (p.remote) { p.dash = Math.max(0, p.dash - dt); p.stun = Math.max(0, p.stun - dt); p.inv = Math.max(0, p.inv - dt); }
     if (!p.remote && outside(m, p)) { leap(S, p); continue; }
     p.np = Math.max(0, p.np - dt); if (p.pu && (p.pt -= dt) <= 0) p.pu = '';
     if (p.fuse > 0 && (p.fuse -= dt) <= 0) { const k = p.st.findIndex(i => ITEMS[i].fx === 'bomb'); if (k >= 0) p.st.splice(k, 1); p.inv = 0; p.fuse = 0; boom(S, cx, cy, p.z); }

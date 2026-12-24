@@ -12,10 +12,10 @@ for (let lvl = 0; lvl < LEVELS.length; lvl++) {
     const S = newWorld(lvl, seed * 7919 + lvl, ps); boxes = S.m.boxes.length;
     for (let k = 0; !S.over && k < 60 * 130; k++) {
       const t0 = performance.now(); stepWorld(S, 1 / 60); const ms = performance.now() - t0; t.ms += ms; t.worst = Math.max(t.worst, ms);
-      for (const e of S.ev) { if (e.k === 'hit') { t.bonk++; const w = typeof e.why === 'number' ? 'thrown' : e.why; why[w] = (why[w] || 0) + 1; } if (e.k === 'boom') t.boom++; if (e.k === 'slam') t.slam = (t.slam || 0) + 1; if (e.k === 'rent') t.rent = (t.rent || 0) + 1; if (e.k === 'down') t.down = (t.down || 0) + 1; if (e.k === 'rescue') t.resc++; if (e.k === 'brk') brk[e.w] = (brk[e.w] || 0) + e.ids.length; }
+      for (const e of S.ev) { assert(typeof e.k === 'string' && isNaN(e.k), 'event name overwritten'); if (e.k === 'out') t.outs = (t.outs || 0) + 1; if (e.k === 'hit') { t.bonk++; const w = typeof e.why === 'number' ? 'thrown' : e.why; why[w] = (why[w] || 0) + 1; } if (e.k === 'boom') t.boom++; if (e.k === 'slam') t.slam = (t.slam || 0) + 1; if (e.k === 'rent') t.rent = (t.rent || 0) + 1; if (e.k === 'down') t.down = (t.down || 0) + 1; if (e.k === 'rescue') t.resc++; if (e.k === 'brk') brk[e.w] = (brk[e.w] || 0) + e.ids.length; }
       if (!S.over) S.ev.length = 0; for (const p of ps) { p.fx.length = 0; assert(isFinite(p.x + p.y + p.z + p.vx + p.vy + p.vz), 'finite'); if (!p.out) assert(p.y > -1.5 && !outside(S.m, { ...p, x: p.x - Math.sign(p.x) * .8 }), 'inside'); }
     }
-    assert(S.over, 'round ends'); left += S.m.boxes.filter(b => b.k === 'floor' && b.on).length / S.m.total;
+    assert(S.over, 'round ends'); assert(t.outs, 'escapes are announced'); left += S.m.boxes.filter(b => b.k === 'floor' && b.on).length / S.m.total;
     for (const p of ps) { t.n++; t.out += p.out; t.bank += p.bank; t.items += p.s.items; if (!p.s.items) t.zero++; }
   }
   console.log(LEVELS[lvl].n.padEnd(22), `boxes ${boxes} escaped ${(t.out / t.n * 100) | 0}% avg $${(t.bank / t.n) | 0} items ${(t.items / t.n).toFixed(1)} zero ${t.zero}/${t.n} bonks ${t.bonk / N | 0} booms ${(t.boom / N).toFixed(1)} rent ${((t.rent || 0) / N).toFixed(1)} downed ${((t.down || 0) / N).toFixed(1)} pianos ${((t.slam || 0) / N).toFixed(1)} rescues ${(t.resc / N).toFixed(1)} floor left ${(left / N * 100) | 0}% ${(t.ms / N / 6840).toFixed(2)}ms/step worst ${t.worst | 0}ms`, JSON.stringify(brk), JSON.stringify(why));
