@@ -62,3 +62,11 @@ export function posters() {
 }
 export function softDot(hard = 0) { const g = cv(128, 128), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.3 + hard, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return tex(g); }
 export function smokePuff() { const g = cv(256, 256); for (let i = 0; i < 46; i++) { const a = rnd() * 6.28, d = rnd() * 62, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, r = 24 + rnd() * 34, q = g.createRadialGradient(x, y, 0, x, y, r), s = 190 + rnd() * 65 | 0; q.addColorStop(0, `rgba(${s},${s},${s},.2)`); q.addColorStop(1, `rgba(${s},${s},${s},0)`); g.fillStyle = q; g.fillRect(0, 0, 256, 256); } return tex(g); }
+
+// comic impact bursts: a spiky star with a word on it
+const bursts = new Map();
+export function burst(word, fill = '#ffd24a', edge = '#ff5a3c') {
+  if (bursts.has(word)) return bursts.get(word); const c = document.createElement('canvas'); c.width = 384; c.height = 256; const g = c.getContext('2d'), t = tex(g, true); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  const star = (k, col) => { g.beginPath(); for (let i = 0; i < 28; i++) { const a = i / 28 * 6.2832, r = (i % 2 ? .66 : 1 - (i * 7 % 5) * .045) * k; g.lineTo(192 + Math.cos(a) * 184 * r, 128 + Math.sin(a) * 122 * r); } g.closePath(); g.fillStyle = col; g.fill(); };
+  bursts.set(word, lettered(t, () => { g.clearRect(0, 0, 384, 256); star(1, '#1c1524'); star(.93, edge); star(.78, fill); let s = 104; do g.font = `${s -= 4}px Bangers, sans-serif`; while (g.measureText(word).width > 236); g.save(); g.translate(192, 130); g.rotate(-.07); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 16; g.strokeStyle = '#1c1524'; g.strokeText(word, 0, 0); g.fillStyle = '#fff'; g.fillText(word, 0, 0); g.restore(); })); return bursts.get(word);
+}

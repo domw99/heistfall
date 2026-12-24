@@ -39,13 +39,14 @@ const surfaces = () => {
   const t = new THREE.DataArrayTexture(data, PN, PN, 5); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 };
 const uPaint = { value: null };
-const GL_PAINT = `uniform highp sampler2DArray uPaint; uniform mat3 normalMatrix; varying vec3 vPbr, vOp, vOn;
+export const uFill = { value: 0 }; // light that people and props always have, so nobody turns into a black shape at night
+const GL_PAINT = `uniform float uFill; uniform highp sampler2DArray uPaint; uniform mat3 normalMatrix; varying vec3 vPbr, vOp, vOn;
 vec4 pTex; vec3 pN;
 void paint(){ float r=vPbr.x,l=vPbr.y>.5?2.:r>.88?1.:r>.72?3.:r>.64?0.:4.,k=r<.17&&vPbr.y<.5?0.:1.; vec3 n=normalize(vOn),w=pow(abs(n),vec3(6.)); w/=w.x+w.y+w.z; vec3 q=vOp*(l<.5?1.15:l<1.5?4.:l<2.5?1.4:l<3.5?2.2:1.5);
  vec4 a=texture(uPaint,vec3(q.zy,l)),b=texture(uPaint,vec3(q.xz,l)),c=texture(uPaint,vec3(q.xy,l)); pTex=mix(vec4(.5),a*w.x+b*w.y+c*w.z,k); a-=.5;b-=.5;c-=.5; pN=normalize(n+k*.4*(vec3(0.,a.y,a.x)*w.x+vec3(b.x,0.,b.y)*w.y+vec3(c.x,c.y,0.)*w.z)); }`;
 export const kitMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
 kitMaterial.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPbr; varying vec3 vPbr, vOp, vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vOp = position * length(modelMatrix[0].xyz); vOn = normal;');
-  s.uniforms.uPaint = uPaint; uPaint.value ||= surfaces();
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GL_PAINT).replace('#include <color_fragment>', '#include <color_fragment>\npaint(); diffuseColor.rgb = mix(diffuseColor.rgb * pTex.b * 2., diffuseColor.rgb, clamp(vPbr.z * 2., 0., 1.)) + (pTex.b - .5) * .05 * step(vPbr.z, .1);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normalMatrix * pN) * (gl_FrontFacing ? 1. : -1.);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vPbr.x + pTex.a - .5, .04, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPbr.y;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vPbr.z;');
+  s.uniforms.uPaint = uPaint; s.uniforms.uFill = uFill; uPaint.value ||= surfaces();
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GL_PAINT).replace('#include <color_fragment>', '#include <color_fragment>\npaint(); diffuseColor.rgb = mix(diffuseColor.rgb * pTex.b * 2., diffuseColor.rgb, clamp(vPbr.z * 2., 0., 1.)) + (pTex.b - .5) * .05 * step(vPbr.z, .1);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normalMatrix * pN) * (gl_FrontFacing ? 1. : -1.);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vPbr.x + pTex.a - .5, .04, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPbr.y;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * (vPbr.z + uFill * (.55 + 1.5 * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.)));');
 };

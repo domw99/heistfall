@@ -9,7 +9,7 @@ export const TIMES = {
   dusk: { top: '#141b45', mid: '#6a4a92', hor: '#ff8a6b', sun: '#ff9a86', si: 2.6, dir: [-.5, .24, .8], amb: .9, fog: '#77557f', lamp: '#ffe4bd', li: 11, night: .8, cloud: '#c97a98', exp: 1.05 },
   morning: { top: '#4a97e6', mid: '#a9d5f5', hor: '#fff0cf', sun: '#fff0cc', si: 5.4, dir: [-.6, .55, .7], amb: 1, fog: '#cfe4ee', lamp: '#fff4dc', li: 5, night: .08, cloud: '#ffffff', exp: .84 },
   noon: { top: '#2a78dc', mid: '#7dbcf0', hor: '#dcefff', sun: '#fff6e0', si: 6, dir: [.4, .8, .55], amb: 1, fog: '#bfdcf0', lamp: '#ffe2ae', li: 5, night: .03, cloud: '#ffffff', exp: .8 },
-  night: { top: '#04050f', mid: '#141238', hor: '#3a2360', sun: '#9fb6ff', si: 1.5, dir: [-.35, .6, .75], amb: .95, fog: '#1b1638', lamp: '#ffc4a8', li: 9, night: 1, cloud: '#3b3566', exp: 1.12 },
+  night: { top: '#04050f', mid: '#141238', hor: '#3a2360', sun: '#9fb6ff', si: 1.5, dir: [-.35, .6, .75], amb: 1.35, fog: '#1b1638', lamp: '#ffc4a8', li: 9, night: 1, cloud: '#3b3566', exp: 1.12 },
 };
 const NOISE = `float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
@@ -33,7 +33,7 @@ export function buildEnv(scene, renderer, time, tower) {
 
   // ---- city blocks on a 52 m grid; the tower stands in the middle block and falls towards +x
   const P = 52, cx = tower.X / 2, cz = tower.Z / 2, list = [], roof = []; let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  const pal = (T.night > .7 ? ['#4b4a66', '#5c4d5e', '#3f4a63', '#59505a', '#454052'] : ['#c9b79c', '#b8765a', '#9fb0bd', '#d8d3c6', '#8d9aa8', '#c58f63']).map(C);
+  const pal = (T.night > .7 ? ['#4b4a66', '#5c4d5e', '#3f4a63', '#59505a', '#454052'] : ['#f0cf94', '#d9714e', '#8fbfd9', '#f3e6cf', '#7fa3c4', '#e39a55']).map(C);
   for (let i = -6; i <= 6; i++) for (let k = -6; k <= 6; k++) {
     if (!i && !k) continue; const d = Math.hypot(i, k), path = k === 0 && i > 0 && i < 3;
     for (const [a, b] of r() < .35 ? [[0, 0]] : r() < .5 ? [[-.5, 0], [.5, 0]] : [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]]) {
@@ -55,7 +55,7 @@ export function buildEnv(scene, renderer, time, tower) {
       float fr=step(sx-.045,f.x)*step(sx-.045,1.-f.x)*step(sy-.05,f.y)*step(.09,1.-f.y)*step(1.,id.y)*(1.-win);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.45+.03,fr*mid);
       float lg=max(step(mod(vP.y,13.2),.4)*step(3.,vP.y),step(vS.y-.7,vP.y));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.35+.02,lg);diffuseColor.rgb*=1.-.35*mid*step(mod(vP.y+.35,13.2),.35)*step(3.,vP.y);
       float bar=max(step(abs(f.x-.5),.018),step(abs(f.y-.62),.014)*step(vR,.6))*mid;win*=1.-bar*.85;float bd=step(1.-.12-.62*h2(id+vR*37.)*step(.45,h2(id*3.1+vR)),f.y)*win;
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.05,.07,.1),vec3(.42,.4,.36),bd*.7),win*.9);roughnessFactor=mix(.85,.12,win);glow=win*on*mix(lc,vec3(.6,.8,1.),step(.86,h2(id.yx+vR*13.)))*(.12+ni*1.15)*(.5+.5*h2(id*1.7+3.));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(vec3(.1,.24,.38),vec3(.3,.55,.72),clamp(vP.y/vS.y*.7+.35*h2(id+7.),0.,1.))*(1.-ni*.8),vec3(.62,.56,.46)*(1.-ni*.5),bd*.7),win*.9);roughnessFactor=mix(.85,.12,win);glow=win*on*mix(lc,vec3(.6,.8,1.),step(.86,h2(id.yx+vR*13.)))*(.12+ni*1.15)*(.5+.5*h2(id*1.7+3.));
       if(id.y<1.&&abs(vS.y-6.)>.01){ // shops along the street: striped awning, lit window, door
       float sw=wd/max(1.,floor(wd/6.)),si=floor(u/sw),x=fract(u/sw)*sw,h=h2(vec2(si,vR*57.+abs(vN.x)*3.)),y=vP.y;vec3 sc=h<.25?vec3(.55,.08,.07):h<.5?vec3(.06,.26,.2):h<.75?vec3(.08,.17,.42):vec3(.6,.36,.06);
       float gl=step(.55,y)*step(y,2.25)*step(.35,x)*step(x,sw-.35)*step(.05,abs(fract((x-.35)/((sw-.7)/3.))-.5)*-1.+.5),dr=step(.35+(sw-.7)*.667,x)*step(x,sw-.4)*step(y,2.25);gl=max(gl,dr*step(.12,y)*step(.05,abs(fract((x-.35)/((sw-.7)/3.))-.5)*-1.+.5));
