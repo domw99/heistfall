@@ -1,4 +1,4 @@
-import { ITEMS, LEVELS, SKINS, EMOTES } from './data.js';
+import { TWISTS, ITEMS, LEVELS, SKINS, EMOTES } from './data.js';
 import { ROUND, EVAC, CAP, EYE, POSES, clamp, stepPlayer, newPlayer, tilt, setTilt, cast, value, comboOf } from './physics.js';
 import { newWorld, stepWorld, spawn, dropPiano, throwTop, leap, leapMult, makeBot, outside, MAXP } from './world.js';
 import { View, portrait } from './render.js';
@@ -31,7 +31,7 @@ const clean = s => String(s ?? '').replace(/[^\p{L}\p{N}\p{Emoji_Presentation} _
 const fill = ps => { while (ps.length < MAXP) ps.push(makeBot('b' + Math.random().toString(36).slice(2, 7), ps.map(p => p.n))); return ps; };
 function begin(lvl, seed, players) { S = newWorld(lvl, seed, players); for (const p of players) { delete p.fl; delete p.rope; p.lost = 0; } enter(); }
 function enter() {
-  round++; view.load(S, me?.id); sentL.clear(); sentB = []; votes = {}; myVote = -1; nextAt = 0; $('over').hidden = true; $('feed').textContent = ''; evacShown = 0; snd.speed = 0; tagEls.forEach(t => t.hidden = true); dist = 0; lastTick = 9; jobs = [...JOBS].sort(() => Math.random() - .5).slice(0, 3).map(([k, of, s]) => ({ k, of, s, n: 0 })); chain = { n: 0, k: '', t: 0, best: 0 }; drawJobs(); if (me) me.pianoAt = 0;
+  round++; tipT = 0; view.load(S, me?.id); sentL.clear(); sentB = []; votes = {}; myVote = -1; nextAt = 0; $('over').hidden = true; $('feed').textContent = ''; evacShown = 0; snd.speed = 0; tagEls.forEach(t => t.hidden = true); dist = 0; lastTick = 9; jobs = [...JOBS].sort(() => Math.random() - .5).slice(0, 3).map(([k, of, s]) => ({ k, of, s, n: 0 })); chain = { n: 0, k: '', t: 0, best: 0 }; drawJobs(); if (me) me.pianoAt = 0;
   view.c.look = null; view.c.cut = !playing; if (playing) { const L = LEVELS[S.lvl]; big(L.n, L.tag, 3.2); }
 }
 function attract() { playing = false; me = null; document.body.classList.remove('playing'); document.exitPointerLock?.(); begin(rand(LEVELS.length), rand(1e9), fill([])); S.t = 8; }
@@ -43,7 +43,7 @@ const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000
 function sendRound(id) { to(id, { t: 'round', v: V, you: id, lvl: S.lvl, seed: S.seed, T: S.t, info: S.players.map(p => [p.id, p.n, p.skin, p.bot ? 1 : 0]), p: S.players.map(pk), l: S.loot.map(lk), b: S.props.map((b, i) => [i, r2(b.x), r2(b.y), r2(b.z), b.on]), amb: S.ambient, over: S.over, code: net.code }); }
 function guestRound(d) {
   const ps = d.info.map(([id, n, skin, bot]) => Object.assign(newPlayer(id, clean(n), skin | 0, !!bot), { bot: !!bot })); me = ps.find(p => p.id === d.you); playing = true; document.body.classList.add('playing'); S = newWorld(d.lvl, d.seed, ps); S.guest = 1; S.t = d.T; S.loot = []; toHost({ t: 'need' }); S.ambient = d.amb; for (const p of ps) { p.remote = p !== me; }
-  snap({ T: d.T, p: d.p, l: d.l, b: d.b, full: 1 }, true); enter(); if (S.t > 3) view.c.cut = 0; S.lastT = d.T;
+  snap({ T: d.T, p: d.p, l: d.l, b: d.b, full: 1 }, true); enter(); if (S.t > 3) view.c.cut = 0; S.lastT = d.T; if (S.t > ROUND) { big('BETWEEN HEISTS', 'The next building starts in a few seconds', 3); tip('You are in. The next building starts in a few seconds.', 17); }
 }
 function snap(d, first) {
   if (!first && d.T < (S.lastT ?? -9)) return; S.lastT = d.T; const off = d.T - S.t; if (Math.abs(off) > .4) S.t = d.T; else S.t += off * .1;
@@ -59,7 +59,7 @@ function glide(p, dt) { // move other people smoothly between network updates
 }
 
 // ---------- network ----------
-const num = v => typeof v === 'number' && isFinite(v), V = 3;
+const num = v => typeof v === 'number' && isFinite(v), V = 4;
 net.onJoin = (id, d) => {
   if (d.v !== V) { to(id, { t: 'old' }); return false; } const bot = S.players.findIndex(p => p.bot); if (bot < 0) { to(id, { t: 'full' }); return false; }
   const p = newPlayer(id, clean(d.n), clamp(d.skin | 0, 0, SKINS.length - 1)); p.remote = 1; const old = S.players[bot]; spawn(S, p); p.tx = p.x; p.ty = p.y; p.tz = p.z; p.tyaw = p.yaw; p.inv = 2; S.players[bot] = p; if (S.over) p.out = 1; all({ t: 'who', old: old.id, i: [p.id, p.n, p.skin, 0], p: pk(p) }); sendRound(id); feed(`${p.n} joined the heist`); play('pup', .5);
@@ -128,7 +128,7 @@ function happen(e) {
     case 'hunt': if (mine) { big('HE WANTS YOU', 'Run, or throw something at him', 2); play('sting', 1); } else feed(`The Landlord is after ${p?.n}`); break;
     case 'rent': if (mine) big('RENT COLLECTED', e.n ? `He took ${e.n} items worth ${money(e.v)}. Knock him out to get them back.` : 'You had nothing. He is disappointed.', 3); else feed(`The Landlord evicted ${p?.n}`); play('laugh', at(S.boss?.x || 0, S.boss?.y || 0, S.boss?.z || 0) + .15); break;
     case 'down': if (mine) { big('EVICTION CANCELLED!', e.n ? `He dropped ${e.n} stolen items` : 'The Landlord is seeing stars', 2); hitmark(); job('boss'); } else feed(`${p ? p.n : 'A bomb'} knocked out the Landlord`); play('hit', 1); play('boing', .7); if (S.boss) view.coins(S.boss.x, S.boss.y + 2, S.boss.z, 40); break;
-    case 'drop': view.piano(e.x, e.y, e.z); if (mine) { big('LOOK UP', `${who(e.by)?.n || 'Someone'} dropped a piano on you`, 1.3); play('sting', .8); } else if (e.by === me?.id) big('PIANO AWAY', `Aimed at ${p?.n}`, 1.2); play('whistle', Math.max(.12, at(e.x, e.y, e.z))); break;
+    case 'drop': view.piano(e.x, e.y, e.z); if (mine) { big('LOOK UP', `${who(e.by)?.n || 'The weather'} dropped a piano on you`, 1.3); play('sting', .8); } else if (e.by === me?.id) big('PIANO AWAY', `Aimed at ${p?.n}`, 1.2); play('whistle', Math.max(.12, at(e.x, e.y, e.z))); break;
     case 'slam': { const v = at(e.x, e.y, e.z); play('piano', Math.max(.2, v)); view.shake(v * v * .5); view.fx.puff(e.x, e.y + .4, e.z, 16, { w: 1, s: 1.2, v: 3 }); view.fx.chunks(e.x, e.y + .5, e.z, .7, .4, .7, 18, view.woods ||= ['#2a1c18', '#f4efe2', '#6b4030'].map(c => view.fx.dust.clone().set(c)), { v: 6, s: .3, l: 2.5 }); break; }
     case 'gone': if (S.props[e.i]) S.props[e.i].on = 0; break;
     case 'over': finish(e); break;
@@ -165,7 +165,7 @@ function hud(now) {
   if (now > bigT) $('big').classList.remove('on'); if (now > tipT) $('tip').textContent = '';
   if (!me) return; const fp = !me.out && !S.over, left = Math.max(0, ROUND - S.t), v = value(me), n = me.st.length; $('fp').hidden = !fp;
   $('cash').textContent = money(me.bank); $('carry').textContent = n ? `${money(v)}${n > 1 ? ' ×' + comboOf(n).toFixed(2) : ''}` : ''; $('bag').classList.toggle('full', n >= CAP); if ($('bag').dataset.k !== me.st.join()) { $('bag').dataset.k = me.st.join(); $('bag').textContent = ''; for (let i = 0; i < CAP; i++) $('bag').append(el('i', i < n ? 'on' : '', i < n ? ITEMS[me.st[i]].e : '')); }
-  const c = Math.ceil(S.t < 0 ? -S.t : left); $('clock').textContent = S.t < 0 ? '–' : c; $('clock').classList.toggle('hot', S.t > EVAC); $('needle').style.transform = `rotate(${S.E.th * 57.3}deg)`; if (S.t < 0 && c !== lastTick) { lastTick = c; if (c < 4) { big(c, c === 3 ? LEVELS[S.lvl].n : '', .9); play('tick', 1); } } else if (S.t >= 0 && lastTick > 0 && lastTick < 9 && S.t < 1) { lastTick = 0; big('ROB IT!', '', 1); play('go', 1); } else if (left < 11 && fp && c !== lastTick) { lastTick = c; play('tick', 1); }
+  const c = Math.ceil(S.t < 0 ? -S.t : left); $('clock').textContent = S.t < 0 ? '–' : c; $('clock').classList.toggle('hot', S.t > EVAC); $('needle').style.transform = `rotate(${S.E.th * 57.3}deg)`; if (S.t < 0 && c !== lastTick) { lastTick = c; if (c < 4) { big(c, c === 3 ? LEVELS[S.lvl].n : '', .9); play('tick', 1); } } else if (S.t >= 0 && lastTick > 0 && lastTick < 9 && S.t < 1) { lastTick = 0; const w = TWISTS[S.tw]; if (w) { big(w[0], w[1], 2.6); play('alarm', .5); } else big('ROB IT!', '', 1); play('go', 1); } else if (left < 11 && fp && c !== lastTick) { lastTick = c; play('tick', 1); }
   $('leap').hidden = !(fp && S.t > EVAC); if (S.t > EVAC) $('leap').firstElementChild.textContent = '×' + leapMult(S.t).toFixed(2); $('fuse').hidden = !(me.fuse > 0); if (me.fuse > 0) $('fuse').textContent = `💼 ${me.fuse.toFixed(1)}`; $('pu').textContent = me.pu ? { coffee: '☕ Coffee', magnet: '🧲 Magnet', wrap: '🛡️ Bubble wrap', rocket: '🚀 Rocket boots' }[me.pu] : '';
   $('cdD').style.setProperty('--p', 1 - me.dcd / 1.05); $('cdH').style.setProperty('--p', me.hk ? 0 : 1 - me.hcd / 1.6); $('cross').classList.toggle('ok', !!aim);
   if (now - rankAt > 300) { rankAt = now; const r = $('ranks'); r.textContent = '';[...S.players].sort((a, b) => b.bank - a.bank).forEach((p, i) => { const d = el('div', p === me ? 'me' : ''); d.append(el('span', '', `${i + 1}. ${p.n}${p.out ? ' 🪂' : ''}`), el('b', '', money(p.bank))); r.append(d); }); if (fp && S.t > 1 && now > tipT) { const k = LESSON.find(([k]) => k !== 'leap' && !learnt.has(k) && (k !== 'bank' || n)); if (k) tip(TOUCH ? k[1].replace('SPACE', 'JUMP').replace('SPACE', 'JUMP').replace('SHIFT', 'SLIDE').replace('LEFT CLICK', 'CHARGE').replace('Hold RIGHT CLICK', 'Hold HOOK') : k[1], 1); } }
@@ -197,7 +197,7 @@ function tick(now, draw) {
   let dt = Math.min(.25, (now - last) / 1000); last = now; if (!S || dt <= 0) return; const inp = me ? input(dt) : null, n = Math.max(1, Math.ceil(dt / (1 / 60) - .2)), h = dt / n, pi = me?.out && inp && (inp.jump || inp.dash) && piano(), solo = net.role === 'solo' && playing && paused();
   if (!solo) for (let i = 0; i < n; i++) {
     if (me && !me.out && !S.over) { stepPlayer(me, i ? { ...inp, jump: 0, dash: 0, hook: 0, use: 0 } : inp, S.E, h); if (me.brk.length) { const ids = S.guest ? me.brk.slice(me.bs || 0) : me.brk; if (ids.length) view.broke(ids, 'player', me.x, me.y + 1, me.z); if (S.guest) me.bs = me.brk.length; } else me.bs = 0; }
-    if (S.guest) { S.t += h; setTilt(S.E, tilt(S.lvl, S.t)); if (S.ambient && (S.ambient.t -= h) <= 0) S.ambient = null; S.E.gm = S.ambient?.k === 'moon' ? .42 : 1; S.E.wet = S.ambient?.k === 'wet' ? 1 : 0; S.E.evac = S.t > EVAC ? 1 : 0; for (const p of S.players) if (p !== me) glide(p, h); if (S.boss) glide(S.boss, h); const k = 1 - Math.exp(-h * 14); for (const l of S.loot) if (l.tx !== undefined) { l.tx += l.vx * h * .8; l.ty += l.vy * h * .8; l.tz += l.vz * h * .8; l.x += (l.tx - l.x) * k; l.y += (l.ty - l.y) * k; l.z += (l.tz - l.z) * k; } for (const b of S.props) if (b.tx !== undefined) { const x = b.x, y = b.y, z = b.z; b.x += (b.tx - b.x) * k; b.y += (b.ty - b.y) * k; b.z += (b.tz - b.z) * k; b.vx = clamp((b.x - x) / h, -12, 12); b.vy = clamp((b.y - y) / h, -12, 12); b.vz = clamp((b.z - z) / h, -12, 12); } if (!me.out && !S.over && S.t > 0 && outside(S.m, me) && now - (me.gone || 0) > 700) { me.gone = now; toHost({ t: 'leap', r: S.seed }); } }
+    if (S.guest) { S.t += h; setTilt(S.E, tilt(S.lvl, S.t)); if (S.ambient && (S.ambient.t -= h) <= 0) S.ambient = null; S.E.gm = S.ambient?.k === 'moon' || S.tw === 'moon' ? .42 : 1; S.E.wet = S.ambient?.k === 'wet' || S.tw === 'wet' ? 1 : 0; S.E.evac = S.t > EVAC ? 1 : 0; for (const p of S.players) if (p !== me) glide(p, h); if (S.boss) glide(S.boss, h); const k = 1 - Math.exp(-h * 14); for (const l of S.loot) if (l.tx !== undefined) { l.tx += l.vx * h * .8; l.ty += l.vy * h * .8; l.tz += l.vz * h * .8; l.x += (l.tx - l.x) * k; l.y += (l.ty - l.y) * k; l.z += (l.tz - l.z) * k; } for (const b of S.props) if (b.tx !== undefined) { const x = b.x, y = b.y, z = b.z; b.x += (b.tx - b.x) * k; b.y += (b.ty - b.y) * k; b.z += (b.tz - b.z) * k; b.vx = clamp((b.x - x) / h, -12, 12); b.vy = clamp((b.y - y) / h, -12, 12); b.vz = clamp((b.z - z) / h, -12, 12); } if (!me.out && !S.over && S.t > 0 && outside(S.m, me) && now - (me.gone || 0) > 700) { me.gone = now; toHost({ t: 'leap', r: S.seed }); } }
     else { for (const p of S.players) if (p.remote) glide(p, h); stepWorld(S, h); if (S.over) for (const p of S.players) p.brk.length = 0; const ev = S.ev.splice(0); if (ev.length) { ev.forEach(happen); all({ t: 'e', e: ev }); } if (S.over && S.t < ROUND + 1) { S.t += h; } }
     for (const p of S.players) if (p !== me) p.fx.length = 0;
   }

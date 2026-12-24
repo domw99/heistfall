@@ -77,6 +77,9 @@ export const SKINS = [
   K('Astronaut', 5, '#f5f7fb', '#3f6fd8', 'astro'), K('Ghost', 6, '#eef2ff', '#a9b6e8', 'ghost'), K('Traffic Cone', 7, '#ff7a2f', '#ffffff', 'cone'),
   K('Frog Prince', 8, '#79c94f', '#ffd23f', 'frog'), K('Devil', 10, '#e5383b', '#7a1020', 'devil'), K('Solid Gold', 12, '#ffd54a', '#b8860b', 'gold'),
 ];
+// round twists, picked from the round's seed so every player agrees without any messages
+export const TWISTS = { heads: ['BIG HEAD NIGHT', 'Everyone got very full of themselves'], tiny: ['PINT SIZE', 'Fun-size thieves, full-size crimes'], gold: ['GOLD RUSH', 'Everything sells for double'], moon: ['MOON SHIFT', 'Gravity took the night off'], wet: ['SLIPPERY WHEN ROBBED', 'Somebody buttered the floors'], butter: ['BUTTERFINGERS', 'One hit and you drop everything'], early: ['EARLY RENT', 'The Landlord is already here'], pianos: ['PIANO WEATHER', 'Scattered pianos. Look up.'] };
+export const twistOf = seed => { const k = Object.keys(TWISTS), v = Math.imul(seed ^ 0x5bd1e995, 0x9e3779b1) >>> 8; return v % 100 < 45 ? '' : k[(v / 100 | 0) % k.length]; };
 // not a costume: the giant who collects the rent
 export const LANDLORD = K('The Landlord', 99, '#2b2f3a', '#b3202c', 'landlord');
 export const BOT_NAMES = ['Sticky Steve', 'Lil Swipe', 'Nan Solo', 'Butterfingers', 'Uncle Yoink', 'Klepto Kev', 'Miss Placed', 'Robin Banks', 'Tiny Tax', 'Grabigail', 'Sir Steals', 'Dodgy Dave', 'Pocket Pat', 'Oops Olga', 'Swindle Sue', 'Big Lootz'];

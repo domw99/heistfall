@@ -1,6 +1,6 @@
 // node test.mjs [rounds] : full bot rounds on every level, plus one check per parkour move
 import assert from 'node:assert';
-import { LEVELS } from './data.js';
+import { TWISTS, twistOf, LEVELS } from './data.js';
 import { genMap, stepPlayer, newPlayer, tilt, setTilt, ROUND, R } from './physics.js';
 import { newWorld, stepWorld, makeBot, throwTop, outside } from './world.js';
 
@@ -19,6 +19,11 @@ for (let lvl = 0; lvl < LEVELS.length; lvl++) {
     for (const p of ps) { t.n++; t.out += p.out; t.bank += p.bank; t.items += p.s.items; if (!p.s.items) t.zero++; }
   }
   console.log(LEVELS[lvl].n.padEnd(22), `boxes ${boxes} escaped ${(t.out / t.n * 100) | 0}% avg $${(t.bank / t.n) | 0} items ${(t.items / t.n).toFixed(1)} zero ${t.zero}/${t.n} bonks ${t.bonk / N | 0} booms ${(t.boom / N).toFixed(1)} rent ${((t.rent || 0) / N).toFixed(1)} downed ${((t.down || 0) / N).toFixed(1)} pianos ${((t.slam || 0) / N).toFixed(1)} rescues ${(t.resc / N).toFixed(1)} floor left ${(left / N * 100) | 0}% ${(t.ms / N / 6840).toFixed(2)}ms/step worst ${t.worst | 0}ms`, JSON.stringify(brk), JSON.stringify(why));
+}
+// ---- one full round of every twist
+for (const [i, k] of (N ? Object.keys(TWISTS) : []).entries()) {
+  let seed = 1; while (twistOf(seed) !== k) seed++; const ps = Array.from({ length: 8 }, (_, j) => makeBot('b' + j)), S = newWorld(i % LEVELS.length, seed, ps); for (let q = 0; !S.over && q < 60 * 130; q++) { stepWorld(S, 1 / 60); if (!S.over) S.ev.length = 0; for (const p of ps) p.fx.length = 0; }
+  assert(S.over && S.tw === k, 'twist round ends'); const got = ps.reduce((a, p) => a + p.bank, 0), out = ps.filter(p => p.out).length; assert(got > 20000 && out >= 3, 'twist ' + k + ' is playable: $' + got + ', ' + out + ' out'); console.log('twist', k.padEnd(7), out + ' of 8 out, avg $' + (got / 8 | 0));
 }
 // ---- every parkour move, in a test gym
 const gym = (list, th = 0) => { const boxes = [[0, -.5, 0, 60, .5, 60], ...list].map(([x, y, z, hx, hy, hz, br = 0], id) => ({ id, k: 'wall', x, y, z, hx, hy, hz, br, on: 1 })); const m = { X: 500, Y: 100, Z: 500, zips: [], boxes, stamp: 0, seen: new Uint32Array(99), range: (a, b, c, d, e, f, fn) => fn(boxes) }; const E = { m, props: [], gm: 1, evac: 1 }; setTilt(E, th); return E; };

@@ -1,5 +1,5 @@
 // The host's rules: collapse, furniture, loot, fights, scoring and bots. No DOM.
-import { ITEMS, ID, LEVELS, PROPS, BOT_NAMES, SKINS } from './data.js';
+import { twistOf, ITEMS, ID, LEVELS, PROPS, BOT_NAMES, SKINS } from './data.js';
 import { B, ROUND, EVAC, R, CAP, G, clamp, toward, rng, tilt, genMap, near, cast, cellAt, cellPos, newPlayer, stepPlayer, setTilt, weight, value, comboOf } from './physics.js';
 export const MAXP = 8;
 const say = (S, k, o = {}) => S.ev.push({ k, ...o });
@@ -9,7 +9,7 @@ export const leapMult = t => 1 + 1.5 * clamp((t - EVAC) / (ROUND - EVAC), 0, 1);
 
 export function newWorld(lvl, seed, players) {
   const m = genMap(lvl, seed), r = rng(seed ^ 0x5bd1), L = LEVELS[lvl];
-  const S = { lvl, seed, m, t: -4, over: 0, players, props: [], loot: [], nid: 1, ev: [], r, ambient: null, cracks: [], nextC: 6, broken: [], drip: 0, boss: null, drops: [], bossAt: 24 + r() * 8, E: { m, props: [], gm: 1, wet: 0, evac: 0 } };
+  const S = { lvl, seed, m, t: -4, over: 0, players, props: [], loot: [], nid: 1, ev: [], r, ambient: null, cracks: [], nextC: 6, broken: [], drip: 0, boss: null, drops: [], tw: twistOf(seed), bossAt: twistOf(seed) === 'early' ? 5 : 24 + r() * 8, E: { m, props: [], gm: 1, wet: 0, evac: 0 } };
   setTilt(S.E, 0); S.E.props = S.props; for (const b of m.boxes) if (b.cut) { b.log = 1; S.broken.push(b.id); }
   for (let tries = 0; S.props.length < Math.min(120, m.solid.length * .8) && tries < 1200; tries++) {
     const k = L.props[r() * L.props.length | 0], P = PROPS[k], c = cellPos(m, m.solid[r() * m.solid.length | 0]), turn = r() < .5 && P.w !== P.d;
@@ -65,7 +65,7 @@ function spill(S, p, n) {
 export function knock(S, p, vx, vy, vz, why, by, frac = .5) { // world velocity
   if (p.inv > 0 || p.stun > 0 || p.out) return false;
   if (p.pu === 'wrap') { p.pu = ''; p.pt = 0; p.inv = 1; say(S, 'pop', { id: p.id }); return false; }
-  vx = clamp(vx, -30, 30); vy = clamp(vy, -30, 30); vz = clamp(vz, -30, 30); const n = Math.ceil(p.st.length * frac); Object.assign(p, { vx, vy, vz, stun: .85, inv: 2.2, dash: 0, np: 1, man: null, zip: null, hk: null, wall: 0, slide: 0, run: 0 }); p.s.bonked++; if (by) by.s.bonks++;
+  vx = clamp(vx, -30, 30); vy = clamp(vy, -30, 30); vz = clamp(vz, -30, 30); const n = Math.ceil(p.st.length * (S.tw === 'butter' ? 1 : frac)); Object.assign(p, { vx, vy, vz, stun: .85, inv: 2.2, dash: 0, np: 1, man: null, zip: null, hk: null, wall: 0, slide: 0, run: 0 }); p.s.bonked++; if (by) by.s.bonks++;
   say(S, 'hit', { id: p.id, by: by?.id, why, vx: r1(vx), vy: r1(vy), vz: r1(vz), n }); spill(S, p, n); return true;
 }
 function boom(S, x, y, z, by) {
@@ -75,7 +75,7 @@ function boom(S, x, y, z, by) {
   if (S.boss && Math.hypot(S.boss.x - x, S.boss.y + 1.5 - y, S.boss.z - z) < 5.5) hitBoss(S, by);
   const ids = []; near(S.m, x - 3.4, y - 3.4, z - 3.4, x + 3.4, y + 3.4, z + 3.4, b => { if (b.br && b.k !== 'facade' && Math.hypot(b.x - x, b.y - y, b.z - z) < 3.3) ids.push(b.id); }); smash(S, ids, 'boom', x, y, z);
 }
-function bank(S, p, items, combo, mult = 1) { const got = Math.round(items.reduce((a, i) => a + ITEMS[i].v, 0) * comboOf(combo) * mult); p.bank += got; p.s.items += items.length; p.s.best = Math.max(p.s.best, got); return got; }
+function bank(S, p, items, combo, mult = 1) { const got = Math.round(items.reduce((a, i) => a + ITEMS[i].v, 0) * comboOf(combo) * mult * (S.tw === 'gold' ? 2 : 1)); p.bank += got; p.s.items += items.length; p.s.best = Math.max(p.s.best, got); return got; }
 export function throwTop(S, p, dx, dy, dz) { // world direction
   if (p.out || p.stun > 0 || !p.st.length || S.t < 0) return; const l0 = Math.hypot(dx, dy, dz) || 1, i = p.st.pop(), v = 17; dx /= l0; dy /= l0; dz /= l0;
   const [vx, vy] = W2L(S, dx * v + p.vx * .6, dy * v + 2.2 + p.vy * .3), [ox, oy] = W2L(S, dx * .7, dy * .7 + 1.45), l = spawnLoot(S, i, p.x + ox, p.y + oy, p.z + dz * .7, [vx, vy, dz * v + p.vz * .6]);
@@ -174,7 +174,7 @@ function stepDrops(S) {
     say(S, 'slam', { x: r1(d.x), y: r1(d.y), z: r1(d.z) }); for (const p of live(S)) { const dx = p.x - d.x, dz = p.z - d.z, l = Math.hypot(dx, dz) || 1; if (l < 1.75 && Math.abs(p.y - d.y) < 2.2) knock(S, p, dx / l * 8, 5, dz / l * 8, 'piano', by); }
     if (S.boss && Math.hypot(S.boss.x - d.x, S.boss.y - d.y, S.boss.z - d.z) < 2.4) hitBoss(S, by); smash(S, ids, 'boom', d.x, d.y, d.z);
   }
-  S.drops = S.drops.filter(d => !d.done); for (const p of S.players) if (p.bot && p.out && S.r() < .0009) dropPiano(S, p);
+  S.drops = S.drops.filter(d => !d.done); if (S.tw === 'pianos' && S.t > 6 && S.t < ROUND - 6 && S.r() < .006) { const a = live(S), t = a[S.r() * a.length | 0]; if (t && t.inv <= 0) { S.drops.push({ x: t.x, y: t.y, z: t.z, t: S.t + 1.35, by: '' }); say(S, 'drop', { id: t.id, by: '', x: r1(t.x), y: r1(t.y), z: r1(t.z) }); } } for (const p of S.players) if (p.bot && p.out && S.r() < .0009) dropPiano(S, p);
 }
 export const outside = (m, p) => p.x < -1 || p.x > m.X + 1 || p.z < -1 || p.z > m.Z + 1;
 export function stepWorld(S, dt) {
@@ -185,7 +185,7 @@ export function stepWorld(S, dt) {
     if (k === 'geese') for (let i = 0; i < 9; i++) spawnLoot(S, ID.goose); if (k === 'cash') for (let i = 0; i < 34; i++) spawnLoot(S, r() < .2 ? ID.moneybag : ID.cash);
     if (k === 'quake') for (let i = 0; i < 6; i++) { const c = cellPos(m, m.solid[r() * m.solid.length | 0]); fracture(S, c[0], c[1], c[2], 2.5 + r() * 2, .8 + r() * 3); }
   }
-  if (S.ambient && (S.ambient.t -= dt) <= 0) S.ambient = null; E.gm = S.ambient?.k === 'moon' ? .42 : 1; E.wet = S.ambient?.k === 'wet' ? 1 : 0;
+  if (S.ambient && (S.ambient.t -= dt) <= 0) S.ambient = null; E.gm = S.ambient?.k === 'moon' || S.tw === 'moon' ? .42 : 1; E.wet = S.ambient?.k === 'wet' || S.tw === 'wet' ? 1 : 0;
   if (!E.evac && S.t > EVAC) { E.evac = 1; say(S, 'evac'); }
   if ((S.drip -= dt) < 0) { S.drip = 1.3; if (S.loot.length < 95) spawnLoot(S, r() < .14 ? r() * 4 | 0 : undefined); }
   collapse(S, dt); stepBoss(S, dt); stepDrops(S);
