@@ -24,7 +24,12 @@ export function newWorld(lvl, seed, players) {
 }
 const hits = (a, b, g = 0) => Math.abs(a.x - b.x) < a.hx + b.hx + g && Math.abs(a.y - b.y) < a.hy + b.hy + g && Math.abs(a.z - b.z) < a.hz + b.hz + g;
 export function spawn(S, p) {
-  const { m, r } = S, c = cellPos(m, m.solid[r() * m.solid.length | 0]), keep = p.remote; Object.assign(p, newPlayer(p.id, p.n, p.skin, p.bot), { x: c[0], y: c[1] + .1, z: c[2], yaw: r() * 6.28 });
+  const { m, r } = S, keep = p.remote; let c, yaw = 0, far = 0;
+  for (let k = 0; k < 12 && far < 8; k++) { // start clear of furniture, facing the longest view, never a wall
+    const q = cellPos(m, m.solid[r() * m.solid.length | 0]), a0 = r() * 6.28; c ||= q;
+    for (let i = 0; i < 16; i++) { const a = a0 + i * Math.PI / 8, h = cast(S.E, q[0], q[1] + 1.3, q[2], -Math.sin(a), 0, -Math.cos(a), 40), d = h ? h.t : 40; if (d > far + .5) { far = d; yaw = a; c = q; } }
+  }
+  Object.assign(p, newPlayer(p.id, p.n, p.skin, p.bot), { x: c[0], y: c[1] + .1, z: c[2], yaw });
   p.remote = keep; p.h_ = null; p.nextDrop = 0; if (keep) { p.tx = p.x; p.ty = p.y; p.tz = p.z; p.tyaw = p.yaw; } if (p.bot) { p.sk = .8 + r() * .16; p.ai = { greed: 2 + r() * 6 | 0, nerve: 3 + r() * 36, mean: r(), re: 0, still: 0 }; }
 }
 export function spawnLoot(S, i, x, y, z, v) {
@@ -268,4 +273,4 @@ export function botThink(S, p, dt) {
   if (p.on && p.run > .7 && r() < dt * .25) a.cr = .5; if ((a.cr = (a.cr || 0) - dt) > 0) inp.crouch = true;
   return inp;
 }
-export function makeBot(id, used = [], r = Math.random) { const names = BOT_NAMES.filter(n => !used.includes(n)); return newPlayer(id, names[r() * names.length | 0], r() * SKINS.length | 0, true); }
+export function makeBot(id, others = [], r = Math.random) { const used = others.map(p => p.n), left = SKINS.map((_, i) => i).filter(i => !others.some(p => p.skin === i)), names = BOT_NAMES.filter(n => !used.includes(n)); return newPlayer(id, names[r() * names.length | 0], left[r() * left.length | 0] ?? 0, true); }

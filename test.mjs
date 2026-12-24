@@ -1,14 +1,14 @@
 // node test.mjs [rounds] : full bot rounds on every level, plus one check per parkour move
 import assert from 'node:assert';
 import { TWISTS, twistOf, LEVELS } from './data.js';
-import { genMap, stepPlayer, newPlayer, tilt, setTilt, ROUND, R } from './physics.js';
+import { cast, genMap, stepPlayer, newPlayer, tilt, setTilt, ROUND, R } from './physics.js';
 import { newWorld, stepWorld, makeBot, throwTop, outside } from './world.js';
 
 const N = +(process.argv[2] ?? 3);
 for (let lvl = 0; lvl < LEVELS.length; lvl++) {
   const t = { out: 0, bank: 0, bonk: 0, boom: 0, items: 0, zero: 0, n: 0, ms: 0, resc: 0, worst: 0 }, why = {}, brk = {}; let left = 0, boxes = 0;
   for (let seed = 1; seed <= N; seed++) {
-    const names = [], ps = []; for (let i = 0; i < 8; i++) { const b = makeBot('b' + i, names); names.push(b.n); ps.push(b); }
+    const ps = []; for (let i = 0; i < 8; i++) ps.push(makeBot('b' + i, ps)); assert(new Set(ps.map(p => p.n)).size === 8 && new Set(ps.map(p => p.skin)).size === 8, 'bots have different names and costumes');
     const S = newWorld(lvl, seed * 7919 + lvl, ps); boxes = S.m.boxes.length;
     for (let k = 0; !S.over && k < 60 * 130; k++) {
       const t0 = performance.now(); stepWorld(S, 1 / 60); const ms = performance.now() - t0; t.ms += ms; t.worst = Math.max(t.worst, ms);
@@ -20,6 +20,8 @@ for (let lvl = 0; lvl < LEVELS.length; lvl++) {
   }
   console.log(LEVELS[lvl].n.padEnd(22), `boxes ${boxes} escaped ${(t.out / t.n * 100) | 0}% avg $${(t.bank / t.n) | 0} items ${(t.items / t.n).toFixed(1)} zero ${t.zero}/${t.n} bonks ${t.bonk / N | 0} booms ${(t.boom / N).toFixed(1)} rent ${((t.rent || 0) / N).toFixed(1)} downed ${((t.down || 0) / N).toFixed(1)} pianos ${((t.slam || 0) / N).toFixed(1)} rescues ${(t.resc / N).toFixed(1)} floor left ${(left / N * 100) | 0}% ${(t.ms / N / 6840).toFixed(2)}ms/step worst ${t.worst | 0}ms`, JSON.stringify(brk), JSON.stringify(why));
 }
+// ---- nobody starts a round staring at a wall
+{ let min = 99, n = 0, sum = 0; for (let i = 0; i < 18; i++) { const S = newWorld(i % LEVELS.length, 500 + i, Array.from({ length: 8 }, (_, j) => makeBot('b' + j))); for (const p of S.players) { const h = cast(S.E, p.x, p.y + 1.2, p.z, -Math.sin(p.yaw), 0, -Math.cos(p.yaw), 40), d = h ? h.t : 40; min = Math.min(min, d); sum += d; n++; } } console.log('view at spawn: shortest', min.toFixed(1), 'm, average', (sum / n).toFixed(1), 'm'); assert(min > 3, 'spawn view is open'); }
 // ---- one full round of every twist
 for (const [i, k] of (N ? Object.keys(TWISTS) : []).entries()) {
   let seed = 1; while (twistOf(seed) !== k) seed++; const ps = Array.from({ length: 8 }, (_, j) => makeBot('b' + j)), S = newWorld(i % LEVELS.length, seed, ps); for (let q = 0; !S.over && q < 60 * 130; q++) { stepWorld(S, 1 / 60); if (!S.over) S.ev.length = 0; for (const p of ps) p.fx.length = 0; }

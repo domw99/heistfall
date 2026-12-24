@@ -65,17 +65,19 @@ export function buildEnv(scene, renderer, time, tower) {
   };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), gm); ground.rotation.x = -Math.PI / 2; ground.position.set(cx, -.05, cz); ground.receiveShadow = true; g.add(ground);
   // ---- traffic and police
-  const nC = 90, cars = new THREE.InstancedMesh(unit, new THREE.MeshStandardMaterial({ roughness: .35, metalness: .3 }), nC * 2), lights = new THREE.InstancedMesh(unit, new THREE.MeshBasicMaterial({ fog: true }), nC * 2 + 16), cc = ['#d8d8d8', '#222', '#b3202c', '#2456a8', '#f0c419', '#5b6770'].map(C), car = [];
+  const nC = 90, cars = new THREE.InstancedMesh(unit, new THREE.MeshStandardMaterial({ roughness: .35, metalness: .3 }), nC * 2 + 16), lights = new THREE.InstancedMesh(unit, new THREE.MeshBasicMaterial({ fog: true }), nC * 2 + 16), cc = ['#d8d8d8', '#222', '#b3202c', '#2456a8', '#f0c419', '#5b6770'].map(C), car = [];
   for (let i = 0; i < nC; i++) { car.push({ ax: r() < .5, lane: Math.round((r() - .5) * 7) * P + P / 2 + (r() < .5 ? 1 : -1) * 3, o: r() * 700, v: 7 + r() * 9 }); const c = cc[r() * cc.length | 0]; cars.setColorAt(i * 2, c); cars.setColorAt(i * 2 + 1, C('#15181c')); lights.setColorAt(i * 2, C('#fff3cf')); lights.setColorAt(i * 2 + 1, C('#ff2a1a')); }
-  for (let i = 0; i < 16; i++) lights.setColorAt(nC * 2 + i, C('#fff')); cars.frustumCulled = lights.frustumCulled = false; g.add(cars, lights);
-  const red = C('#ff1a22').multiplyScalar(4), blue = C('#2050ff').multiplyScalar(4), dark = C('#111');
+  for (let i = 0; i < 16; i++) { lights.setColorAt(nC * 2 + i, C('#fff')); cars.setColorAt(nC * 2 + i, C(i % 2 ? '#e9edf2' : '#1a2336')); } cars.frustumCulled = lights.frustumCulled = false; g.add(cars, lights);
+  const PQ = new THREE.Quaternion(), PO = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), red = C('#ff1a22').multiplyScalar(4), blue = C('#2050ff').multiplyScalar(4), dark = C('#111');
   return {
     T, sun, dir, dispose() { scene.remove(g); env.dispose(); g.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); },
     update(t, cam, focus) {
       U.t.value = t; sky.position.copy(cam.position);
       const s = 1.7; sun.target.position.set(Math.round(focus.x / s) * s, Math.round(focus.y / s) * s, Math.round(focus.z / s) * s); sun.position.copy(sun.target.position).addScaledVector(dir, 75);
       car.forEach((c, i) => { const side = Math.sign(((c.lane - P / 2) % P + P) % P > P / 2 ? -1 : 1), u = (((c.o + t * c.v) % 700) - 350) * side, x = c.ax ? u : c.lane, z = c.ax ? c.lane : u, l = c.ax ? 4.4 : 1.9, w = c.ax ? 1.9 : 4.4; cars.setMatrixAt(i * 2, M.compose(V.set(cx + x, .65, cz + z), Q, S.set(l, .7, w))); cars.setMatrixAt(i * 2 + 1, M.compose(V.set(cx + x, 1.25, cz + z), Q, S.set(l * (c.ax ? .55 : .85), .6, w * (c.ax ? .85 : .55)))); const f = 2.2 * side; lights.setMatrixAt(i * 2, M.compose(V.set(cx + x + (c.ax ? f : 0), .7, cz + z + (c.ax ? 0 : f)), Q, S.set(c.ax ? .1 : 1.6, .18, c.ax ? 1.6 : .1))); lights.setMatrixAt(i * 2 + 1, M.compose(V.set(cx + x - (c.ax ? f : 0), .75, cz + z - (c.ax ? 0 : f)), Q, S.set(c.ax ? .1 : 1.6, .15, c.ax ? 1.6 : .1))); });
-      for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28, x = cx - 6 + Math.cos(a) * (tower.X / 2 + 9), z = cz + Math.sin(a) * 19; lights.setMatrixAt(nC * 2 + i, M.compose(V.set(x, 1.6, z), Q, S.set(1.2, .3, 1.2))); lights.setColorAt(nC * 2 + i, Math.sin(t * 14 + i * 2) > 0 ? (i % 2 ? red : blue) : dark); }
+      for (let i = 0; i < 16; i++) { // eight police cars round the building: body, cabin, and a red and a blue light on the roof
+        const j = i >> 1, k = i % 2, a = j / 8 * 6.28 + .4, x = cx - 6 + Math.cos(a) * (tower.X / 2 + 9), z = cz + Math.sin(a) * 19; PQ.setFromAxisAngle(UP, j * 2.1); PO.set(0, k ? 1.25 : .65, k ? -.2 : 0).applyQuaternion(PQ); cars.setMatrixAt(nC * 2 + i, M.compose(V.set(x + PO.x, PO.y, z + PO.z), PQ, k ? S.set(1.65, .6, 2.4) : S.set(1.95, .75, 4.5)));
+        PO.set(k ? .42 : -.42, 1.64, -.2).applyQuaternion(PQ); lights.setMatrixAt(nC * 2 + i, M.compose(V.set(x + PO.x, PO.y, z + PO.z), PQ, S.set(.7, .18, .34))); lights.setColorAt(nC * 2 + i, Math.sin(t * 14 + i * 2) > 0 ? (i % 2 ? red : blue) : dark); }
       cars.instanceMatrix.needsUpdate = lights.instanceMatrix.needsUpdate = lights.instanceColor.needsUpdate = true;
     },
   };
