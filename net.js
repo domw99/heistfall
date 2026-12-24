@@ -1,5 +1,5 @@
 // Player-to-player connections. The host's browser is the server; PeerJS only introduces people to each other.
-const PRE = 'timber-fp-v2-';
+const PRE = 'timber-fp-v3-';
 export const PUBLIC = ['PUB1', 'PUB2', 'PUB3', 'PUB4', 'PUB5'];
 export const newCode = () => Array.from({ length: 4 }, () => 'BCDFGHJKLMNPQRSTVWXZ'[Math.random() * 20 | 0]).join('');
 let peer = null;
@@ -20,7 +20,7 @@ export function host(code) {
       const id = 'g' + n++; let hi = false;
       const gone = () => { if (net.conns.delete(id)) net.onLeave(id); };
       c.on('data', d => { if (!d || typeof d !== 'object') return; if (!hi) { if (d.t !== 'hi') return; hi = true; net.conns.set(id, c); if (net.onJoin(id, d) === false) net.conns.delete(id); } else if (net.conns.has(id)) net.onMsg(id, d); });
-      c.on('close', gone); c.on('error', gone);
+      c.on('close', gone); c.on('error', () => { if (!c.open) gone(); });
       c.on('iceStateChanged', s => { if (s === 'failed' || s === 'closed') gone(); });
     });
   });
@@ -44,7 +44,7 @@ export function join(code, hello) {
         if (!done && d.t === 'round') { net.role = 'guest'; net.code = code; net.host = c; end('ok'); }
         if (done && peer === p) net.onMsg('h', d);
       });
-      c.on('close', lost); c.on('error', lost); c.on('iceStateChanged', s => { if (s === 'failed' || s === 'closed') lost(); });
+      c.on('close', lost); c.on('error', () => { if (!c.open) lost(); }); c.on('iceStateChanged', s => { if (s === 'failed' || s === 'closed') lost(); });
     });
   });
 }

@@ -34,7 +34,7 @@ export function buildEnv(scene, renderer, time, tower) {
   for (let i = -6; i <= 6; i++) for (let k = -6; k <= 6; k++) {
     if (!i && !k) continue; const d = Math.hypot(i, k), path = k === 0 && i > 0 && i < 3;
     for (const [a, b] of r() < .35 ? [[0, 0]] : r() < .5 ? [[-.5, 0], [.5, 0]] : [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]]) {
-      const w = (a ? 17 : 36) * (.8 + r() * .2), z = (b ? 17 : 36) * (.8 + r() * .2), h = path ? 5 + r() * 5 : Math.max(9, (d < 1.6 ? 9 + r() * 9 : 16 + r() ** 2 * 70 + (d > 4 ? r() * 30 : 0))), x = cx + i * P + a * 20, y = cz + k * P + b * 20;
+      if (path && i === 1) continue; const w = (a ? 17 : 36) * (.8 + r() * .2), z = (b ? 17 : 36) * (.8 + r() * .2), h = path ? 5 + r() * 5 : Math.max(9, (d < 1.6 ? 9 + r() * 9 : 16 + r() ** 2 * 70 + (d > 4 ? r() * 30 : 0))), x = cx + i * P + a * 20, y = cz + k * P + b * 20;
       list.push([x, h / 2, y, w, h, z, pal[r() * pal.length | 0]]); if (h > 26 && r() < .5) list.push([x, h + 3, y, w * .6, 6, z * .6, pal[r() * pal.length | 0]]);
       if (d < 3.5) for (let q = 0; q < 3; q++) roof.push([x + (r() - .5) * w * .7, h + .8, y + (r() - .5) * z * .7, 1.5 + r() * 3, 1.6 + r() * 1.5, 1.5 + r() * 3]);
     }

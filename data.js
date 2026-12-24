@@ -30,6 +30,9 @@ export const ITEMS = [
   I('guitar', '🎸', "Elvis's Guitar", 7200, 3, .42), I('shades', '🕶️', "Security's Sunglasses", 950, .1, .22),
   // animals, anywhere
   I('goose', '🪿', 'Furious Goose', 9500, 3, .36, 'goose'), I('penguin', '🐧', 'Penguin (Willing)', 4000, 3, .34, 'live'), I('chicken', '🐔', 'Escaped Chicken', 1500, 1, .3, 'live'),
+  // zoo
+  I('flamingo', '🦩', 'Lawn Flamingo (Real)', 3200, 1, .36, 'live'), I('tortoise', '🐢', 'Getaway Tortoise', 5500, 5, .36, 'live'), I('croc', '🐊', 'Emotional Support Crocodile', 13000, 9, .52, 'live'), I('monkey', '🐒', 'Monkey With Your Wallet', 6800, 2, .32, 'live'),
+  I('panda', '🐼', 'Unpaid Panda', 14000, 10, .5, 'live'), I('snake', '🐍', 'Fancy Scarf (Snake)', 4200, 2, .32, 'live'), I('keys', '🗝️', "Zookeeper's Keys", 2600, .3, .22), I('fish', '🐟', 'Bucket of Fish', 350, 1, .28), I('giraffe', '🦒', 'Travel Size Giraffe', 10500, 7, .55, 'live'), I('peanuts', '🥜', 'Peanuts', 5, 0, .2),
 ];
 const id = {}; ITEMS.forEach((it, i) => { it.i = i; id[it.k] = i; });
 export const ID = id;
@@ -45,6 +48,7 @@ export const PROPS = {
   slots: { w: .8, h: 1.7, d: .8, mu: .4, m: 5 }, table: { w: 2.1, h: .85, d: 1.3, mu: .33, m: 3 }, piano: { w: 1.6, h: 1.25, d: 1.5, mu: .08, m: 9 },
   barrel: { w: .65, h: .95, d: .65, mu: .04, m: 2 }, mixer: { w: 1.3, h: 1.4, d: 1, mu: .06, m: 5 }, bricks: { w: 1.1, h: .85, d: 1.1, mu: .6, m: 8 },
   trampoline: { w: 2, h: .45, d: 2, mu: .5, m: 3, b: 2 }, plant: { w: .6, h: 1.4, d: .6, mu: .4, m: 1 },
+  cage: { w: 1.5, h: 1.7, d: 1.5, mu: .35, m: 4 }, trough: { w: 1.8, h: .6, d: .8, mu: .2, m: 3 }, hay: { w: 1.4, h: .85, d: .9, mu: .5, m: 2, b: 1 }, palm: { w: .9, h: 2.4, d: .9, mu: .4, m: 2 },
 };
 
 // nx,nz bays of 4 m; nf floors of 4 m. open: chance a room side has no wall. holes: missing floor. style picks materials.
@@ -59,6 +63,8 @@ export const LEVELS = [
     loot: pick(COMMON + 'drill hardhat cone sandwich duck blueprint copper portaloo'), props: ['barrel', 'barrel', 'mixer', 'bricks', 'crate', 'crate', 'trampoline'] },
   { n: 'Casino Wobbleau', tag: 'Neon, slot machines, and it sways both ways first.', nx: 6, nz: 5, nf: 8, sway: 9, open: .5, door: .22, glass: .16, holes: .09, atria: 2, zips: 4, style: 'casino', time: 'night',
     loot: pick(COMMON + 'slot dice disco ring chips lobster guitar shades goldbar'), props: ['slots', 'slots', 'slots', 'table', 'table', 'piano', 'sofa', 'chair'] },
+  { n: 'The Vertical Zoo', tag: 'Ten floors of animals. None of them consented to this.', nx: 5, nz: 5, nf: 10, sway: 3, open: .5, door: .2, glass: .14, holes: .12, atria: 3, zips: 5, style: 'zoo', time: 'morning',
+    loot: pick(COMMON + 'flamingo flamingo tortoise croc monkey monkey panda snake keys fish giraffe peanuts'), props: ['cage', 'cage', 'trough', 'hay', 'hay', 'palm', 'palm', 'crate', 'trampoline'] },
 ];
 
 // c main colour, d second colour, k costume, l level that unlocks it
@@ -71,5 +77,7 @@ export const SKINS = [
   K('Astronaut', 5, '#f5f7fb', '#3f6fd8', 'astro'), K('Ghost', 6, '#eef2ff', '#a9b6e8', 'ghost'), K('Traffic Cone', 7, '#ff7a2f', '#ffffff', 'cone'),
   K('Frog Prince', 8, '#79c94f', '#ffd23f', 'frog'), K('Devil', 10, '#e5383b', '#7a1020', 'devil'), K('Solid Gold', 12, '#ffd54a', '#b8860b', 'gold'),
 ];
+// not a costume: the giant who collects the rent
+export const LANDLORD = K('The Landlord', 99, '#2b2f3a', '#b3202c', 'landlord');
 export const BOT_NAMES = ['Sticky Steve', 'Lil Swipe', 'Nan Solo', 'Butterfingers', 'Uncle Yoink', 'Klepto Kev', 'Miss Placed', 'Robin Banks', 'Tiny Tax', 'Grabigail', 'Sir Steals', 'Dodgy Dave', 'Pocket Pat', 'Oops Olga', 'Swindle Sue', 'Big Lootz'];
 export const EMOTES = ['😂', '😱', '😈', '💃', '👋'];

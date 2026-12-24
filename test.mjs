@@ -12,13 +12,13 @@ for (let lvl = 0; lvl < LEVELS.length; lvl++) {
     const S = newWorld(lvl, seed * 7919 + lvl, ps); boxes = S.m.boxes.length;
     for (let k = 0; !S.over && k < 60 * 130; k++) {
       const t0 = performance.now(); stepWorld(S, 1 / 60); const ms = performance.now() - t0; t.ms += ms; t.worst = Math.max(t.worst, ms);
-      for (const e of S.ev) { if (e.k === 'hit') { t.bonk++; const w = typeof e.why === 'number' ? 'thrown' : e.why; why[w] = (why[w] || 0) + 1; } if (e.k === 'boom') t.boom++; if (e.k === 'rescue') t.resc++; if (e.k === 'brk') brk[e.w] = (brk[e.w] || 0) + e.ids.length; }
+      for (const e of S.ev) { if (e.k === 'hit') { t.bonk++; const w = typeof e.why === 'number' ? 'thrown' : e.why; why[w] = (why[w] || 0) + 1; } if (e.k === 'boom') t.boom++; if (e.k === 'rent') t.rent = (t.rent || 0) + 1; if (e.k === 'down') t.down = (t.down || 0) + 1; if (e.k === 'rescue') t.resc++; if (e.k === 'brk') brk[e.w] = (brk[e.w] || 0) + e.ids.length; }
       if (!S.over) S.ev.length = 0; for (const p of ps) { p.fx.length = 0; assert(isFinite(p.x + p.y + p.z + p.vx + p.vy + p.vz), 'finite'); if (!p.out) assert(p.y > -1.5 && !outside(S.m, { ...p, x: p.x - Math.sign(p.x) * .8 }), 'inside'); }
     }
     assert(S.over, 'round ends'); left += S.m.boxes.filter(b => b.k === 'floor' && b.on).length / S.m.total;
     for (const p of ps) { t.n++; t.out += p.out; t.bank += p.bank; t.items += p.s.items; if (!p.s.items) t.zero++; }
   }
-  console.log(LEVELS[lvl].n.padEnd(22), `boxes ${boxes} escaped ${(t.out / t.n * 100) | 0}% avg $${(t.bank / t.n) | 0} items ${(t.items / t.n).toFixed(1)} zero ${t.zero}/${t.n} bonks ${t.bonk / N | 0} booms ${(t.boom / N).toFixed(1)} rescues ${(t.resc / N).toFixed(1)} floor left ${(left / N * 100) | 0}% ${(t.ms / N / 6840).toFixed(2)}ms/step worst ${t.worst | 0}ms`, JSON.stringify(brk), JSON.stringify(why));
+  console.log(LEVELS[lvl].n.padEnd(22), `boxes ${boxes} escaped ${(t.out / t.n * 100) | 0}% avg $${(t.bank / t.n) | 0} items ${(t.items / t.n).toFixed(1)} zero ${t.zero}/${t.n} bonks ${t.bonk / N | 0} booms ${(t.boom / N).toFixed(1)} rent ${((t.rent || 0) / N).toFixed(1)} downed ${((t.down || 0) / N).toFixed(1)} rescues ${(t.resc / N).toFixed(1)} floor left ${(left / N * 100) | 0}% ${(t.ms / N / 6840).toFixed(2)}ms/step worst ${t.worst | 0}ms`, JSON.stringify(brk), JSON.stringify(why));
 }
 // ---- every parkour move, in a test gym
 const gym = (list, th = 0) => { const boxes = [[0, -.5, 0, 60, .5, 60], ...list].map(([x, y, z, hx, hy, hz, br = 0], id) => ({ id, k: 'wall', x, y, z, hx, hy, hz, br, on: 1 })); const m = { X: 500, Y: 100, Z: 500, zips: [], boxes, stamp: 0, seen: new Uint32Array(99), range: (a, b, c, d, e, f, fn) => fn(boxes) }; const E = { m, props: [], gm: 1, evac: 1 }; setTilt(E, th); return E; };
@@ -39,6 +39,6 @@ const at = (x, y, z, yaw = 0) => Object.assign(newPlayer('a', 'a', 0), { x, y, z
 { const E = gym([]); E.m.zips = [{ a: [0, 9, 0], b: [0, 3, -20], l: Math.hypot(6, 20) }]; const p = at(0, 7, -.5), q = run(p, E, 1.6, () => ({})); assert(q.seen.has('zip'), 'zipline'); assert(p.z < -8, 'rides it ' + p.z); }
 { const p = at(0, .05, 0), E = gym([]); setTilt(E, .7); run(p, E, 1.2, () => ({ crouch: true, mz: 1 })); assert(p.x > 3, 'tilt slides you downhill ' + p.x); }
 { const st = []; for (let i = 0; i < 12; i++) st.push([0, (i + 1) / 3 - .1, -2 - i / 3, 1, .1, .19]); st.push([0, 3.9, -8.2, 1, .1, 2.3]); const p = at(0, .05, 0), q = run(p, gym(st), 1.7, () => W); assert(p.y > 3.5, 'runs up stairs ' + p.y); }
-for (let l = 0; l < 5; l++) { assert(Math.abs(tilt(l, 0)) < .02); assert(Math.abs(tilt(l, ROUND) - Math.PI / 2) < .001); }
+for (let l = 0; l < LEVELS.length; l++) { assert(Math.abs(tilt(l, 0)) < .02); assert(Math.abs(tilt(l, ROUND) - Math.PI / 2) < .001); }
 { const a = genMap(0, 1), b = genMap(0, 1), c = genMap(0, 2); assert.deepEqual(a.boxes.map(q => q.x), b.boxes.map(q => q.x), 'same seed, same building'); assert.notDeepEqual(a.boxes.map(q => q.x + q.k), c.boxes.map(q => q.x + q.k), 'new seed, new building'); }
 console.log('all checks passed');

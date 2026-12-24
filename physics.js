@@ -130,7 +130,7 @@ export const setTilt = (E, th) => { E.th = th; E.c = Math.cos(th); E.s = Math.si
 export const POSES = ['ground', 'air', 'slide', 'wallrun', 'climb', 'mantle', 'hang', 'dash', 'stun', 'para', 'cheer'];
 export const newPlayer = (id, n, skin, bot = false) => ({
   id, n, skin, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, on: 0, gx: 0, gy: 1, gz: 0, coy: 0, buf: 0, run: 0, slide: 0, low: 0, air: 0,
-  wall: 0, wx: 0, wz: 0, wt: 0, lwx: 0, lwz: 0, lwt: 0, climb: 0, climbed: 0, man: null, mcd: 0, zip: null, zcd: 0, hk: null, hcd: 0, dash: 0, dcd: 0, dbl: 0, stun: 0, inv: 0, roll: 0, trip: 0, stepY: 0, lvy: 0, cr: 0,
+  wall: 0, wx: 0, wz: 0, wt: 0, lwx: 0, lwz: 0, lwt: 0, climb: 0, climbed: 0, man: null, mcd: 0, zip: null, zcd: 0, hk: null, hcd: 0, dash: 0, dcd: 0, dbl: 0, stun: 0, inv: 0, roll: 0, trip: 0, ox: 0, oy: 0, oz: 0, lvy: 0, cr: 0,
   st: [], bank: 0, out: 0, np: 0, pu: '', pt: 0, fuse: 0, tick: 0, pose: 'ground', side: 0, flow: 0, brk: [], fx: [], s: { bonks: 0, bonked: 0, items: 0, best: 0, drops: 0, wall: 0, smash: 0 },
 });
 export const weight = p => p.st.reduce((a, i) => a + ITEMS[i].w, 0);
@@ -158,9 +158,15 @@ const say = (p, k, v = 1) => p.fx.push([k, v]);
 // The one movement function, shared by the local player and the bots.
 // inp: mx (right), mz (forward), jump/dash/hook/use = pressed this frame, hold/crouch/hookHold = held
 export function stepPlayer(p, inp, E, dt) {
+  const { c, s } = E, x = p.x, y = p.y, z = p.z, vx = p.vx, vy = p.vy, vz = p.vz, was = p.man; move(p, inp, E, dt);
+  // the body may be shoved out of a wall or up a step in one go; the eyes catch up smoothly (ox, oy, oz)
+  const k = Math.exp(-dt * 13), dx = p.x - x, dy = p.y - y; p.ox *= k; p.oy *= k; p.oz *= k;
+  if (!p.man && !was && !p.zip) { const v = [dx * c + dy * s, -dx * s + dy * c, p.z - z], a = [vx, vy, vz], b = [p.vx, p.vy, p.vz], n = ['ox', 'oy', 'oz']; for (let i = 0; i < 3; i++) { const lo = Math.min(a[i], b[i], 0) * dt - .012, hi = Math.max(a[i], b[i], 0) * dt + .012, e = v[i] - clamp(v[i], lo, hi); if (Math.abs(e) < 1.6) p[n[i]] = clamp(p[n[i]] - e, -.8, .8); } }
+}
+function move(p, inp, E, dt) {
   const { c, s } = E, W = Math.max(0, weight(p)), wm = Math.max(.72, 1 - W * .013), coffee = p.pu === 'coffee' ? 1.22 : 1, g = G * (E.gm || 1);
   for (const k of ['buf', 'coy', 'mcd', 'zcd', 'hcd', 'dcd', 'stun', 'inv', 'roll', 'trip', 'lwt']) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
-  if (inp.jump) p.buf = .15; p.stepY *= Math.exp(-dt * 14);
+  if (inp.jump) p.buf = .15;
   p.cr = inp.crouch ? (p.cr || 0) + dt : 0;
   const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), fx = -sy, fz = -cy, rx = cy, rz = -sy, ctl = p.stun > 0 ? 0 : 1;
   let mx = (inp.mx || 0) * ctl, mz = (inp.mz || 0) * ctl; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
@@ -178,11 +184,11 @@ export function stepPlayer(p, inp, E, dt) {
   }
   if (p.zip) {
     const a = p.zip, q = E.m.zips[a.i], dn = ((q.b[0] - q.a[0]) * s - (q.b[1] - q.a[1]) * c) / q.l; a.v = clamp(a.v + (dn * 15 * a.dir + 3) * dt, 5, 17); a.t += a.v * a.dir * dt / q.l; const k = clamp(a.t, 0, 1);
-    p.x = q.a[0] + (q.b[0] - q.a[0]) * k + s * 2.12; p.y = q.a[1] + (q.b[1] - q.a[1]) * k - c * 2.12; p.z = q.a[2] + (q.b[2] - q.a[2]) * k; p.pose = 'hang'; p.flow = Math.min(1, p.flow + dt * .6);
+    const zx = q.a[0] + (q.b[0] - q.a[0]) * k + s * 2.12, zy = q.a[1] + (q.b[1] - q.a[1]) * k - c * 2.12, zz = q.a[2] + (q.b[2] - q.a[2]) * k; if (!a.o) a.o = [p.x - zx, p.y - zy, p.z - zz]; const e = Math.exp(-dt * 9); a.o = a.o.map(v => v * e); p.x = zx + a.o[0]; p.y = zy + a.o[1]; p.z = zz + a.o[2]; p.pose = 'hang'; p.on = 0; p.flow = Math.min(1, p.flow + dt * .6);
     const lx = (q.b[0] - q.a[0]) / q.l * a.dir, ly = (q.b[1] - q.a[1]) / q.l * a.dir, lz = (q.b[2] - q.a[2]) / q.l * a.dir;
     p.vx = (lx * c + ly * s) * a.v; p.vy = (-lx * s + ly * c) * a.v; p.vz = lz * a.v;
     if (a.t <= 0 || a.t >= 1 || p.buf > 0 || p.stun > 0) { p.zip = null; p.zcd = .7; if (p.buf > 0) { p.vy = Math.max(p.vy * .3, 0) + 6.4; p.buf = 0; say(p, 'jump'); } p.on = 0; p.dbl = 1; }
-    collide(p, E, dt, TALL); return after(p, E);
+    return after(p, E);
   }
 
   const crouch = inp.crouch && ctl && p.wall === 0, slope = Math.acos(clamp(p.gy, -1, 1));
@@ -279,7 +285,7 @@ export function stepPlayer(p, inp, E, dt) {
 
   const vyIn = p.vy, wasOn = p.on; collide(p, E, dt, crouch || p.slide ? SHORT : TALL);
   if (!p.on && wasOn && p.vy <= 1.2 && !p.hk) { // stay glued going down steps and crests
-    const h = wcast(E, p.x - s * .4, p.y + c * .4, p.z, 0, -1, 0, .82); if (h && !h.inside && h.wy > .6) { p.x += s * (h.t - .4); p.y -= c * (h.t - .4); p.stepY += h.t - .4; p.on = 1; p.gx = h.wx; p.gy = h.wy; p.gz = h.wz; }
+    const h = wcast(E, p.x - s * .4, p.y + c * .4, p.z, 0, -1, 0, .82); if (h && !h.inside && h.wy > .6) { p.x += s * (h.t - .4); p.y -= c * (h.t - .4); p.on = 1; p.gx = h.wx; p.gy = h.wy; p.gz = h.wz; }
   }
   if (p.on) {
     if (!wasOn && wasAir > .12) {
@@ -298,7 +304,7 @@ function after(p, E) {
 function crack(p, b) { b.on = 0; p.brk.push(b.id); p.s.smash++; say(p, b.br === 1 ? 'glass' : 'smash'); }
 
 function collide(p, E, dt, hs) {
-  const { c, s, m } = E, sp = Math.hypot(p.vx, p.vy, p.vz), n = Math.max(1, Math.ceil(sp * dt / .16)), h = dt / n; p.on = 0; p.block = Math.max(0, (p.block || 0) - dt);
+  const { c, s, m } = E, sp = Math.hypot(p.vx, p.vy, p.vz), n = Math.min(40, Math.max(1, Math.ceil(sp * dt / .16))), h = dt / n; p.on = 0; p.block = Math.max(0, (p.block || 0) - dt);
   for (let k = 0; k < n; k++) {
     p.x += (p.vx * c - p.vy * s) * h; p.y += (p.vx * s + p.vy * c) * h; p.z += p.vz * h; let best = .6;
     for (let q = 0; q < hs.length; q++) {
@@ -310,7 +316,7 @@ function collide(p, E, dt, hs) {
         const ux = nx * c + ny * s, uy = -nx * s + ny * c, bvx = b.vx === undefined ? 0 : b.vx * c + b.vy * s, bvy = b.vx === undefined ? 0 : -b.vx * s + b.vy * c, bvz = b.vz || 0, vn = (p.vx - bvx) * ux + (p.vy - bvy) * uy + (p.vz - bvz) * nz;
         if (b.br && uy < .6 && (b.k !== 'facade' || E.evac) && (b.br === 1 ? vn < -5.2 || p.dash > 0 && vn < -1 : b.br === 2 ? p.dash > 0 && vn < -3 || vn < -10.5 : 0)) { crack(p, b); p.vx *= b.br === 1 ? .95 : .85; p.vz *= b.br === 1 ? .95 : .85; return; }
         if (q === 0 && uy < .6 && uy > -.3 && p.wasOn && !p.man) { // little kerbs and stairs
-          const up = .42; if (free(E, p.x - s * up + (p.vx * c) * .02, p.y + c * up + (p.vx * s) * .02, p.z + p.vz * .02, hs)) { const g = wcast(E, p.x - s * up - ux * .4 * c, p.y + c * up - ux * .4 * s, p.z - nz * .4, 0, -1, 0, up); if (g && !g.inside && g.wy > .7 && up - g.t > .04) { const r = up - g.t + .01; p.x -= s * r; p.y += c * r; p.stepY -= r; p.on = 1; p.stepT = .22; p.vy = Math.max(0, p.vy); p.gx = 0; p.gy = 1; p.gz = 0; best = 1; return; } }
+          const up = .42; if (free(E, p.x - s * up + (p.vx * c) * .02, p.y + c * up + (p.vx * s) * .02, p.z + p.vz * .02, hs)) { const g = wcast(E, p.x - s * up - ux * .4 * c, p.y + c * up - ux * .4 * s, p.z - nz * .4, 0, -1, 0, up); if (g && !g.inside && g.wy > .7 && up - g.t > .04) { const r = up - g.t + .01; p.x -= s * r; p.y += c * r; p.on = 1; p.stepT = .22; p.vy = Math.max(0, p.vy); p.gx = 0; p.gy = 1; p.gz = 0; best = 1; return; } }
         }
         p.x += nx * d; p.y += ny * d; p.z += nz * d;
         if (b.b && uy > .7 && vn < -2.5 && p.stun <= 0) { p.vy = b.b > 1 ? 14.5 : 11.5; p.on = 0; p.dbl = 1; p.air = .2; say(p, 'boing'); return; }

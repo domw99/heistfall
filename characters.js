@@ -1,31 +1,42 @@
 // Costumed thieves (third person) and first-person arms. One merged geometry per rigid part, cached per skin.
 import * as THREE from 'three';
-import { SKINS } from './data.js';
-import { box, ball as kitBall, cyl, pill, ringg, lathe, gem, merge, kitMaterial } from './kit.js';
+import { SKINS, LANDLORD } from './data.js';
+import { box as kitBox, ball as kitBall, cyl as kitCyl, ringg as kitRing, lathe as kitLathe, gem, merge, kitMaterial } from './kit.js';
 
 const PI = Math.PI, TAU = PI * 2, { sin, cos, abs, min, max, sqrt, exp, acos, atan2, hypot } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => (t = clamp(t), t * t * (3 - 2 * t));
 const WHITE = '#fbfbfd', INK = '#17171d', GOLD = '#ffc933', SKIN = '#f3bd94', BLUSH = '#ff8f86';
 
 // ---------------------------------------------------------------- modelling helpers
-const ball = (r, c, x, y, z, o) => kitBall(r, c, x, y, z, { n: r < .05 ? 10 : 16, ...o });
+let det = 1; // segment multiplier for whatever is being built: bodies are seen from metres away, hands from centimetres
+const seg = (n, lo = 6) => max(lo, Math.round(n * (n >= 40 ? min(1, det * 1.25) : det)));
+const box = (w, h, d, c, x, y, z, o) => kitBox(w, h, d, c, x, y, z, { flat: det < .8 && max(w, h, d) < .1, ...o });
+const ball = (r, c, x, y, z, o = {}) => kitBall(r, c, x, y, z, { ...o, n: seg(o.n || (r < .05 ? 10 : 16)) });
+const cyl = (a, b, h, c, x, y, z, o = {}) => kitCyl(a, b, h, c, x, y, z, { ...o, n: seg(o.n || 18, 5) });
+const lathe = (p, c, x, y, z, o = {}) => kitLathe(p, c, x, y, z, { ...o, n: seg(o.n || 24) });
+const place = (gs, x = 0, y = 0, z = 0, o = {}) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0)), new THREE.Vector3(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1)); for (const g of list(gs)) g.applyMatrix4(m); return gs; };
+const pill = (r, len, c, x, y, z, o = {}) => place(limb(r, r, len, c, 0, len / 2, 0, { n: o.n, r: o.r, m: o.m, e: o.e }), x, y, z, o);
+const ringg = (r, t, c, x, y, z, o = {}) => { // lies in the xy plane, like the kit's, with a lighter tube
+  if (o.arc) return kitRing(r, t, c, x, y, z, { ...o, n: seg(o.n || 14) });
+  const p = [], k = t > .02 ? 8 : 6; for (let i = 0; i <= k; i++) p.push([r + t * cos(i / k * TAU), t * sin(i / k * TAU)]);
+  return place(lathe(p, c, 0, 0, 0, { n: o.n, r: o.r, m: o.m, e: o.e }).rotateX(PI / 2), x, y, z, o); };
 const list = c => Array.isArray(c) ? c : [c];
 // surface of revolution through a profile; several colours make even horizontal bands
 function rev(pts, c, x = 0, y = 0, z = 0, o = {}) {
-  const cols = list(c), k = Math.ceil((o.seg || 22) / cols.length), n = k * cols.length;
+  const cols = list(c), k = Math.ceil(seg(o.seg || 22) / cols.length), n = k * cols.length;
   const all = o.raw ? pts : new THREE.SplineCurve(pts.map(p => new THREE.Vector2(...p))).getPoints(n).map(p => [max(0, p.x), p.y]);
   const step = (all.length - 1) / cols.length;
   return cols.map((col, i) => lathe(all.slice(Math.round(i * step), Math.round((i + 1) * step) + 1), col, x, y, z, o));
 }
 // tapered capsule from the origin down -y: round ends sit on the joints, so bends never open a gap
 function limb(r1, r2, len, c, x = 0, y = 0, z = 0, o = {}) {
-  const cols = list(c), pts = [], A = r1 < .04 ? 3 : 5;
+  const cols = list(c), pts = [], A = (r1 < .04 ? 3 : 5) - (det < .8);
   for (let i = 0; i <= A; i++) { const a = -PI / 2 + i / A * PI / 2; pts.push([r2 * cos(a), -len + r2 * sin(a)]); }
   const m = max(2, cols.length); for (let i = 1; i < m; i++) pts.push([mix(r2, r1, i / m), mix(-len, 0, i / m)]);
   for (let i = 0; i <= A; i++) { const a = i / A * PI / 2; pts.push([r1 * cos(a), r1 * sin(a)]); }
-  if (cols.length === 1) return rev(pts, c, x, y, z, { n: 14, ...o, raw: 1 });
+  if (cols.length === 1) return rev(pts, c, x, y, z, { ...o, n: o.n || 14, raw: 1 });
   const cut = [0]; for (let i = 1; i < cols.length; i++) cut.push(A + i); cut.push(pts.length - 1);
-  return cols.map((col, i) => lathe(pts.slice(cut[i], cut[i + 1] + 1), col, x, y, z, { n: 14, ...o }));
+  return cols.map((col, i) => lathe(pts.slice(cut[i], cut[i + 1] + 1), col, x, y, z, { ...o, n: o.n || 14 }));
 }
 const puck = (r, d, c, x, y, z, o = {}) => rev([[0, -d / 2], [r * .86, -d / 2], [r * .97, -d * .34], [r, 0], [r * .97, d * .34], [r * .86, d / 2], [0, d / 2]], c, x, y, z, { rx: PI / 2, raw: 1, n: 28, ...o });
 const each = (g, fn) => { for (const h of list(g).flat(9)) { const p = h.attributes.position, n = h.attributes.normal; for (let i = 0; i < p.count; i++) fn(p, n, i); } return g; };
@@ -41,6 +52,9 @@ const bow = (g, k, y0, axis = 'X') => each(g, (p, n, i) => {
   const v = new THREE.Vector3(n.getX(i), n.getY(i) - d * n[get](i), n.getZ(i)).normalize(); n.setXYZ(i, v.x, v.y, v.z);
 });
 const finish = (g, f) => { const a = g.attributes.aPbr; for (let i = 0; i < a.count; i++) if (a.getZ(i) < .4) a.setXYZ(i, f.r, f.m, f.e || 0); return g; };
+// zero-area slivers at the poles of revolved parts cost as much as real triangles
+const prune = g => { const p = g.attributes.position, keep = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); for (let i = 0; i < p.count; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); if (b.cross(c).lengthSq() > 1e-14) keep.push(i, i + 1, i + 2); }
+  for (const k in g.attributes) { const s = g.attributes[k].array, d = new Float32Array(keep.length * 3); keep.forEach((v, i) => { d[i * 3] = s[v * 3]; d[i * 3 + 1] = s[v * 3 + 1]; d[i * 3 + 2] = s[v * 3 + 2]; }); g.setAttribute(k, new THREE.BufferAttribute(d, 3)); } return g; };
 // painted-in occlusion: darkens vertex colours by a factor of position
 const shade = (g, fn) => { const p = g.attributes.position, c = g.attributes.color; for (let i = 0; i < p.count; i++) { const k = fn(p.getX(i), p.getY(i), p.getZ(i)); c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); } return g; };
 const turn = (g, a) => { for (const h of list(g).flat(9)) h.rotateY(a); return g; };
@@ -54,7 +68,7 @@ const HY = .24, HR = .27, face = (x, y, r = HR) => -sqrt(max(0, r * r - x * x - 
 function eyes({ x = .098, z = -.232, r = .078, white = WHITE, iris = INK, tall = 1.22, look = .012, pr = .56, lid } = {}) {
   return sym(s => [
     ball(r, white, s * x, 0, z, { sy: tall, sz: .5, ry: -s * .32, r: .25, n: 18 }),
-    ball(r * pr, iris, s * (x - look), 0, z - r * .33, { sy: 1.2, sz: .42, ry: -s * .3, r: .15 }),
+    ball(r * pr, iris, s * (x - look), 0, z - r * .33, { sy: 1.2, sz: .42, ry: -s * .3, r: .15, n: 18 }),
     ball(r * .17, '#ffffff', s * (x - look) + r * .2, r * .3, z - r * .55, { e: .9, n: 8 }),
     lid && ball(r * 1.07, lid, s * x, r * .42, z + .006, { sy: tall * .72, sz: .5, ry: -s * .32, rz: s * .22 }),
   ]);
@@ -77,20 +91,20 @@ const W = {
   crook: { skin: SKIN, top: [INK, WHITE, INK, WHITE, INK, WHITE, INK], pants: '#33333f', shoe: '#e63946', glove: INK, sleeve: [WHITE, INK, WHITE, INK], fsleeve: [INK, WHITE, INK, WHITE], hand: '#24242c', cuff: '#e63946', eye: {}, make(p) {
     p.head.push(skull(SKIN), ears(SKIN), band('#1b1b22', -.075, .1, 1.022), cap('#23232d', .1, 1.07, { r: .95 }), ringg(.262, .036, '#30303c', 0, HY + .115, 0, { rx: PI / 2, r: .95 }), ball(.062, '#e63946', 0, HY + .31, 0, { r: .95 }), nose('#eaa27c', .04, -.09), smile('#7c2a2a', -.16, .055));
     p.hips.push(ringg(.192, .02, '#8b5a2b', 0, .055, 0, { rx: PI / 2, sy: .86 }), box(.07, .05, .03, GOLD, 0, .055, -.175, { m: 1, r: .3 })); } },
-  gran: { skin: '#f6cdb4', top: '#f29bb0', pants: '#8d6cab', thigh: '#8d6cab', shin: '#e9c9b4', shoe: '#ff9ebf', legR: .088, glove: null, sleeve: '#f29bb0', hand: '#f6cdb4', cuff: '#fff0f3', nail: '#b05cd6', eye: { r: .07, z: -.24 }, make(p) {
+  gran: { det: 0.6, skin: '#f6cdb4', top: '#f29bb0', pants: '#8d6cab', thigh: '#8d6cab', shin: '#e9c9b4', shoe: '#ff9ebf', legR: .088, glove: null, sleeve: '#f29bb0', hand: '#f6cdb4', cuff: '#fff0f3', nail: '#b05cd6', eye: { r: .07, z: -.24 }, make(p) {
     const H = '#d9dbe6';
     p.head.push(skull('#f6cdb4'), ears('#f6cdb4'), cap(H, .06, 1.07, { rx: .42, r: .9 }), ball(.13, H, 0, HY + .33, .06, { r: .9 }), ringg(.085, .03, '#c5c8d8', 0, HY + .265, .055, { rx: PI / 2 - .2 }),
       sym(s => [ball(.09, H, s * .235, HY + .06, .02, { r: .9 }), ringg(.095, .012, '#7a3fa0', s * .1, HY + .01, -.268, { ry: -s * .2, r: .3 }), ball(.018, '#fff7e8', s * .275, HY - .09, -.01, { r: .2 })]), box(.03, .014, .014, '#7a3fa0', 0, HY + .02, -.285), cyl(.012, .012, .5, '#c9ccd8', .02, HY + .33, .06, { rz: 1.2, m: .8, r: .3 }), nose('#eeb096', .036, -.07), smile('#c2334f', -.145, .045, .013), cheeks());
     for (let i = 0; i < 9; i++) { const a = -PI * .1 - i / 8 * PI * .8; p.chest.push(ball(.022, '#fffaf0', cos(a) * .125, .375 + sin(-a - PI / 2) * .015, sin(a) * .135 - .01, { r: .18, n: 10 })); }
     p.chest.push(box(.02, .34, .02, '#fff0f3', 0, .17, -.18), [.08, .17, .26].map(y => ball(.017, '#8d6cab', .035, y, -.183, { n: 8 })));
-    p.hips.push(flute(rev([[.17, .1], [.215, .02], [.27, -.14], [.325, -.3], [.3, -.31], [.18, -.1]].reverse(), ['#f7d9ff', '#8d6cab', '#8d6cab', '#8d6cab', '#8d6cab', '#8d6cab', '#8d6cab', '#8d6cab'], 0, 0, 0, { n: 60, r: .9 }), 12, y => max(0, -y) * .18)); } },
+    p.skirt.push(flute(rev([[.17, .1], [.215, .02], [.27, -.14], [.325, -.3], [.3, -.31], [.18, -.1]].reverse(), ['#f7d9ff', '#8d6cab', '#8d6cab', '#8d6cab', '#8d6cab', '#8d6cab', '#8d6cab', '#8d6cab'], 0, 0, 0, { n: 60, r: .9 }), 12, y => max(0, -y) * .18)); } },
   raccoon: { skin: '#9aa3ad', top: '#9aa3ad', pants: '#9aa3ad', shoe: '#3b414b', paw: 1, glove: '#3b414b', sleeve: '#9aa3ad', fsleeve: ['#3b414b', '#9aa3ad'], hand: '#3f4550', claw: '#1c1e24', cuff: '#7d8691', fur: 1, eye: { r: .066, z: -.25, x: .1 }, make(p) {
     const D = '#343a44', L = '#eef1f5';
     p.head.push(ball(HR, '#9aa3ad', 0, HY, 0, { n: 26, sx: 1.08, sy: .95 }), sym(s => [ball(.1, D, s * .115, HY + .0, -.185, { sz: .7, sy: .95, rz: s * .5, sx: 1.25 }), ball(.085, L, s * .13, HY + .1, -.185, { sx: 1.25, sy: .45, sz: .6, rz: s * -.25 }), ball(.09, '#7d8691', s * .19, HY + .215, .02, { sz: .5, sy: 1.35, sx: .9, rz: -s * .5 }), ball(.055, '#f2c9cf', s * .19, HY + .215, -.022, { sz: .4, sy: 1.4, sx: .85, rz: -s * .5 }), ball(.09, L, s * .19, HY - .09, -.1, { sz: .8 })]),
       ball(.1, L, 0, HY - .085, -.235, { sz: 1.15, sy: .75 }), ball(.04, INK, 0, HY - .045, -.35, { sy: .75, r: .2 }), smile('#4a2630', -.12, .035, .009, -.335), ball(.06, '#6b7480', 0, HY + .15, -.18, { sx: .55, sy: 1.6, sz: .75, rx: .7 }));
     p.chest.push(belly(L, .13, .186, .215));
     p.tail = [[0, 0, .0, .075], [0, .03, .1, .095], [0, .09, .2, .11], [0, .19, .28, .115], [0, .31, .32, .105], [0, .42, .33, .08], [0, .5, .31, .045]].map(([x, y, z, r], i) => ball(r, i % 2 ? D : '#aab3bd', x, y, z, { r: .95 })); } },
-  banana: { shell: 1, back: .28, skin: SKIN, top: '#ffd93b', pants: '#f7f0d0', shoe: '#8a5a1c', glove: '#fff6c9', sleeve: '#ffd93b', hand: '#fff3bf', cuff: '#8a5a1c', eye: { r: .066, z: -.262, x: .08 }, make(p) {
+  banana: { det: 0.6, shell: 1, back: .28, skin: SKIN, top: '#ffd93b', pants: '#f7f0d0', shoe: '#8a5a1c', glove: '#fff6c9', sleeve: '#ffd93b', hand: '#fff3bf', cuff: '#8a5a1c', eye: { r: .066, z: -.262, x: .08 }, make(p) {
     const Y = '#ffd93b', body = rev([[0, -.14], [.17, -.12], [.245, .02], [.275, .25], [.275, .5], [.245, .72], [.15, .88], [.075, .96], [.06, 1.0]], Y, 0, 0, 0, { n: 50, r: .45, seg: 30 });
     const tip = rev([[.066, .97], [.056, 1.03], [.06, 1.1], [.05, 1.12], [0, 1.12]], '#7a4d15', 0, 0, 0, { n: 20 });
     p.chest.push(bow([flute(body, 5, .035), tip], .16, .35), [[-.12, .02, .5], [.12, -.02, .42]].map(([x, y, h], i) => box(.012, h * .5, .012, '#d9a91f', x * .9, .13, -.225 - i * .004, { rx: -.1 })), ball(.05, '#a8741f', .17, .16, -.2, { sz: .3, ry: -.7, sy: .7 }), ball(.03, '#a8741f', -.19, .08, -.17, { sz: .3, ry: .8 }));
@@ -107,17 +121,17 @@ const W = {
     [[-.2, .08], [.17, .02], [.22, .3], [-.24, .36], [.02, .1], [-.1, .84], [.24, .74]].forEach(([x, y], i) => p.chest.push(ball(.02 + i % 3 * .006, '#dda75c', x, y, -.111, { sz: .25, n: 8 }), ball(.022, '#dda75c', -x, y + .05, .111, { sz: .25, n: 8 })));
     p.hips.push(ringg(.185, .02, '#ff5470', 0, .05, 0, { rx: PI / 2, sy: .88 }), [[-.1, -.02, -.155], [.11, -.05, -.14], [0, -.08, -.155], [.17, 0, .06], [-.17, -.03, .05], [.06, -.03, .17], [-.08, -.05, .16]].map(([x, y, z]) => ball(.022, '#ff5470', x, y, z)));
     p.head.push(box(.2, .06, .2, '#ffe45c', .06, HY + .36, -.02, { rz: -.1, ry: .4, r: .25 }), ball(.09, '#ffe45c', .07, HY + .27, -.1, { sy: 1.1, sz: .32, r: .2 }), limb(.03, .024, .1, '#ffe45c', .1, HY + .24, -.115, { r: .2 }), limb(.022, .018, .05, '#ffe45c', .03, HY + .24, -.115, { r: .2 }), ringg(.07, .014, '#7c3a1a', 0, HY - .09, -.112, { arc: PI * .8, rz: PI * 1.1 }), ball(.035, '#ff7a7a', .02, HY - .155, -.115, { sz: .35 }), sym(s => [ball(.045, '#ff9a6e', s * .22, HY - .09, -.11, { sz: .25, sy: .75 }), pill(.016, .07, '#7a4517', s * .12, HY + .15, -.12, { rz: PI / 2 - s * .3 })])); } },
-  chef: { skin: '#ffd9bd', top: WHITE, pants: '#50586a', shoe: '#2b2b33', glove: null, sleeve: WHITE, hand: '#ffd9bd', cuff: '#d9483b', eye: { z: -.238 }, make(p) {
+  chef: { det: 0.63, skin: '#ffd9bd', top: WHITE, pants: '#50586a', shoe: '#2b2b33', glove: null, sleeve: WHITE, hand: '#ffd9bd', cuff: '#d9483b', eye: { z: -.238 }, make(p) {
     p.head.push(skull('#ffd9bd'), ears('#ffd9bd'), ball(HR, '#6b3a1e', 0, HY + .035, .035, { sy: .8, sx: 1.02, n: 24, r: .9 }), ringg(.232, .03, '#ececf3', 0, HY + .12, 0, { rx: PI / 2 }), cyl(.25, .245, .15, WHITE, 0, HY + .2, 0, { n: 28 }), [0, 1, 2, 3, 4, 5].map(i => ball(.14, WHITE, sin(i * TAU / 6) * .165, HY + .33, cos(i * TAU / 6) * .165)), ball(.2, WHITE, 0, HY + .39, 0, { sy: .75 }), nose('#ff9f8a', .048, -.05), sym(s => limb(.034, .008, .13, '#6b3a1e', s * .015, HY - .1, -.27, { rz: s * 1.75, ry: s * .35 })), ball(.035, '#8c2f2f', 0, HY - .155, -.215, { sy: .6, sz: .6 }), cheeks(), brows('#6b3a1e', .1, -.2, .09));
     p.chest.push(sym(s => [.05, .15, .25].map(y => ball(.02, '#d9483b', s * .065, y, -.178, { n: 10 }))), ringg(.13, .036, '#d9483b', 0, .385, -.005, { rx: PI / 2 }), sym(s => limb(.03, .045, .09, '#d9483b', s * .01, .36, -.155, { rz: s * .45, rx: .15, sz: .5 })));
     p.hips.push(box(.34, .33, .03, '#f2f2f7', 0, -.1, -.195, { b: .014, rx: .06 }), ringg(.196, .018, '#f2f2f7', 0, .05, 0, { rx: PI / 2, sy: .88 })); } },
-  cactus: { skin: '#58b368', top: '#58b368', pants: '#58b368', shoe: '#b5562f', glove: '#4aa35b', sleeve: '#58b368', hand: '#4fa961', cuff: '#2f7a46', spike: 1, armR: .088, eye: { z: -.25 }, make(p) {
+  cactus: { det: 0.56, skin: '#58b368', top: '#58b368', pants: '#58b368', shoe: '#b5562f', glove: '#4aa35b', sleeve: '#58b368', hand: '#4fa961', cuff: '#2f7a46', spike: 1, armR: .088, eye: { z: -.25 }, make(p) {
     const G = '#58b368';
     p.head.push(flute(rev([[0, -.04], [.2, 0], [.275, .16], [.27, .34], [.19, .48], [0, .53]], G, 0, 0, 0, { n: 54 }), 9, .035), sym(s => limb(.075, .06, .1, '#4aa35b', s * .24, HY + .05, .03, { rz: s * 2.1 })), sym(s => limb(.062, .055, .1, '#4aa35b', s * .33, HY + .1, .03, { rz: s * 3.0 })), [0, 1, 2, 3, 4, 5].map(i => ball(.06, '#ff5fa2', sin(i * TAU / 6) * .07, .545, cos(i * TAU / 6) * .07, { sy: .5, rx: cos(i * TAU / 6) * .4, rz: -sin(i * TAU / 6) * .4 })), ball(.04, '#ffd84a', 0, .56, 0), ball(.045, '#7c2a2a', 0, HY - .11, -.262, { sy: .75, sz: .4 }), cheeks('#ff8fa8', .165, -.07).map(g => g.translate(0, 0, -.02)));
     p.chest.push(flute(torso(G, { n: 54, fat: 1.04 }), 9, .035));
     for (let i = 0; i < 26; i++) { const a = i * 2.4, y = .02 + (i * .37 % 1) * .36, u = i % 2; (u ? p.head : p.chest).push(!(u && cos(a) > .5) && spine(a, u ? .08 + y : y, u ? .26 : .19)); }
     p.hips.push(rev([[0, -.2], [.18, -.2], [.21, -.08], [.245, .03], [.24, .045], [0, .045]], '#c9663a', 0, 0, 0, { raw: 1, n: 28, r: .85 }), rev([[.24, .02], [.285, .025], [.29, .06], [.285, .095], [.23, .095], [.2, .06]], '#d97845', 0, 0, 0, { n: 28, r: .85 }), cyl(.235, .235, .02, '#4a3325', 0, .075, 0, { r: 1 })); } },
-  shark: { shell: 1, back: .27, skin: SKIN, top: '#6d9dc5', pants: '#6d9dc5', shoe: '#3c6284', glove: '#6d9dc5', sleeve: '#6d9dc5', hand: '#7fadd2', cuff: '#eaf4fb', eye: { r: .06, z: -.312, x: .075 }, make(p) {
+  shark: { det: 0.57, shell: 1, back: .27, skin: SKIN, top: '#6d9dc5', pants: '#6d9dc5', shoe: '#3c6284', glove: '#6d9dc5', sleeve: '#6d9dc5', hand: '#7fadd2', cuff: '#eaf4fb', eye: { r: .06, z: -.312, x: .075 }, make(p) {
     const B = '#6d9dc5', D = '#4f7fa8';
     p.chest.push(rev([[0, -.13], [.17, -.11], [.235, .02], [.265, .22], [.29, .45], [.29, .66], [.235, .85], [.13, .97], [0, 1.02]], B, 0, 0, .01, { n: 34, seg: 28, r: .5 }), belly('#eaf4fb', .16, .215, .3, -.085, .19),
       ball(.235, B, 0, .9, -.13, { sy: .62, sz: 1.25, n: 24, r: .5, rx: -.1 }), ball(.19, '#eaf4fb', 0, .845, -.17, { sy: .45, sz: 1.2, rx: -.1 }), sym(s => [ball(.05, WHITE, s * .195, .93, -.2, { r: .2 }), ball(.032, INK, s * .222, .935, -.222, { r: .1 }), ball(.012, INK, s * .06, .955, -.41)]),
@@ -125,21 +139,22 @@ const W = {
     p.head.push(ball(.21, '#7a2436', 0, HY - .04, -.19, { sz: .62, n: 24 }), ball(.172, SKIN, 0, HY - .05, -.235, { sz: .58, n: 22 }), nose('#eaa27c', .03, -.07).translate(0, 0, -.075), ringg(.045, .011, '#7c2a2a', 0, HY - .095, -.327, { arc: PI * .8, rz: PI * 1.1 }), ringg(.208, .026, '#eaf4fb', 0, HY - .04, -.24, { n: 32 }));
     for (let i = 0; i < 16; i++) { const a = i * TAU / 16; p.head.push(cyl(0, .026, .065, WHITE, sin(a) * .172, HY - .04 + cos(a) * .172, -.295, { rz: PI - a, n: 6, r: .25 })); }
     p.tail = [limb(.13, .05, .3, B, 0, 0, .04, { rx: -1.35, r: .5 }), limb(.085, .02, .24, D, 0, .06, .34, { rx: -2.5, sx: .3 }), limb(.07, .02, .15, D, 0, .06, .34, { rx: -.7, sx: .3 })]; } },
-  pirate: { skin: '#e8b48c', top: '#b3202c', pants: '#2c2f45', shoe: '#2a1c14', peg: 1, legR: .086, glove: null, sleeve: '#b3202c', hand: '#e8b48c', cuff: '#ffd257', ring: GOLD, eye: { z: -.236, patch: 1 }, make(p) {
+  pirate: { det: 0.55, skin: '#e8b48c', top: '#b3202c', pants: '#2c2f45', shoe: '#2a1c14', peg: 1, legR: .086, glove: null, sleeve: '#b3202c', hand: '#e8b48c', cuff: '#ffd257', ring: GOLD, eye: { z: -.236, patch: 1 }, make(p) {
     const K2 = '#22232f', BRD = '#33211a';
     p.head.push(skull('#e8b48c'), ears('#e8b48c'), cap('#d8343f', .07, 1.045), ringg(.045, .011, GOLD, -.27, HY - .1, 0, { ry: 1.2, m: 1, r: .25 }),
-      rev([[.05, .3], [.17, .27], [.235, .17], [.26, .1], [.24, .09], [0, .1]].reverse(), K2, 0, HY + .02, 0, { n: 28, r: .8 }), sym(s => ball(.27, K2, s * .16, HY + .16, -.04, { sx: 1.05, sy: .5, sz: .16, ry: -s * .62, rz: s * .28, r: .8 })), ball(.3, K2, 0, HY + .17, .16, { sy: .55, sz: .18, r: .8 }), sym(s => limb(.016, .016, .3, GOLD, s * .02, HY + .285, -.225, { rz: s * 1.28, ry: s * -.62, m: .8, r: .3 })),
+      rev([[.05, .3], [.17, .27], [.235, .17], [.26, .1], [.24, .09], [0, .1]].reverse(), K2, 0, HY + .02, 0, { n: 28, r: .8 }), sym(s => ball(.27, K2, s * .16, HY + .16, -.04, { sx: 1.05, sy: .5, sz: .16, ry: -s * .62, rz: s * .28, r: .8, n: 18 })), ball(.3, K2, 0, HY + .17, .16, { sy: .55, sz: .18, r: .8, n: 18 }), sym(s => limb(.016, .016, .3, GOLD, s * .02, HY + .285, -.225, { rz: s * 1.28, ry: s * -.62, m: .8, r: .3 })),
       ball(.052, WHITE, 0, HY + .2, -.225, { sz: .5 }), box(.055, .035, .03, WHITE, 0, HY + .155, -.23), sym(s => ball(.015, INK, s * .02, HY + .2, -.249, { n: 8 })),
       ball(.2, BRD, 0, HY - .13, -.085, { sy: .85, n: 18, r: .95 }), [-.09, 0, .09].map((x, i) => limb(.065, .015, i === 1 ? .17 : .12, BRD, x, HY - .2, -.18, { rx: .15, rz: x * 2, r: .95 })), sym(s => limb(.032, .01, .12, BRD, s * .01, HY - .085, -.275, { rz: s * 1.45, ry: s * .4 })), ball(.035, '#7c2a2a', 0, HY - .13, -.268, { sy: .5, sz: .5 }), box(.03, .022, .012, GOLD, .01, HY - .122, -.286, { m: 1, r: .3 }), nose('#d9946c', .042, -.04),
-      ball(.078, INK, .1, HY + .02, -.238, { sz: .45, sy: 1.05, ry: -.32, r: .5 }), ringg(.268, .01, INK, 0, HY + .035, 0, { rx: PI / 2, ry: .22 }), brows(BRD, .115, .3, .09)[1]);
+      ball(.078, INK, .1, HY + .02, -.238, { sz: .45, sy: 1.05, ry: -.32, r: .5 }), ringg(.281, .01, INK, 0, HY + .07, 0, { rx: PI / 2, ry: -.35 }), brows(BRD, .115, .3, .09)[1]);
     p.chest.push(ball(.13, WHITE, 0, .2, -.1, { sy: 1.5, sz: .72 }), sym(s => [box(.05, .38, .025, GOLD, s * .1, .16, -.168, { b: .01, m: .7, r: .35, rz: s * .08 }), [.05, .15, .25].map(y => ball(.018, GOLD, s * .145, y, -.158, { m: 1, r: .3, n: 8 })), ball(.09, GOLD, s * .215, .37, 0, { sy: .4, m: .7, r: .35 })]));
-    p.hips.push(rev([[.2, .09], [.215, .02], [.255, -.12], [.27, -.2], [.25, -.2], [.18, 0]].reverse(), '#a01a26', 0, 0, .012, { n: 26 }), ringg(.206, .028, '#3a2417', 0, .06, 0, { rx: PI / 2, sy: .88 }), box(.1, .085, .03, GOLD, 0, .06, -.2, { m: 1, r: .3 })); } },
+    p.skirt.push(rev([[.2, .09], [.215, .02], [.255, -.12], [.27, -.2], [.25, -.2], [.18, 0]].reverse(), '#a01a26', 0, 0, .012, { n: 34 }));
+    p.hips.push(ringg(.206, .028, '#3a2417', 0, .06, 0, { rx: PI / 2, sy: .88 }), box(.1, .085, .03, GOLD, 0, .06, -.2, { m: 1, r: .3 })); } },
   robot: { skin: '#b9c7d3', top: '#b9c7d3', pants: '#6a7784', shoe: '#ff5a4f', glove: '#ff5a4f', sleeve: ['#5b6672', '#8d9aa7', '#5b6672', '#8d9aa7', '#5b6672', '#8d9aa7'], thigh: ['#5b6672', '#8d9aa7', '#5b6672', '#8d9aa7'], shin: '#b9c7d3', forearm: '#b9c7d3', fsleeve: '#b9c7d3', hand: '#8d9aa7', cuff: '#ff5a4f', fin: { r: .36, m: .55 }, bot: 1, back: .26, eye: { white: '#23303c', iris: '#5ff2ff', glow: 1 }, make(p) {
     const M = '#c4d1dc';
     p.head.push(cyl(.09, .1, .1, '#5b6672', 0, .02, 0), box(.52, .42, .44, M, 0, HY + .01, 0, { b: .09 }), box(.45, .27, .05, '#1c2731', 0, HY + .03, -.212, { b: .024, r: .15 }), sym(s => [cyl(.07, .07, .06, '#ff5a4f', s * .28, HY, 0, { rz: PI / 2 }), ball(.018, '#5b6672', s * .2, HY + .175, -.215, { n: 8 })]), cyl(.014, .014, .15, '#5b6672', 0, HY + .27, 0), ball(.05, '#ff5a4f', 0, HY + .36, 0, { e: 1.1 }), [-2, -1, 0, 1, 2].map(i => box(.03, .04, .012, '#ffd84a', i * .04, HY - .062, -.236, { e: .8, b: .004 })));
     p.chest.push(box(.44, .4, .34, M, 0, .2, 0, { b: .08 }), cyl(.13, .13, .12, '#5b6672', 0, -.03, 0), box(.27, .19, .03, '#2a3743', 0, .22, -.168, { b: .012 }), [['#ff5a4f', -.08], ['#ffd84a', 0], ['#4dff88', .08]].map(([c, x]) => ball(.022, c, x, .27, -.184, { e: 1, n: 10 })), box(.2, .045, .02, '#5ff2ff', 0, .185, -.18, { e: .7, b: .008 }), sym(s => ball(.1, '#ff5a4f', s * .235, .33, 0)));
     p.hips.push(box(.33, .17, .28, '#6a7784', 0, -.02, 0, { b: .06 })); } },
-  clown: { skin: '#fff1e6', top: ['#3fc1ff', '#ffd93b', '#3fc1ff', '#ffd93b', '#3fc1ff'], pants: '#ff3d6e', shoe: '#ff2b3f', big: 1, glove: WHITE, sleeve: ['#ffd93b', '#3fc1ff', '#ffd93b'], hand: WHITE, cuff: '#ff3d6e', eye: { r: .072, iris: '#1d6fe0' }, make(p) {
+  clown: { det: 0.57, skin: '#fff1e6', top: ['#3fc1ff', '#ffd93b', '#3fc1ff', '#ffd93b', '#3fc1ff'], pants: '#ff3d6e', shoe: '#ff2b3f', big: 1, glove: WHITE, sleeve: ['#ffd93b', '#3fc1ff', '#ffd93b'], hand: WHITE, cuff: '#ff3d6e', eye: { r: .072, iris: '#1d6fe0' }, make(p) {
     const cols = ['#ff3d6e', '#ff8a2a', '#ff3d6e'];
     p.head.push(skull('#fff1e6'), sym(s => [[.27, .06, .02, .13], [.3, -.05, .05, .11], [.24, .16, .06, .12], [.22, .06, .15, .13], [.33, .06, .06, .09]].map(([x, y, z, r], i) => ball(r, i % 2 ? '#ff6a1a' : '#ff8327', s * x, HY + y, z, { r: .95, n: 12 }))), ball(.066, '#ff1f36', 0, HY - .045, -.3, { r: .18 }), ball(.12, '#ff1f36', 0, HY - .125, -.19, { sx: 1.25, sy: .55, sz: .62 }), ball(.09, '#fff1e6', 0, HY - .1, -.215, { sx: 1.3, sy: .42, sz: .6 }), ringg(.07, .01, '#8c1020', 0, HY - .105, -.257, { arc: PI * .8, rz: PI * 1.1 }), sym(s => cyl(0, .035, .085, '#3fc1ff', s * .1, HY + .145, -.225, { sz: .4, rx: .55, n: 10 })), cyl(.075, .085, .13, '#7a3df0', .07, HY + .32, 0, { rz: -.22 }), cyl(.14, .14, .018, '#7a3df0', .056, HY + .26, 0, { rz: -.22 }), ball(.035, '#ffd93b', .09, HY + .42, 0));
     p.chest.push(flute(rev([[.1, .4], [.2, .43], [.265, .4], [.2, .37], [.1, .36]].reverse(), WHITE, 0, 0, 0, { n: 60, r: .9 }), 12, .06), flute(rev([[.1, .36], [.19, .375], [.245, .345], [.18, .325], [.1, .33]].reverse(), '#ff3d6e', 0, 0, 0, { n: 60 }), 12, .06), [.06, .18, .29].map((y, i) => ball(.04, cols[i], 0, y, -.18, { r: .95 })));
@@ -148,10 +163,10 @@ const W = {
     p.head.push(ball(.3, '#f5f7fb', 0, HY + .01, .015, { n: 28 }), ball(.24, '#182742', 0, HY, -.12, { sx: 1.0, sy: .8, sz: .92, r: .08, m: .4, n: 28 }), ringg(.222, .026, '#ff8a2a', 0, HY, -.175, { sy: .84, n: 40, r: .4 }), sym(s => [cyl(.075, .075, .06, '#3f6fd8', s * .3, HY, .02, { rz: PI / 2 })]), cyl(.01, .01, .13, '#9fb0c8', .27, HY + .17, .05), ball(.025, '#ff4a3a', .27, HY + .245, .05, { e: 1 }), ball(.04, '#bcd6ff', -.1, HY + .11, -.3, { sx: 1.5, sy: .5, sz: .2, rz: .5, e: .5 }), ringg(.2, .035, '#c9d2e0', 0, .02, 0, { rx: PI / 2 }));
     p.chest.push(torso('#f1f4fa', { fat: 1.12 }), box(.24, .15, .07, '#c9d2e0', 0, .17, -.195, { b: .02 }), [['#ff4a3a', -.07], ['#4dff88', 0], ['#ffd84a', .07]].map(([c, x]) => ball(.02, c, x, .2, -.233, { e: .8, n: 10 })), box(.17, .035, .02, '#3f6fd8', 0, .14, -.229, { b: .006 }), box(.38, .42, .15, '#dfe5ef', 0, .2, .235, { b: .05 }), sym(s => cyl(.05, .07, .06, '#8390a6', s * .1, -.04, .245)), sym(s => box(.08, .055, .012, s > 0 ? '#ff4a3a' : '#3f6fd8', s * .125, .31, -.175, { b: .004, rx: -.25 })));
     p.hips.push(ringg(.21, .03, '#3f6fd8', 0, .05, 0, { rx: PI / 2, sy: .9 })); } },
-  ghost: { shell: 1, back: .3, skin: '#eef2ff', top: '#eef2ff', pants: '#eef2ff', shin: '#3b3f63', shoe: '#ff6b8b', glove: '#eef2ff', sleeve: '#eef2ff', hand: '#e6ebff', cuff: '#cfd8f7', eye: { x: .095, z: -.232, r: .072, white: '#161a33', iris: '#161a33', tall: 1.45 }, make(p) {
-    p.chest.push(flute(rev([[0, .93], [.17, .885], [.265, .75], [.28, .58], [.25, .42], [.27, .28], [.29, .05], [.325, -.15], [.375, -.36], [.36, -.365], [.27, -.05], [0, .1]].reverse(), '#eef2ff', 0, 0, 0, { n: 72, seg: 40, r: .85 }), 9, y => clamp(.42 - y, 0, .8) * .13));
+  ghost: { det: .64, shell: 1, back: .3, skin: '#eef2ff', top: '#eef2ff', pants: '#eef2ff', shin: '#3b3f63', shoe: '#ff6b8b', glove: '#eef2ff', sleeve: '#eef2ff', hand: '#e6ebff', cuff: '#cfd8f7', eye: { x: .095, z: -.232, r: .072, white: '#161a33', iris: '#161a33', tall: 1.45 }, make(p) {
+    const sheet = flute(rev([[0, .93], [.17, .885], [.265, .75], [.28, .58], [.25, .42], [.27, .28], [.29, .05], [.325, -.15], [.375, -.36], [.36, -.365], [.27, -.05], [0, .1]].reverse(), ['#eef2ff', '#eef2ff'], 0, 0, 0, { n: 72, seg: 40, r: .85 }), 9, y => clamp(.42 - y, 0, .8) * .13); p.skirt.push(sheet[0]); p.chest.push(sheet[1]);
     p.head.push(ball(.055, '#161a33', 0, HY - .105, -.252, { sy: 1.15, sz: .35 }), cheeks('#ffb3cf', .17, -.06).map(g => g.translate(0, 0, -.01)), limb(.05, .012, .08, '#eef2ff', .02, HY + .25, 0, { rz: 3.5 })); } },
-  cone: { shell: 1, back: .27, skin: '#ff7a2f', top: '#ff7a2f', pants: '#33333f', shoe: '#ffffff', glove: '#33333f', sleeve: ['#ff7a2f', '#ffffff', '#ff7a2f'], hand: '#33333f', cuff: '#d8ff3a', eye: { x: .088, z: -.196, r: .076 }, make(p) {
+  cone: { det: 0.72, shell: 1, back: .27, skin: '#ff7a2f', top: '#ff7a2f', pants: '#33333f', shoe: '#ffffff', glove: '#33333f', sleeve: ['#ff7a2f', '#ffffff', '#ff7a2f'], hand: '#33333f', cuff: '#d8ff3a', eye: { x: .088, z: -.196, r: .076 }, make(p) {
     p.chest.push(rev([[.36, -.06], [.31, .08], [.272, .24], [.226, .44], [.18, .64], [.134, .84], [.1, .98], [.07, 1.02], [0, 1.025]], ['#ff7a2f', '#ff7a2f', '#fbfbfd', '#ff7a2f', '#ff7a2f', '#ff7a2f', '#fbfbfd', '#ff7a2f'], 0, 0, 0, { n: 34, seg: 32, r: .5 }), box(.76, .07, .7, '#e8641a', 0, -.08, 0, { b: .03, r: .5 }), cyl(.055, .055, .02, '#3a1a08', 0, 1.02, 0));
     p.head.push(ringg(.055, .013, '#7a2a08', 0, HY - .1, -.224, { arc: PI * .8, rz: PI * 1.1, rx: .2 }), sym(s => pill(.016, .06, '#7a2a08', s * .09, HY + .125, -.17, { rz: PI / 2 + s * .35 })), sym(s => ball(.036, '#ffb07a', s * .15, HY - .085, -.165, { sz: .4, ry: -s * .7 }))); } },
   frog: { skin: '#79c94f', top: '#5b3fb8', pants: '#79c94f', shoe: '#5fae3a', web: 1, glove: '#79c94f', sleeve: '#5b3fb8', forearm: '#79c94f', fsleeve: ['#79c94f', '#5b3fb8'], hand: '#79c94f', tip: '#b7ec7a', cuff: '#fbfbfd', back: .3, eye: { x: .135, z: -.152, r: .088, iris: INK, y: .22 }, make(p) {
@@ -169,11 +184,33 @@ const W = {
     p.head.push(skull(GOLD), ears(GOLD), cyl(.185, .175, .24, '#ffb61e', 0, HY + .33, 0, { n: 28 }), cyl(.3, .3, .025, '#ffb61e', 0, HY + .205, 0, { n: 32 }), ringg(.18, .02, '#fff0a8', 0, HY + .235, 0, { rx: PI / 2 }), gem(.055, '#7df3ff', 0, HY + .29, -.19, { e: .7 }), ringg(.09, .013, '#fff0a8', .1, HY + .01, -.27, { ry: -.2 }), limb(.007, .007, .2, '#fff0a8', .19, HY - .02, -.21), nose('#ffb61e'), smile('#8a5200', -.12, .065, .013), brows('#b87408'), sym(s => limb(.02, .006, .1, '#7a4a05', s * .012, HY - .092, -.262, { rz: s * 1.95, ry: s * .4 })));
     p.chest.push(ringg(.14, .018, '#fff0a8', 0, .33, -.05, { rx: PI / 2 - .75, n: 30 }), puck(.075, .03, '#ffe07a', 0, .17, -.195, {}), ringg(.026, .009, '#8a5200', 0, .188, -.213, { arc: PI * 1.5, rz: 0 }), ringg(.026, .009, '#8a5200', 0, .15, -.213, { arc: PI * 1.5, rz: PI }), box(.009, .115, .008, '#8a5200', 0, .169, -.214, { b: .002 }), sym(s => gem(.03, '#7df3ff', s * .1, .06, -.19, { e: .7 })));
     p.hips.push(ringg(.195, .022, '#fff0a8', 0, .055, 0, { rx: PI / 2, sy: .86 })); } },
+  landlord: { own: 1, det: .76, skin: '#d98a72', top: '#262a3a', pants: '#1f2230', shoe: '#0e0e13', big: 1, legR: .135, armR: .125, glove: '#d98a72', sleeve: '#262a3a', cuff: '#f4f1e8', back: .42, backY: .4, tailAt: [-.29, .03, -.12], dim: { ua: .34, fa: .31, shx: .46, shy: .56, hpx: .16, neck: .68, head: .8, fist: 2.0, reach: 0 },
+    eye: { x: .098, z: -.236, r: .09, white: '#c80000', iris: '#140000', pr: .56, tall: .95, glow3: 1 }, make(p) {
+      const F = '#d98a72', MO = '#8a3f14', SUIT = '#262a3a', LINE = '#6f7894', suit = rev([[0, -.17], [.24, -.16], [.35, -.05], [.405, .1], [.415, .28], [.44, .47], [.37, .63], [.2, .715], [0, .73]], SUIT, 0, 0, 0, { sz: .82, n: 64, seg: 22, r: .75 });
+      for (const g of suit) { const k = g.attributes.color, l = new THREE.Color(LINE), column = k.count / seg(64); for (let i = 0; i < k.count; i++) if (Math.floor(i / column) % 4 === 2) k.setXYZ(i, l.r, l.g, l.b); } // chalk stripes, one column in four
+      p.chest.push(suit, ball(.1, '#f4f1e8', 0, .45, -.2, { sx: 1.75, sy: 2.7, sz: 1.72, n: 22 }), ball(.1, '#f4f1e8', 0, -.03, -.2, { sx: .95, sy: .85, sz: 1.32, n: 14 }),
+        limb(.05, .075, .36, '#d3202e', 0, .56, -.355, { sz: .4, rx: .06, r: .4 }), limb(.075, .012, .06, '#d3202e', 0, .2, -.377, { sz: .4, r: .4 }), ball(.05, '#a81522', 0, .6, -.345, { sz: .7, sy: .8 }),
+        sym(s => [limb(.1, .02, .4, '#3a4058', s * .13, .6, -.29, { rz: -s * .22, rx: .14, sz: .35, r: .35 }), limb(.05, .03, .12, '#f4f1e8', s * .03, .68, -.27, { rz: s * .9, sz: .5 }), ball(.15, SUIT, s * .41, .56, 0, { sy: .8, n: 18, r: .75 }), [0, 1, 2].map(i => limb(.006, .003, .1, '#191c2a', s * .03, .13 - i * .012, -.35, { rz: s * (1.15 + i * .35), ry: s * -.25, n: 6 }))]),
+        ball(.032, GOLD, 0, .13, -.352, { m: 1, r: .25, sz: .6 }), box(.1, .05, .02, '#d3202e', -.25, .45, -.3, { ry: .62, rz: .1 }), ringg(.17, .05, F, 0, .7, 0, { rx: PI / 2 }));
+      p.hips.push(ball(.3, '#1f2230', 0, 0, 0, { sy: .85, sz: .9, n: 24 }), ringg(.315, .034, '#120d0a', 0, .07, 0, { rx: PI / 2, sy: .9, n: 30 }), box(.13, .1, .04, GOLD, 0, .07, -.3, { m: 1, r: .25 }));
+      p.head.push(skull(F, { sx: 1.08, sy: 1 }), ears('#c97760'), sym(s => [ball(.13, F, s * .15, HY - .14, -.1), ball(.045, '#c4543f', s * .19, HY - .06, -.2, { sz: .4 }), pill(.034, .12, '#5c2609', s * .105, HY + .115, -.25, { rz: PI / 2 + s * .5, ry: -s * .3, r: .9 }),
+        limb(.095, .068, .16, MO, s * .03, HY - .085, -.285, { rz: s * 1.25, ry: s * .3, r: .85 }), limb(.068, .05, .13, MO, s * .175, HY - .135, -.24, { rz: s * 1.75, ry: s * .45, r: .85 }), limb(.05, .012, .13, MO, s * .285, HY - .11, -.18, { rz: s * 2.75, r: .85 })]),
+        ball(.062, '#c4543f', 0, HY - .035, -.31, { n: 14 }), ball(.1, '#2a0a0c', 0, HY - .19, -.185, { sy: .55, sz: .85 }), [-.045, 0, .045].map((x, i) => box(.036, .035, .02, i === 2 ? GOLD : '#f3ecd8', x, HY - .172, -.27, { m: i === 2 ? .9 : 0 })), ball(.15, F, 0, HY - .24, -.08, { sy: .7 }),
+        ringg(.1, .014, GOLD, .1, HY + .005, -.272, { ry: -.25, m: 1, r: .2, n: 26 }), limb(.006, .006, .26, GOLD, .2, HY - .02, -.24, { rz: .12, rx: -.12, m: 1, n: 6 }),
+        rev([[.15, 0], [.152, .05], [.14, .11], [.09, .155], [0, .165]], '#14151d', .05, HY + .235, 0, { rz: -.16, r: .6 }), rev([[.12, -.015], [.2, .0], [.225, .025], [.2, .018], [.14, .012]], '#14151d', .05, HY + .235, 0, { rz: -.16, raw: 1, r: .6 }), ringg(.153, .014, '#a81522', .053, HY + .26, 0, { rx: PI / 2, ry: .16 }));
+      const key = a => [cyl(.009, .009, .13, '#d8b04a', sin(a) * .15, -cos(a) * .15 - .06, a * .03, { rz: a, m: 1, r: .3, n: 6 }), ringg(.026, .009, '#d8b04a', sin(a) * .1, -cos(a) * .1 - .06, a * .03, { m: 1, r: .3, n: 10 }), box(.035, .035, .008, '#d8b04a', sin(a) * .2 + cos(a) * .015, -cos(a) * .2 - .06 + sin(a) * .015, a * .03, { rz: a, m: 1, r: .3 })];
+      p.tail = [ringg(.1, .013, '#cfd5de', 0, -.06, 0, { m: 1, r: .25 }), [-1, -.5, 0, .5, 1].map(key)];
+      const fan = [-.6, -.3, 0, .3, .6]; p.extra = fan.map((a, i) => { const g = [box(.13, .3, .008, i % 2 ? '#5fbf6a' : '#48a556', 0, .2, i * .012, { flat: 1 }), ball(.035, '#d8f0c8', 0, .22, i * .012, { sz: .25 })]; return place(g, 0, 0, 0, { rz: a }); }); },
+    grip(s, D) { if (s < 0) return; // the notice: curled at both ends, readable from either face
+      const y = -D.fa - .16, out = [box(.4, .34, .012, '#fff3cf', 0, y - .12, 0, { flat: 1, r: .9 }), [0, -.3].map(q => cyl(.03, .03, .42, '#f1dfae', 0, y + .05 + q, 0, { rz: PI / 2, n: 10, r: .9 }))];
+      const font = { R: 'e99ea99', E: 'f88e88f', N: '9ddbb99', T: 'f666666', D: 'e99999e', U: '9999996' }; // 4-bit rows
+      ['RENT', 'DUE'].forEach((word, row) => [...word].forEach((ch, i) => [...font[ch]].forEach((bits, j) => { for (let b = 0; b < 4; b++) if (parseInt(bits, 16) & 8 >> b) for (const z of [-1, 1]) out.push(kitBox(.0165, .0135, .004, '#c4141f', z * ((i - (word.length - 1) / 2) * .088 + (b - 1.5) * .0165), y + .003 - row * .108 - j * .0135, z * .008, { flat: 1 })); })));
+      return place(out.flat(9), 0, 0, -.06, { rx: .25 }); } },
 };
 
 // ---------------------------------------------------------------- body geometry
 const UA = .235, FA = .22, TH = .345, SH = .345, HIP = .76, SHX = .238, SHY = .325, HPX = .105;
-const small = (c, s) => [box(.13, .125, .12, c, 0, -.07, -.005, { b: .045 }), [-.045, -.015, .015, .045].map((x, i) => limb(.026, .023, .042, c, x, -.125 + abs(x) * .25, -.012, { rx: .55, n: 10 })), limb(.03, .025, .05, c, -s * .058, -.05, -.03, { rx: .7, rz: -s * .5, n: 10 })];
+const small = (c, s) => [ball(.072, c, 0, -.068, -.003, { sx: .97, sy: 1.02, sz: .86, n: 15 }), [-.045, -.015, .015, .045].map((x, i) => limb(.026, .023, .042, c, x, -.125 + abs(x) * .25, -.012, { rx: .55, n: 10 })), limb(.03, .025, .05, c, -s * .058, -.05, -.03, { rx: .7, rz: -s * .5, n: 10 })];
 function shoe(w, c) {
   if (w.web) return [ball(.075, c, 0, -.355, 0, {}), ball(.14, c, 0, -.4, -.07, { sx: 1.0, sy: .2, sz: 1.05 }), [-1, 0, 1].map(i => limb(.03, .034, .1, c, i * .05, -.394, -.09, { rx: PI / 2, ry: -i * .32, sy: 1 }))];
   if (w.bot) return [box(.19, .12, .3, c, 0, -.365, -.05, { b: .04 }), box(.21, .04, .33, '#5b6672', 0, -.405, -.055, { b: .015 })];
@@ -183,27 +220,30 @@ function shoe(w, c) {
 const bodyCache = [];
 function bodyParts(i) {
   if (bodyCache[i]) return bodyCache[i];
-  const kind = Object.values(SKINS[i]).find(v => W[v]), w = W[kind];
-  const p = { chest: [], hips: [], head: [] }, aR = w.armR || .078, lR = w.legR || .1, fur = w.fur ? { r: .95 } : {};
+  const kind = (SKINS[i] || LANDLORD).k, w = W[kind], old = det; det = w.det || .66;
+  const p = { chest: [], hips: [], head: [], skirt: [] }, D = { ua: UA, fa: FA, shx: SHX + (w.shell ? .035 : 0), shy: SHY, hpx: HPX, neck: .4, head: w.shell ? 1 : 1.1, fist: 1.22, reach: .34, ...w.dim }, aR = w.armR || .078, lR = w.legR || .1, fur = w.fur ? { r: .95 } : {};
   w.make(p);
-  if (!w.shell && !w.bot && kind !== 'cactus' && kind !== 'astro') p.chest.push(torso(w.top, fur), ringg(.198, .024, list(w.top)[0], 0, -.035, 0, { rx: PI / 2, sy: .86, n: 28, ...fur }));
-  if (!w.bot) p.hips.push(ball(.198, w.pants, 0, 0, 0, { sy: .85, sz: .88, n: 20, ...fur }));
+  if (!w.shell && !w.bot && !w.own && kind !== 'cactus' && kind !== 'astro') p.chest.push(torso(w.top, fur), ringg(.198, .024, list(w.top)[0], 0, -.035, 0, { rx: PI / 2, sy: .86, n: 28, ...fur }));
+  if (!w.bot && !w.own) p.hips.push(ball(.198, w.pants, 0, 0, 0, { sy: .85, sz: .88, n: 20, ...fur }));
   const e = w.eye, ey = eyes(e).map((g, k) => e.patch && k === 0 ? null : g).flat().filter(Boolean);
   if (e.glow) ey.forEach((g, k) => k % 3 && finish(g, { r: .3, m: 0, e: 1.4 }));
   if (e.glow2) ey.forEach(g => finish(g, { r: .3, m: 0, e: .55 }));
+  if (e.glow3) ey.forEach((g, k) => finish(g, { r: .3, m: 0, e: k % 3 === 1 ? .45 : k % 3 ? .9 : 1.5 }));
   const spikes = (r, len) => w.spike ? [0, 1, 2, 3, 4, 5, 6].map(k => spine(k * 2.4, -len * (.1 + k * .13), r * .95, .055)) : [];
   const glove = w.glove || w.skin, fore = w.forearm || w.sleeve;
   const g = { chest: p.chest, hips: p.hips, head: p.head.length ? p.head : null, eyes: ey, tail: p.tail, cape: p.cape,
-    ua: s => [limb(aR * 1.12, aR * .92, UA, w.sleeve, 0, 0, 0, fur), spikes(aR, UA)],
-    fa: s => [limb(aR * .96, aR * .88, FA * .9, fore, 0, 0, 0, fur), cuff(w.cuff, aR * .98, .055).map(h => h.translate(0, -FA + .0, 0)), small(glove, s).flat(9).map(h => h.scale(1.22, 1.15, 1.22).translate(0, -FA + .02, 0)), spikes(aR * .85, FA)],
+    ua: s => [limb(aR * 1.12, aR * .92, D.ua, w.sleeve, 0, 0, 0, fur), spikes(aR, D.ua)],
+    fa: s => [limb(aR * .96, aR * .88, D.fa * .9, fore, 0, 0, 0, fur), cuff(w.cuff, aR * .98, .055).map(h => h.translate(0, -D.fa, 0)), small(glove, s).flat(9).map(h => h.scale(D.fist, D.fist * .943, D.fist).translate(0, -D.fa + .02, 0)), spikes(aR * .85, D.fa), w.grip && w.grip(s, D)],
     th: s => [limb(lR * 1.24, lR * .93, TH, w.thigh || w.pants, 0, 0, 0, fur), spikes(lR, TH)],
-    sh: s => w.peg && s < 0 ? [limb(lR * .9, lR * .8, .1, w.pants), cyl(.05, .034, .3, '#a8713c', 0, -.27, 0, { r: .8 }), ringg(.055, .014, GOLD, 0, -.13, 0, { rx: PI / 2, m: 1, r: .3 }), ball(.04, '#7a4d24', 0, -.4, 0, { sy: .6 })] : [limb(lR * .89, lR * .82, SH - .03, w.shin || w.pants, 0, 0, 0, fur), spikes(lR * .85, SH * .8), shoe(w, w.shoe)] };
-  const done = (v, f) => { const m = merge(v.flat(9).filter(Boolean)); if (f) shade(m, f); return w.fin ? finish(m, w.fin) : m; };
+    sh: s => w.peg && s < 0 ? [limb(lR * .9, lR * .8, .1, w.pants), cyl(.05, .034, .3, '#a8713c', 0, -.27, 0, { r: .8 }), ringg(.055, .014, GOLD, 0, -.13, 0, { rx: PI / 2, m: 1, r: .3 }), ball(.04, '#7a4d24', 0, -.4, 0, { sy: .6 })] : [limb(lR * .85, lR * .82, min(SH - .03, .408 - lR * .82), w.shin || w.pants, 0, 0, 0, fur), spikes(lR * .85, SH * .8), shoe(w, w.shoe)] };
+  const done = (v, f) => { const m = prune(merge(v.flat(9).filter(Boolean))); if (f) shade(m, f); return w.fin ? finish(m, w.fin) : m; };
   const two = f => [done(f(1)), done(f(-1))];
   let cape = null;
   if (g.cape) { cape = flute(rev([[.1, .02], [.2, -.03], [.26, -.25], [.32, -.55], [.36, -.8]].reverse(), g.cape, 0, 0, 0, { n: 40, seg: 14, r: .8 }), 8, y => max(0, -y) * .1); // half cone, closed by a white hem
     cape = merge([each(cape, (q, n, k) => { if (q.getZ(k) < -.02) q.setZ(k, -.02 + (q.getZ(k) + .02) * -.55); }), ringg(.355, .03, WHITE, 0, -.8, -.02, { rx: PI / 2, arc: PI, r: .95 })].flat(9)); }
-  return bodyCache[i] = { w, chest: done(g.chest, w.shell ? (x, y) => mix(.72, 1, ease((y + .12) / .3)) : (x, y, z) => mix(.76, 1, ease((y + .1) / .22)) * mix(1, .72, ease((y - .33) / .08) * (hypot(x, z) < .2 ? 1 : .3))), hips: done(g.hips, (x, y) => mix(1, .78, ease(y / .07))), head: g.head && done(g.head, w.shell ? null : (x, y) => mix(.76, 1, ease((y + .03) / .17))), eyes: merge(ey), eyeY: HY + (e.y ?? .01) - (e.y ? .01 : 0), tail: g.tail && done(g.tail), cape, ua: two(g.ua), fa: two(g.fa), th: two(g.th), sh: two(g.sh) };
+  const chestShade = w.shell || w.own ? (x, y) => mix(.72, 1, ease((y + .12) / .3)) : (x, y, z) => mix(.76, 1, ease((y + .1) / .22)) * mix(1, .72, ease((y - .33) / .08) * (hypot(x, z) < .2 ? 1 : .3));
+  const out = { w, D, chest: done(g.chest, chestShade), skirt: p.skirt.length ? done(p.skirt, w.shell ? chestShade : null) : null, extra: p.extra && done(p.extra), hips: done(g.hips, (x, y) => mix(1, .78, ease(y / .07))), head: g.head && done(g.head, w.shell ? null : (x, y) => mix(.76, 1, ease((y + .03) / .17))), eyes: prune(merge(ey)), eyeY: HY + (e.y ?? .01) - (e.y ? .01 : 0), tail: g.tail && done(g.tail), cape, ua: two(g.ua), fa: two(g.fa), th: two(g.th), sh: two(g.sh) };
+  det = old; return bodyCache[i] = out;
 }
 
 // ---------------------------------------------------------------- shared motion
@@ -216,7 +256,7 @@ const SWING = [[0, 1, .1, -.75], [.28, 1.35, .5, -1.25], [.55, .1, .56, -.5], [.
 function swing(q, k) { let i = 0; while (i < 3 && q > SWING[i + 1][0]) i++; const a = SWING[max(0, i - 1)], b = SWING[i], c = SWING[i + 1], d = SWING[min(4, i + 2)], t = (q - b[0]) / (c[0] - b[0]);
   return .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); }
 function stepLeg(o, s, ph, v, move, run, hipY, pitch, out) {
-  const len = strideLen(v), travel = min(.68, len * .58), duty = travel / len, a = travel / 2, p = ((ph % 1) + 1) % 1;
+  const len = o.len || strideLen(v), travel = min(.68, len * .58), duty = travel / len, a = travel / 2, p = ((ph % 1) + 1) % 1;
   let z, y, foot;
   if (p < duty) { const q = p / duty; z = mix(-a, a, q); foot = mix(mix(.18, 0, ease(q / .3)), -.75, ease((q - .5) / .5)) * mix(.45, 1, run); y = .145 * sin(max(0, -foot)); }
   else { const q = (p - duty) / (1 - duty); z = swing(q, 1) * a; y = swing(q, 2) * mix(.45, 1, run); foot = swing(q, 3) * mix(.45, 1, run); }
@@ -230,39 +270,53 @@ export class Character {
     const g = this.parts = bodyParts(skinIndex), mesh = (geo, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, kitMaterial); m.castShadow = true; m.receiveShadow = true; m.position.set(x, y, z); parent.add(m); return m; };
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body);
     mesh(g.hips, this.body); this.chest = mesh(g.chest, this.body, 0, .08, 0);
-    this.head = new THREE.Group(); this.head.position.y = .4; if (!g.w.shell) this.head.scale.setScalar(1.1); this.chest.add(this.head); if (g.head) mesh(g.head, this.head);
+    this.head = new THREE.Group(); this.head.position.y = g.D.neck; this.head.scale.setScalar(g.D.head); this.chest.add(this.head); if (g.head) mesh(g.head, this.head);
     this.eyes = mesh(g.eyes, this.head, 0, g.eyeY, 0); this.eyes.castShadow = false;
-    this.tail = g.tail ? mesh(g.tail, this.body, 0, .02, .12) : g.cape ? mesh(g.cape, this.chest, 0, .36, .1) : null;
-    this.back = new THREE.Group(); this.back.position.set(0, .2, g.w.back || .2); this.chest.add(this.back);
-    this.arm = [0, 1].map(i => { const s = i ? -1 : 1, u = mesh(g.ua[i], this.chest, s * (SHX + (g.w.armX || (g.w.shell ? .035 : 0))), SHY, 0); return [u, mesh(g.fa[i], u, 0, -UA, 0)]; });
-    this.leg = [0, 1].map(i => { const s = i ? -1 : 1, u = mesh(g.th[i], this.body, s * HPX, -.02, 0); return [u, mesh(g.sh[i], u, 0, -TH, 0)]; });
+    this.tail = g.tail ? mesh(g.tail, this.body, ...(g.w.tailAt || [0, .02, .12])) : g.cape ? mesh(g.cape, this.chest, 0, .36, .1) : null;
+    this.back = new THREE.Group(); this.back.position.set(0, g.w.backY || .2, g.w.back || .2); this.chest.add(this.back);
+    this.arm = [0, 1].map(i => { const s = i ? -1 : 1, u = mesh(g.ua[i], this.chest, s * g.D.shx, g.D.shy, 0); return [u, mesh(g.fa[i], u, 0, -g.D.ua, 0)]; });
+    this.leg = [0, 1].map(i => { const s = i ? -1 : 1, u = mesh(g.th[i], this.body, s * g.D.hpx, -.02, 0); return [u, mesh(g.sh[i], u, 0, -TH, 0)]; });
+    if (g.skirt) { const s = g.skirt, c = new THREE.BufferGeometry(); for (const k in s.attributes) c.setAttribute(k, k === 'position' || k === 'normal' ? s.attributes[k].clone() : s.attributes[k]); c.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); this.skirt = mesh(c, this.body); }
     this.cur = new Float32Array(B.n); this.from = new Float32Array(B.n); this.to = new Float32Array(B.n);
-    this.pose = ''; this.time = this.phase = this.cyc = this.dip = this.dipV = this.lag = 0; this.mixT = 1; this.poseT = 0; this.vy = 0; this.seed = skinIndex * 1.7 + 1; this.eye = 1;
+    this.was = ''; this.time = this.phase = this.cyc = this.dip = this.dipV = this.lag = 0; this.mixT = 1; this.poseT = 0; this.vy = 0; this.seed = (+skinIndex || 0) * 1.7 + 1; this.eye = 1;
   }
+  stride(v) { return strideLen(v); }
   update(dt, s) {
     dt = min(dt, .1); const v = s.speed || 0, vy = s.vy || 0, pose = s.pose || 'ground', side = s.side || 1; this.time += dt; this.poseT += dt;
-    if (pose !== this.pose || pose === 'wallrun' && side !== this.wall) { if (this.pose) { this.from.set(this.cur); this.mixT = 0; } this.wall = side; if (pose === 'ground' && this.pose === 'air') this.dipV -= clamp(-this.vy * .22, .3, 2.6); this.pose = pose; this.poseT = 0; }
-    this.vy = vy; this.phase = (this.phase + dt * v / strideLen(v)) % 1; this.cyc = (this.cyc + dt * (.35 + abs(vy) * .5)) % 1;
+    if (pose !== this.was || pose === 'wallrun' && side !== this.wall) { if (this.was) { this.from.set(this.cur); this.mixT = 0; } this.wall = side; if (pose === 'ground' && this.was === 'air') this.dipV -= clamp(-this.vy * .22, .3, 2.6); this.was = pose; this.poseT = 0; }
+    this.vy = vy; this.phase = (this.phase + dt * v / this.stride(v)) % 1; this.cyc = (this.cyc + dt * (.35 + abs(vy) * .5)) % 1;
     this.dipV += (-this.dip * 190 - this.dipV * 17) * dt; this.dip = clamp(this.dip + this.dipV * dt, -.26, .08);
     const o = this.to.fill(0), t = this.time + this.seed, T = this.poseT; this[pose] ? this[pose](o, v, vy, side, t, T) : this.ground(o, v, vy, side, t, T);
     this.mixT = min(1, this.mixT + dt / (pose === 'stun' || pose === 'dash' ? .09 : .17)); const k = ease(this.mixT), c = this.cur;
     for (let i = 0; i < B.n; i++) c[i] = mix(this.from[i], o[i], k); if (this.mixT === 1) c.set(o);
-    const b = this.body, rigid = this.parts.w.shell ? 0 : 1;
+    const b = this.body, D = this.parts.D, rigid = this.parts.w.shell ? 0 : 1;
     b.position.set(-sin(c[B.r]) * c[B.y] * .8, c[B.y], 0); b.rotation.set(c[B.p], c[B.w], c[B.r], 'YZX');
     this.chest.rotation.set(c[B.cp], c[B.cw], c[B.cr], 'YXZ'); this.head.rotation.set(c[B.hp] * rigid, c[B.hw] * rigid, c[B.hr] * rigid, 'YXZ');
     for (let i = 0; i < 2; i++) { const q = i ? -1 : 1, a = B.arm + i * 4, l = B.leg + i * 4;
-      this.arm[i][0].rotation.set(c[a], q * c[a + 2], q * c[a + 1]); const up = ease((c[a] - 1.7) / 1.1); this.arm[i][0].position.y = SHY + up * .075; this.arm[i][0].scale.y = 1 + up * .34; // short arms stretch to clear a big head
+      this.arm[i][0].rotation.set(c[a], q * c[a + 2], q * c[a + 1]); const up = ease((c[a] - 1.7) / 1.1); this.arm[i][0].position.y = D.shy + up * D.reach * .22; this.arm[i][0].scale.y = 1 + up * D.reach; // short arms stretch to clear a big head
        this.arm[i][1].rotation.x = c[a + 3];
       this.leg[i][0].rotation.set(c[l], 0, q * c[l + 1]); this.leg[i][1].rotation.x = c[l + 2]; }
+    if (this.skirt) this.drape(c);
     const wide = pose === 'stun' ? 1.28 : pose === 'air' && vy < -9 ? 1.25 : pose === 'dash' ? .7 : 1; this.eye += (wide - this.eye) * min(1, dt * 14);
     const bl = (t * .29) % 1; this.eyes.scale.set(1, this.eye * (bl < .035 && pose !== 'stun' ? .12 + .88 * abs(bl / .0175 - 1) : 1), 1);
     if (this.tail) { const cape = this.parts.cape, want = cape ? clamp(.06 + v * .085 + max(0, -vy) * .07, 0, 1.5) : clamp(v * .035 + vy * -.05, -.6, .9); this.lag += (want - this.lag) * min(1, dt * 8);
       this.tail.rotation.set(cape ? -this.lag * 1 + sin(t * 9) * .03 * min(1, v) - c[B.p] * .6 : -this.lag * .4 + sin(this.phase * TAU * 2) * .12 * min(1, v / 4), sin(v > 1 ? this.phase * TAU : t * 2.2) * (cape ? .06 : .32), 0); }
   }
+  // cloth over the legs: each point follows the thigh in front of it or behind it, and slims towards the leg as that lifts
+  drape(c) {
+    const P = this.parts.skirt.attributes.position.array, N = this.parts.skirt.attributes.normal.array, G = this.skirt.geometry, p = G.attributes.position.array, n = G.attributes.normal.array, L = B.leg, shell = this.parts.w.shell;
+    const Rf = max(0, c[L]), Lf = max(0, c[L + 4]), kick = (a, k) => min(0, a) - clamp((-a - k - .8) * .3, 0, .45) * clamp(1 - a * 2), Rb = kick(c[L], c[L + 2]), Lb = kick(c[L + 4], c[L + 6]);
+    this.chest.updateMatrix(); const M = this.chest.matrix.elements, y0 = shell ? .08 : 0, top = shell ? .1 : .06, span = shell ? .26 : .13, lap = (this.parts.w.legR || .1) * 1.24 + .025; // lap: how far the cloth lies off the bone of a raised thigh
+    for (let i = 0; i < p.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2], w = ease((x + .06) / .12), f = ease((.2 - z) / .22), k = ease((top - y) / span), th = k * mix(mix(Lb, Rb, w), mix(Lf, Rf, w), f), s = sin(th), q = cos(th), along = (-.02 - y - y0) * (1 + .42 * max(0, s)), zz = mix(z, Math.sign(z) * max(abs(z) * .75, lap * min(1, abs(z) / .1)), abs(s));
+      let Y = -.02 - along * q - zz * s, Z = -along * s + zz * q, X = x; const ny = N[i + 1], nz = N[i + 2];
+      if (shell && k < 1) { X = mix(M[0] * x + M[4] * y + M[8] * z + M[12], X, k); Y = mix(M[1] * x + M[5] * y + M[9] * z + M[13], Y, k); Z = mix(M[2] * x + M[6] * y + M[10] * z + M[14], Z, k); }
+      p[i] = X; p[i + 1] = Y; p[i + 2] = Z; n[i] = N[i]; n[i + 1] = ny * q - nz * s; n[i + 2] = ny * s + nz * q; }
+    G.attributes.position.needsUpdate = G.attributes.normal.needsUpdate = true;
+  }
   ground(o, v, vy, side, t) {
     const m = ease(v / 1.4), r = ease((v - 2) / 5.5), ph = this.phase * TAU, idle = 1 - m, br = sin(t * 2.1);
     // hips sink through each stance and float between; they turn with the leading leg while the chest answers
-    const bob = cos(ph * 2 - 1.1), sw = cos(ph + 1.25), pitch = -.13 * r - .03 * m, y = mix(.773 + br * .004, .715, m) - .035 * r - bob * mix(.018, .045, r) * m + this.dip;
+    const bob = cos(ph * 2 - 1.1), sw = cos(ph + 1.25), pitch = -.13 * r - .03 * m, y = mix(.773 + br * .004, .715, m) - .035 * r - bob * mix(.018, .045, r) * m * (this.parts.w.own ? 1.5 : 1) + this.dip;
     o[B.y] = y; o[B.p] = pitch; o[B.w] = sw * .16 * m; o[B.r] = sin(ph + .3) * .05 * m + idle * sin(t * .9) * .018;
     o[B.cp] = -.3 * r - .05 * m + br * .018 * idle + this.dip * 1.2; o[B.cw] = -sw * mix(.2, .5, r) * m + idle * sin(t * .55) * .06; o[B.cr] = -sin(ph + .3) * .09 * m;
     o[B.hp] = .33 * r + bob * .035 * r + idle * sin(t * .8) * .04 - this.dip; o[B.hw] = sw * .34 * r * m + idle * sin(t * .55 + 1) * .28; o[B.hr] = sin(ph) * .03 * m;
@@ -318,6 +372,36 @@ export class Character {
   }
 }
 
+// ---------------------------------------------------------------- the Landlord: 2.7 m of unpaid rent
+const BIG = 1.4;
+export class Landlord extends Character {
+  constructor() {
+    super('landlord'); const rig = new THREE.Group(); rig.scale.setScalar(BIG); rig.add(this.body); this.root.add(rig);
+    this.money = new THREE.Mesh(this.parts.extra, kitMaterial); this.money.position.set(.02, -this.parts.D.fa - .1, -.13); this.money.rotation.x = -1.9; this.money.visible = false; this.arm[1][1].add(this.money);
+  }
+  stride(v) { return strideLen(v) * 1.25; } // long, slow, heavy steps
+  update(dt, s) { this.money.visible = s.pose === 'cheer'; super.update(dt, { ...s, speed: (s.speed || 0) / BIG, vy: (s.vy || 0) / BIG }); }
+  ground(o, v, vy, side, t) {
+    o.len = this.stride(max(v, .6)); super.ground(o, v, vy, side, t); const m = ease(v / 1.4), r = ease((v - 1.5) / 4), ph = this.phase * TAU, sw = cos(ph + 1.25), idle = 1 - m, br = sin(t * 1.6);
+    o[B.r] = sin(ph + .3) * .1 * m; o[B.cp] = -.1 - .16 * r + br * .02 * idle; o[B.cr] = -sin(ph + .3) * .13 * m; o[B.cw] = -sw * .32 * m; o[B.hp] = .02 + .16 * r; o[B.hw] = sw * .22 * m + idle * sin(t * .7) * .35; o[B.hr] = sin(ph) * .06 * m;
+    for (const q of [1, -1]) { const a = -sw * q; setArm(o, q, m * a * mix(.55, .95, r) + .12, .34 + .08 * m + idle * br * .03, 0, .38 + r * (.5 + a * .25) + idle * br * .04); }
+  }
+  dash(o, v, vy, side, t, T) { // legs keep charging, both hands go for the throat
+    this.ground(o, max(v, 3.5), vy, side, t); const k = ease(T / .16), g = sin(t * 13) * .09; o[B.cp] = -.38; o[B.cw] *= .3; o[B.hp] = .34;
+    for (const q of [1, -1]) setArm(o, q, mix(.6, 1.72, k) + g * q, -.1 + abs(g) * .8, 0, .16 - g * q);
+  }
+  air(o, v, vy, side, t, T) { super.air(o, v, vy, side, t, T); for (const q of [1, -1]) setArm(o, q, 2.1 + sin(t * 8 + q) * .15, .62, 0, .5); }
+  stun(o, v, vy, side, t, T) { // sat down hard, head going round
+    const f = ease(T / .3), w = t * 3.4, hop = abs(sin(T * 9)) * .16 * exp(-T * 3.5); o[B.y] = mix(.72, .265, f) + hop; o[B.p] = .14 * f; o[B.cp] = -.12 + sin(w) * .1; o[B.cr] = cos(w) * .13; o[B.hp] = .05 + sin(w + .6) * .26; o[B.hr] = cos(w + .6) * .34; o[B.hw] = sin(w * .5) * .3;
+    for (const q of [1, -1]) { setLeg(o, q, 1.38, .32, -.06 - max(0, sin(w * 1.7 + q)) * .16, .12); setArm(o, q, -.12 + sin(w + q) * .1, .52, 0, .22); }
+  }
+  cheer(o, v, vy, side, t) { // counts it again, shaking with laughter
+    const h = abs(sin(t * 7.5)), n = (t * 2.6) % 1, flick = sin(min(1, n * 1.6) * PI); o[B.y] = .735 + h * .025; o[B.cp] = .1 + h * .07; o[B.hp] = .1 + h * .16 + sin(t * .9) * .08; o[B.hr] = sin(t * 2.1) * .1; o[B.cr] = sin(t * 1.9) * .05;
+    for (const q of [1, -1]) { const a = acos(clamp((o[B.y] - .1) / .69)); setLeg(o, q, a, .14, -2 * a, a); }
+    setArm(o, -1, .4 + h * .05, .2, .5, 1.4); setArm(o, 1, .3 + flick * .35, .2 + flick * .16, .5 - flick * .45, 1.2 + flick * .25);
+  }
+}
+
 // ---------------------------------------------------------------- first-person arms
 const LU = .3, LF = .27, CURL = 9, SPLAY = 10, HN = 11;
 const FING = [[-.038, -.098, .046, .046], [-.0125, -.105, .052, .05], [.013, -.101, .048, .047], [.0375, -.09, .037, .038]];
@@ -325,7 +409,8 @@ const armCache = [];
 function armParts(i) {
   if (armCache[i]) return armCache[i];
   const w = bodyParts(i).w, H = w.hand, tip = w.tip || H, sleeve = w.fsleeve || w.forearm || w.sleeve, fat = w.armR ? 1.12 : 1, Z = { rx: PI / 2 }, fur = w.fur ? { r: .95 } : {}, tipK = w.tip ? 1.3 : 1;
-  const done = v => { const m = merge(v.flat(9).filter(Boolean)); return w.fin ? finish(m, w.fin) : m; };
+  const done = v => { const m = prune(merge(v.flat(9).filter(Boolean))); return w.fin ? finish(m, w.fin) : m; };
+  const old = det; det = .84;
   const side = s => ({
     upper: done([limb(.062 * fat, .054 * fat, LU, w.sleeve, 0, 0, 0, { ...Z, ...fur, n: 20 })]),
     fore: done([limb(.0556 * fat, .0385 * fat, LF - .03, sleeve, 0, 0, 0, { ...Z, ...fur, n: 24 }),
@@ -334,8 +419,8 @@ function armParts(i) {
       w.spikecuff && [0, 1, 2, 3, 4, 5].map(k => cyl(0, .009, .028, '#dfe3ea', sin(k * TAU / 6) * .064, cos(k * TAU / 6) * .064, -LF + .03, { rz: -k * TAU / 6, m: 1, r: .25, n: 8 })),
       w.ring && [0, 1, 2].map(k => ball(.0085, GOLD, s * .05, .012, -.17 + k * .026, { m: 1, r: .25, n: 10 })),
       w.bot && [0, 1, 2].map(k => ringg(.052 - k * .003, .005, '#5b6672', 0, 0, -.06 - k * .05, {})),
-      w === W.ghost && flute(rev([[.05, .06], [.052, .03], [.062, 0], [.075, -.03], [.07, -.028], [.045, .03]], '#eef2ff', 0, 0, 0, { n: 48, r: .85 }), 7, y => clamp(.03 - y, 0, .1) * 1.2).flat(9).map(g => g.rotateX(PI / 2).translate(0, 0, -LF + .045)),
-      w === W.clown && flute(rev([[.04, .012], [.07, .01], [.082, 0], [.07, -.01], [.04, -.012]].reverse(), '#ff3d6e', 0, 0, 0, { n: 60 }), 10, .08).flat(9).map(g => g.rotateX(PI / 2).translate(0, 0, -LF + .03)),
+      w === W.ghost && flute(rev([[.05, .06], [.052, .03], [.062, 0], [.075, -.03], [.07, -.028], [.045, .03]], '#eef2ff', 0, 0, 0, { n: 30, seg: 9, r: .85 }), 7, y => clamp(.03 - y, 0, .1) * 1.2).flat(9).map(g => g.rotateX(PI / 2).translate(0, 0, -LF + .045)),
+      w === W.clown && flute(rev([[.04, .012], [.07, .01], [.082, 0], [.07, -.01], [.04, -.012]].reverse(), '#ff3d6e', 0, 0, 0, { n: 40, seg: 8 }), 10, .08).flat(9).map(g => g.rotateX(PI / 2).translate(0, 0, -LF + .03)),
       w === W.astro && [box(.055, .014, .06, '#26324a', 0, .056, -.15, { b: .005 }), box(.042, .006, .042, '#5ff2ff', 0, .064, -.15, { e: .8, b: .002 })]]),
     palm: done([rev([[0, -.112], [.03, -.108], [.044, -.088], [.046, -.05], [.036, -.012], [.03, .012], [0, .03]].map(([x, y]) => [x, y]), H, 0, 0, 0, { rx: PI / 2, sz: .52, n: 22, r: .55, ...fur }),
       ball(.026, H, -s * .025, -.009, -.042, { sz: 1.35, sy: .8, sx: .95 }), ball(.02, H, s * .028, -.009, -.045, { sz: 1.6, sy: .75 }), limb(.029, .02, .06, H, 0, 0, .025, Z),
@@ -347,7 +432,7 @@ function armParts(i) {
     dist: FING.map(([, , , l]) => { const a = .22, m = l * .5; return done([limb(.0148, .0142, m, H, 0, 0, 0, { ...Z, n: 14 }), limb(.0143, .0125 * tipK, m, tip, 0, 0, -m, { rx: PI / 2 - a, n: 14 }), nail(w, l - .002, a)]); }),
     thumb: [done([limb(.021, .0175, .042, H, 0, 0, 0, { ...Z, n: 14 })]), done([limb(.0175, .0145 * tipK, .036, tip, 0, 0, 0, { ...Z, n: 14 }), nail(w, .036, 0, 1.2)])],
   });
-  return armCache[i] = [side(1), side(-1)];
+  const out = [side(1), side(-1)]; det = old; return armCache[i] = out;
 }
 function nail(w, l, a, k = 1) {
   const y = -sin(a) * l * .5;
