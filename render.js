@@ -183,7 +183,7 @@ export class View {
   }
   world(x, y, z, o = new V()) { const E = this.S.E; return o.set(x * E.c + y * E.s + this.tw.off[0], -x * E.s + y * E.c + this.tw.off[1], z); }
   shake(a) { this.sh.tr = Math.min(1, this.sh.tr + a); }
-  near(x, y, z) { return P.set(x, y, z).applyMatrix4(this.tw.g.matrixWorld).distanceTo(this.cam.position); }
+  near(x, y, z) { P.set(x, y, z).applyMatrix4(this.tw.g.matrixWorld).sub(this.cam.position); const d = P.length(), r = this.cam.rotation.y; this.side = (P.x * Math.cos(r) - P.z * Math.sin(r)) / (d + 1.5); return d; } // also notes how far to the right it is
   // ---- things that happened
   broke(ids, why, x, y, z) {
     const E = this.S.E, S = this.S, cols = { floor: ['#8d877d', '#a39c90', '#6f6a62', '#b8b0a2'].map(c => Cc(c)), wall: ['#ded8cb', '#c9c2b4', '#b0a898'].map(c => Cc(c)), glass: [Cc('#cfeef5', 1.4), Cc('#eafcff', 1.6)] }; let n = 0;

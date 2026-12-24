@@ -3,12 +3,12 @@ import { drop, ROUND, EVAC, CAP, EYE, POSES, clamp, stepPlayer, newPlayer, tilt,
 import { newWorld, stepWorld, spawn, dropPiano, throwTop, leap, leapMult, makeBot, outside, MAXP } from './world.js';
 import { View, portrait } from './render.js';
 import { net, host, join, leave, to, toHost, all, PUBLIC, newCode } from './net.js';
-import { play, music, wake, setMute, snd, loops } from './audio.js';
+import { play, music, wake, setMute, setVol, snd, loops } from './audio.js';
 
 const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, money = v => '$' + Math.round(v).toLocaleString('en-US'), rand = n => Math.random() * n | 0;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('timber.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('timber.' + k, JSON.stringify(v)); } catch { } } };
 const TOUCH = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches; document.body.classList.toggle('touch', TOUCH);
-const opt = { sens: 1, fps: false, fov: 100, q: -1, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, ...store.get('opt', {}) }, prof = { name: '', skin: 0, xp: 0, ...store.get('prof', {}) }; prof.xp = Math.max(0, +prof.xp || 0);
+const opt = { vol: .85, mus: .7, sens: 1, fps: false, fov: 100, q: -1, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, ...store.get('opt', {}) }, prof = { name: '', skin: 0, xp: 0, ...store.get('prof', {}) }; prof.xp = Math.max(0, +prof.xp || 0);
 const lvlOf = xp => Math.floor(Math.sqrt(xp / 9000)) + 1, xpFor = l => (l - 1) ** 2 * 9000;
 let view; try { view = new View($('game')); } catch (e) { $('status').textContent = 'This browser could not start 3D graphics. Try Chrome or Edge with hardware acceleration on.'; throw e; }
 let S, me, playing = false, busy = false, last = performance.now(), nextAt = 0, votes = {}, myVote = -1, sentAt = 0, snapAt = 0, fullAt = 0, sentL = new Map(), sentB = [], round = 0, autoQ = 2, slowT = 0, quietT = 0;
@@ -103,7 +103,7 @@ function broadcast(now) {
 
 // ---------- what happened ----------
 const who = id => S.players.find(p => p.id === id), nm = p => p === me ? 'You' : p?.n || 'Someone';
-const at = (x, y, z) => { const d = view.near(x, y, z); return clamp(1.15 - d / 38, 0, 1); }, atP = p => p === me ? 1 : p ? at(p.x, p.y, p.z) : 0;
+const at = (x, y, z) => { const d = view.near(x, y, z); snd.pan = view.side; return clamp(1.15 - d / 38, 0, 1); }, atP = p => p === me ? (snd.pan = 0, 1) : p ? at(p.x, p.y, p.z) : 0;
 let bossStep = 0, beatT = 0, evacShown = 0, lastTick = 9, dist = 0, slideOn = 0;
 function happen(e) {
   const p = e.id ? who(e.id) : null, mine = p && p === me;
@@ -247,8 +247,8 @@ $('quick').onclick = quick; $('private').onclick = priv; $('joinf').onsubmit = e
 function pause(on) { $('pause').hidden = !on; if (on) { document.exitPointerLock?.(); key.clear(); const p = playing && net.role !== 'solo'; $('ptitle').textContent = playing ? 'Heist menu' : 'Settings'; $('resume').textContent = playing ? 'Back to stealing' : 'Done'; $('quit').hidden = !playing; $('room').hidden = !p; $('room').firstElementChild.textContent = PUBLIC.includes(net.code) ? 'Public heist' : `Room ${net.code}`; $('invite').hidden = !p; $('resume').focus(); } else if (playing) lock(); else $('settings').focus(); }
 $('settings').onclick = () => pause(true);
 $('resume').onclick = () => pause(false); $('menu').onclick = () => pause(true); $('quit').onclick = () => { $('pause').hidden = true; leave(); history.replaceState(null, '', location.pathname); state(''); attract(); }; $('invite').onclick = async () => { const u = location.origin + location.pathname + '?r=' + net.code; try { await navigator.clipboard.writeText(u); $('invite').textContent = 'Link copied'; } catch { prompt('Copy this link', u); } setTimeout(() => $('invite').textContent = 'Copy invite link', 2000); };
-const mute = () => { wake(); setMute(!snd.mute); store.set('mute', snd.mute); for (const b of ['mute', 'mute2']) $(b).textContent = snd.mute ? 'Sound off' : 'Sound on'; }; $('mute').onclick = $('mute2').onclick = mute; if (store.get('mute', false)) mute();
-for (const [i, k] of [['oSens', 'sens'], ['oFov', 'fov'], ['oQ', 'q'], ['oCalm', 'calm'], ['oFps', 'fps']]) { const e = $(i); if (e.type === 'checkbox') e.checked = opt[k]; else e.value = opt[k]; e.oninput = () => { opt[k] = e.type === 'checkbox' ? e.checked : +e.value; store.set('opt', opt); if (k === 'q') { autoQ = view.weak ? 0 : 2; view.quality(opt.q < 0 ? autoQ : opt.q); quietT = 0; } if (k === 'sens') setSens(opt.sens); if (k === 'fps') $('fps').hidden = !opt.fps; }; } if (opt.q >= 0) view.quality(opt.q); else if (TOUCH || view.weak) view.quality(autoQ = 0);
+setVol(opt.vol, opt.mus); const mute = () => { wake(); setMute(!snd.mute); store.set('mute', snd.mute); for (const b of ['mute', 'mute2']) $(b).textContent = snd.mute ? 'Sound off' : 'Sound on'; }; $('mute').onclick = $('mute2').onclick = mute; if (store.get('mute', false)) mute();
+for (const [i, k] of [['oVol', 'vol'], ['oMus', 'mus'], ['oSens', 'sens'], ['oFov', 'fov'], ['oQ', 'q'], ['oCalm', 'calm'], ['oFps', 'fps']]) { const e = $(i); if (e.type === 'checkbox') e.checked = opt[k]; else e.value = opt[k]; e.oninput = () => { opt[k] = e.type === 'checkbox' ? e.checked : +e.value; store.set('opt', opt); if (k === 'q') { autoQ = view.weak ? 0 : 2; view.quality(opt.q < 0 ? autoQ : opt.q); quietT = 0; } if (k === 'sens') setSens(opt.sens); if (k === 'vol' || k === 'mus') { setVol(opt.vol, opt.mus); play('get'); } if (k === 'fps') $('fps').hidden = !opt.fps; }; } if (opt.q >= 0) view.quality(opt.q); else if (TOUCH || view.weak) view.quality(autoQ = 0);
 function drawLevel() { const l = lvlOf(prof.xp); $('lv').textContent = 'Level ' + l; $('lvbar').style.width = (prof.xp - xpFor(l)) / (xpFor(l + 1) - xpFor(l)) * 100 + '%';[...$('skins').children].forEach((b, i) => { const no = SKINS[i].l > l; b.disabled = no; b.lastChild.textContent = no ? 'Level ' + SKINS[i].l : SKINS[i].n; b.setAttribute('aria-pressed', prof.skin === i); }); }
 SKINS.forEach((s, i) => { const b = el('button'); b.type = 'button'; b.append(el('i', 'ph'), el('span', '', s.n)); b.onclick = () => { prof.skin = i; store.set('prof', prof); drawLevel(); play('pop', .6); }; $('skins').append(b); });
 let pi = 0; const paint = () => { if (pi >= SKINS.length) return; const b = $('skins').children[pi]; b.firstChild.replaceWith(portrait(pi)); pi++; setTimeout(paint, 60); }; 
