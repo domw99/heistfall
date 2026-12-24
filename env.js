@@ -16,7 +16,7 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i)
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+17.;a*=.5;}return s;}`;
 
 export function buildEnv(scene, renderer, time, tower) {
-  const T = TIMES[time], g = new THREE.Group(), dir = new THREE.Vector3(...T.dir).normalize(), U = { t: { value: 0 } }; scene.add(g);
+  const T = TIMES[time], g = new THREE.Group(), dir = new THREE.Vector3(...T.dir).normalize(), U = { t: { value: 0 } }; g.renderOrder = 1; scene.add(g); // after the building, so whatever it hides costs nothing
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: U.t, top: { value: C(T.top) }, mid: { value: C(T.mid) }, hor: { value: C(T.hor) }, sc: { value: C(T.sun) }, cc: { value: C(T.cloud) }, d: { value: dir }, ni: { value: T.night } },
     vertexShader: 'varying vec3 v;void main(){v=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
@@ -26,7 +26,7 @@ export function buildEnv(scene, renderer, time, tower) {
     if(ni>.7){vec2 q=n.xz/(abs(y)+.35)*70.;float st=step(.985,h2(floor(q)))*smoothstep(.45,.0,length(fract(q)-.5));c+=st*smoothstep(.05,.4,y)*(.6+.4*sin(t*2.+h2(floor(q))*40.));}
     if(y>.01){vec2 q=n.xz/(y+.14)*1.1+t*.006;float f=smoothstep(.5,.86,fbm(q*1.4));float lit=smoothstep(.45,.8,fbm(q*1.4+d.xz*.16));c=mix(c,mix(cc,cc*.55+top*.25,lit)+sc*pow(s,5.)*.35,f*.85*smoothstep(.01,.16,y));}
     c=mix(hor*.75,c,smoothstep(-.12,.02,y));gl_FragColor=vec4(c,1.);}`,
-  })); sky.scale.setScalar(1); sky.frustumCulled = false; sky.renderOrder = -10; g.add(sky);
+  })); sky.scale.setScalar(1); sky.frustumCulled = false; sky.renderOrder = 10; g.add(sky);
   const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); es.add(sky.clone()); const env = pm.fromScene(es, .02, .1, 10); pm.dispose(); scene.environment = env.texture; scene.environmentIntensity = T.amb;
   scene.fog = new THREE.Fog(T.fog, 90, 520);
   const sun = new THREE.DirectionalLight(T.sun, T.si); sun.castShadow = true; const sc = sun.shadow; sc.mapSize.set(2048, 2048); sc.camera.near = 1; sc.camera.far = 150; Object.assign(sc.camera, { left: -26, right: 26, top: 26, bottom: -26 }); sc.bias = -.0004; sc.normalBias = .035; g.add(sun, sun.target, new THREE.HemisphereLight('#000', T.lamp, T.night * .55)); // street light from below, so the falling building never goes black
