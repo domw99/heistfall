@@ -33,7 +33,7 @@ export function buildEnv(scene, renderer, time, tower) {
 
   // ---- city blocks on a 52 m grid; the tower stands in the middle block and falls towards +x
   const P = 52, cx = tower.X / 2, cz = tower.Z / 2, list = [], roof = []; let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  const pal = (T.night > .7 ? ['#4b4a66', '#5c4d5e', '#3f4a63', '#59505a', '#454052'] : ['#f0cf94', '#d9714e', '#8fbfd9', '#f3e6cf', '#7fa3c4', '#e39a55']).map(C);
+  const pal = (T.night > .7 ? T.night > .9 ? ['#3d3f86', '#6a3a80', '#256a86', '#7d3560', '#2f5a78'] : ['#4a55a8', '#a8476e', '#2f8088', '#7a4a9c', '#b8623f'] : ['#f0cf94', '#d9714e', '#8fbfd9', '#f3e6cf', '#7fa3c4', '#e39a55']).map(C);
   for (let i = -6; i <= 6; i++) for (let k = -6; k <= 6; k++) {
     if (!i && !k) continue; const d = Math.hypot(i, k), path = k === 0 && i > 0 && i < 3;
     for (const [a, b] of r() < .35 ? [[0, 0]] : r() < .5 ? [[-.5, 0], [.5, 0]] : [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]]) {
@@ -55,7 +55,7 @@ export function buildEnv(scene, renderer, time, tower) {
       float fr=step(sx-.045,f.x)*step(sx-.045,1.-f.x)*step(sy-.05,f.y)*step(.09,1.-f.y)*step(1.,id.y)*(1.-win);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.45+.03,fr*mid);
       float lg=max(step(mod(vP.y,13.2),.4)*step(3.,vP.y),step(vS.y-.7,vP.y));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.35+.02,lg);diffuseColor.rgb*=1.-.35*mid*step(mod(vP.y+.35,13.2),.35)*step(3.,vP.y);
       float bar=max(step(abs(f.x-.5),.018),step(abs(f.y-.62),.014)*step(vR,.6))*mid;win*=1.-bar*.85;float bd=step(1.-.12-.62*h2(id+vR*37.)*step(.45,h2(id*3.1+vR)),f.y)*win;
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(vec3(.1,.24,.38),vec3(.3,.55,.72),clamp(vP.y/vS.y*.7+.35*h2(id+7.),0.,1.))*(1.-ni*.8),vec3(.62,.56,.46)*(1.-ni*.5),bd*.7),win*.9);roughnessFactor=mix(.85,.12,win);glow=win*on*mix(lc,vec3(.6,.8,1.),step(.86,h2(id.yx+vR*13.)))*(.12+ni*1.15)*(.5+.5*h2(id*1.7+3.));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(vec3(.1,.24,.38),vec3(.3,.55,.72),clamp(vP.y/vS.y*.7+.35*h2(id+7.),0.,1.))*(1.-ni*.8),vec3(.62,.56,.46)*(1.-ni*.5),bd*.7),win*.9);roughnessFactor=mix(.85,.12,win);float hc=h2(vec2(vR*17.,3.));vec3 wc=hc<.4?lc:hc<.6?vec3(1.,.62,.22):hc<.8?vec3(1.,.5,.62):vec3(.42,.85,1.);glow=win*on*mix(wc,vec3(.6,.8,1.),step(.86,h2(id.yx+vR*13.)))*(.12+ni*1.15)*(.5+.5*h2(id*1.7+3.));
       if(id.y<1.&&abs(vS.y-6.)>.01){ // shops along the street: striped awning, lit window, door
       float sw=wd/max(1.,floor(wd/6.)),si=floor(u/sw),x=fract(u/sw)*sw,h=h2(vec2(si,vR*57.+abs(vN.x)*3.)),y=vP.y;vec3 sc=h<.25?vec3(.55,.08,.07):h<.5?vec3(.06,.26,.2):h<.75?vec3(.08,.17,.42):vec3(.6,.36,.06);
       float gl=step(.55,y)*step(y,2.25)*step(.35,x)*step(x,sw-.35)*step(.05,abs(fract((x-.35)/((sw-.7)/3.))-.5)*-1.+.5),dr=step(.35+(sw-.7)*.667,x)*step(x,sw-.4)*step(y,2.25);gl=max(gl,dr*step(.12,y)*step(.05,abs(fract((x-.35)/((sw-.7)/3.))-.5)*-1.+.5));

@@ -28,7 +28,7 @@ export function spawn(S, p) {
   const { m, r } = S, keep = p.remote; let c, yaw = 0, far = 0;
   for (let k = 0; k < 12 && far < 8; k++) { // start clear of furniture, facing the longest view, never a wall
     const ok = rooms(S), q = cellPos(m, ok[r() * ok.length | 0]), a0 = r() * 6.28; c ||= q;
-    for (let i = 0; i < 16; i++) { const a = a0 + i * Math.PI / 8; let d = 0, mid = 0; for (const w of [-.6, -.3, 0, .3, .6]) { const l = cast(S.E, q[0], q[1] + 1.3, q[2], -Math.sin(a + w), 0, -Math.cos(a + w), 14)?.t ?? 14; d += l / 5; if (!w) mid = l; } if (mid < 6) d = Math.min(d, mid); /* a wide view, not a gap beside a wall */ if (d > far + .5) { far = d; yaw = a; c = q; } }
+    for (let i = 0; i < 16; i++) { const a = a0 + i * Math.PI / 8; let d = 0, mid = 0; for (const w of [-.6, -.3, 0, .3, .6]) { const ux = -Math.sin(a + w), uz = -Math.cos(a + w), edge = Math.min(14, (ux > 0 ? m.X - q[0] : q[0]) / Math.abs(ux || 1e-9), (uz > 0 ? m.Z - q[2] : q[2]) / Math.abs(uz || 1e-9)), l = cast(S.E, q[0], q[1] + 1.3, q[2], ux, 0, uz, edge)?.t ?? edge; d += l / 5; if (!w) mid = l; } if (mid < 6) d = Math.min(d, mid); /* a wide view into the building, not a gap beside a wall or a window to run out of */ if (d > far + .5) { far = d; yaw = a; c = q; } }
   }
   Object.assign(p, newPlayer(p.id, p.n, p.skin, p.bot), { x: c[0], y: c[1] + .1, z: c[2], yaw });
   p.remote = keep; p.h_ = null; p.nextDrop = 0; if (keep) { p.tx = p.x; p.ty = p.y; p.tz = p.z; p.tyaw = p.yaw; } if (p.bot) { p.sk = .8 + r() * .16 - S.ease * .24; p.ai = { greed: 2 - S.ease + r() * (6 - 3 * S.ease) | 0, nerve: 3 + r() * 36, mean: r() * (1 - S.ease * .6), re: 0, still: 0 }; }
@@ -106,7 +106,7 @@ export function throwTop(S, p, dx, dy, dz) { // world direction
 export function leap(S, p) {
   if (p.out) return;
   if (S.t < EVAC) { // too early: a drone brings you back, minus your things
-    const n = p.st.length; spill(S, p, 0); p.st = []; p.fuse = 0; const keep = { bank: p.bank, s: p.s, ai: p.ai, tx: undefined }; spawn(S, p); Object.assign(p, keep, { inv: 2 }); say(S, 'rescue', { id: p.id, n, x: r1(p.x), y: r1(p.y), z: r1(p.z) }); return;
+    const early = S.t < 20, n = early ? 0 : p.st.length, st = early ? p.st : [], fuse = early ? p.fuse : 0; if (!early) spill(S, p, 0); /* the drone is kind while you find your feet */ const keep = { st, fuse, bank: p.bank, s: p.s, ai: p.ai, tx: undefined }; spawn(S, p); Object.assign(p, keep, { inv: 2 }); say(S, 'rescue', { id: p.id, n, x: r1(p.x), y: r1(p.y), z: r1(p.z) }); return;
   }
   p.out = 1; const k = leapMult(S.t), n = p.st.length, got = bank(S, p, p.st, n, k), bonus = Math.round(2500 * k); p.bank += bonus; p.st = []; p.fuse = 0; say(S, 'out', { id: p.id, v: got + bonus, m: r1(k) });
 }
