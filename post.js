@@ -20,7 +20,7 @@ export class Post {
       if(gl>0.)c+=texture2D(b,u).rgb*gl;
       if(sun.z>.01){vec2 st=(sun.xy-u)/12.;vec2 q=u+st*h2(u*913.+fract(t));float a=0.,w=1.;for(int i=0;i<12;i++){a+=min(1.,dot(texture2D(b,clamp(q,0.,1.)).rgb,vec3(.5)))*w;w*=.9;q+=st;}c+=sc*a/12.*sun.z*(1.-smoothstep(.1,1.1,length((u-sun.xy)*vec2(asp,1.))));}
       c=linearToOutputTexel(vec4(toneMapping(c),1.)).rgb;
-      if(sp>.35){float a=atan(d.y,d.x*asp);float n=vn(vec2(a*34.,floor(t*22.)*7.3));c+=smoothstep(.72,.95,n)*smoothstep(.5,.95,r)*(sp-.35)*.4;}
+      if(sp>.35){float a=atan(d.y,d.x*asp)*11.,i=floor(a),n=h2(vec2(i,floor(t*12.)*7.3)),w=abs(fract(a)-.5)*2.;float q=smoothstep(0.,.03,(r-(.5+.42*n))*.9-w*.55)*step(.45,n*1.6);c=mix(c,vec3(1.,.97,.88),q*min(.75,(sp-.35)*1.3));} // drawn wedges, like a comic: they grow with speed and redraw 12 times a second
       float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.16);c=mix(c,c*c*(3.-2.*c),.18);if(ink>0.)c=mix(c,vec3(.075,.045,.11),line()*ink);c*=tint;c*=1.-vig*smoothstep(.45,1.15,r);c=mix(c,vec3(.75,.05,.04),hurt*.55*smoothstep(.25,.95,r));gl_FragColor=vec4(c+(h2(u+fract(t))-.5)*.012,1.);}`, { toneMapped: true });
     this.uniforms = this.fin.uniforms; const gl = this.g = r.getContext(); this.tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.wait = []; this.hist = []; this.hold = 0;
   }

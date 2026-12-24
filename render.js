@@ -22,7 +22,7 @@ const GL_BAY = `uniform sampler2D uLamp;uniform mat4 uInv;uniform vec3 uDim,uLc;
 vec4 bay(vec3 p,vec3 n){vec3 q=p+n*.12;vec3 S=uDim*4.;float d=min(min(q.x,S.x-q.x),min(q.z,S.z-q.z));if(d<0.||q.y<0.||q.y>S.y)return vec4(0.,0.,0.,1.);
 float f=floor(q.y/4.),s=0.,am=0.;vec2 g0=floor(q.xz/4.-.5);for(int a=0;a<2;a++)for(int b=0;b<2;b++){vec2 c=g0+vec2(float(a),float(b));if(c.x<0.||c.y<0.||c.x>=uDim.x||c.y>=uDim.z)continue;float L=texelFetch(uLamp,ivec2(int(c.x),int(c.y+f*uDim.z)),0).r;vec3 l=vec3((c.x+.5)*4.,f*4.+3.5,(c.y+.5)*4.)-q;vec2 ho=abs(l.xz)/4.;float w=max(0.,1.-ho.x)*max(0.,1.-ho.y);float r2=dot(l,l);s+=L*(max(dot(n,l)*inversesqrt(r2),0.)/(1.+r2*.22)*smoothstep(0.,.35,w)+.0);am+=L*w;}
 float h=q.y-f*4.,ao=mix(.55,1.,smoothstep(0.,.55,h))*mix(.62,1.,smoothstep(0.,.6,3.7-h));if(abs(n.y)>.6){vec2 e=min(fract(q.xz/4.),1.-fract(q.xz/4.))*4.;ao=mix(.62,1.,smoothstep(0.,.7,min(e.x,e.y)));}
-float vis=(.46+.54*exp(-d/4.2))*ao;return vec4(uLc*(s+am*.05*ao),vis);}`;
+float vis=(.46+.54*exp(-d/4.2))*ao;return vec4(uLc*(s+(.05+am*.05)*ao),vis);}`;
 function lit(mat, extra) {
   const prev = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => {
     prev.call(mat, s, r); Object.assign(s.uniforms, LU);
@@ -38,7 +38,7 @@ const armMat = kitMaterial.clone(); armMat.onBeforeCompile = (s, r) => { kitMate
 // ---- building materials
 const ATTR = 'attribute vec4 aE;attribute float aD;attribute float aR;varying vec4 vE;varying float vD,vR;varying vec3 vT,vH,vNl;uniform float uTime;';
 function towerMat(o, kind, U = {}) {
-  const m = new THREE.MeshStandardMaterial(o); m.forceSinglePass = true; m.normalScale.setScalar(.35); m.onBeforeCompile = s => {
+  const m = new THREE.MeshStandardMaterial(o), lift = o.transparent ? '' : `totalEmissiveRadiance+=diffuseColor.rgb*${kind === 'steel' ? '.42' : '.13'};`; m.forceSinglePass = true; m.normalScale.setScalar(.35); m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + ATTR.replace('uniform float uTime;', 'uniform float uTime2;')).replace('#include <uv_vertex>', `#include <uv_vertex>
       vE=aE;vD=aD;vR=aR;vNl=normal;vH=.5*vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vT=position*2.*vH;vec3 lp=(instanceMatrix*vec4(position,1.)).xyz;
@@ -48,7 +48,7 @@ function towerMat(o, kind, U = {}) {
     let f = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vE;varying float vD,vR;varying vec3 vT,vH,vNl;' + NOISE + (U.uCeil ? 'uniform sampler2D uCeil,uCeilO;' : ''));
     if (kind === 'floor') f = f.replace('#include <map_fragment>', `
       {float j=.1+.34*vn(vT.xz*2.6+vR*50.)+.14*vn(vT.zx*8.+vR*9.);vec4 e=vec4(vT.x+vH.x,vH.x-vT.x,vT.z+vH.z,vH.z-vT.z);if((vE.x>.5&&e.x<j)||(vE.y>.5&&e.y<j)||(vE.z>.5&&e.z<j)||(vE.w>.5&&e.w<j))discard;}
-      if(vNl.y<-.5)diffuseColor*=texture2D(uCeil,vMapUv);else if(vNl.y>.5)diffuseColor*=texture2D(map,vMapUv);else diffuseColor.rgb*=vec3(.42,.4,.37)*(.7+.5*vn(vT.xz*6.+vT.y*20.));if(!gl_FrontFacing)diffuseColor.rgb=vec3(.23,.21,.19)*(.6+.6*vn(vT.xz*7.));`);
+      if(vNl.y<-.5)diffuseColor*=texture2D(uCeil,vMapUv);else if(vNl.y>.5)diffuseColor*=texture2D(map,vMapUv);else diffuseColor.rgb*=vec3(.62,.58,.52)*(.7+.5*vn(vT.xz*6.+vT.y*20.));if(!gl_FrontFacing)diffuseColor.rgb=vec3(.23,.21,.19)*(.6+.6*vn(vT.xz*7.));`);
     if (kind === 'wall') f = f.replace('#include <map_fragment>', `
       {float u=vH.x>vH.z?vT.x:vT.z,hu=max(vH.x,vH.z);float j=.06+.3*vn(vec2(vT.y,vR*50.)*2.7)+.12*vn(vec2(vT.y*8.,vR*9.));if((vE.x>.5&&u+hu<j)||(vE.y>.5&&hu-u<j)||(vE.z>.5&&vT.y+vH.y<.05+.3*vn(vec2(u*3.,vR*33.)))||(vE.w>.5&&vH.y-vT.y<.05+.3*vn(vec2(u*3.,vR*21.))))discard;}
       float big=vH.x>vH.z?abs(vNl.z):abs(vNl.x);diffuseColor.rgb*=big>.5?texture2D(map,vMapUv).rgb:vec3(.75,.72,.66);if(!gl_FrontFacing)diffuseColor.rgb=vec3(.55,.5,.42)*(.6+.5*vn(vT.xy*9.+vT.z*9.));`);
@@ -58,7 +58,7 @@ function towerMat(o, kind, U = {}) {
       if(vD>0.){vec2 cp=abs(vNl.y)>.5?vT.xz:vec2(vT.x+vT.z,vT.y);cp+=vR*20.;float w1=vn(cp*1.4)*.7+vn(cp*4.)*.3;float w2=vn(cp*2.1+31.)*.7+vn(cp*5.+7.)*.3;float ln=max(smoothstep(.035,.0,abs(w1-.5)),smoothstep(.022,.0,abs(w2-.5)));diffuseColor.rgb*=1.-.92*ln*min(1.,vD*1.4);}`)
       .replace('#include <roughnessmap_fragment>', U.uCeil ? 'vec4 orm=vNl.y<-.5?texture2D(uCeilO,vRoughnessMapUv):texture2D(roughnessMap,vRoughnessMapUv);if(abs(vNl.y)<.5||!gl_FrontFacing)orm=vec4(0.,.95,0.,1.);float roughnessFactor=orm.g;' : 'vec4 orm=texture2D(roughnessMap,vRoughnessMapUv);float roughnessFactor=orm.g;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=orm.b;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*orm.r*3.2;');
-    s.fragmentShader = f; s.uniforms.uTime2 = LU.uTime;
+    s.fragmentShader = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + lift); s.uniforms.uTime2 = LU.uTime;
   };
   // fake mirror images of the ceiling lamps on polished floors
   return lit(m, kind === 'floor' ? `if(lnn.y>.6&&material.roughness<.6){vec3 vv=normalize(mat3(uInv)*(inverseTransformDirection(-geometryViewDir,viewMatrix)));vec3 rr=reflect(vv,normalize(mix(vec3(0.,1.,0.),lnn,.5)));if(rr.y>.02){vec2 hp=vWp.xz+rr.xz*(3.62/rr.y);vec2 cb=floor(hp/4.);if(cb.x>=0.&&cb.y>=0.&&cb.x<uDim.x&&cb.y<uDim.z){float L=texelFetch(uLamp,ivec2(int(cb.x),int(cb.y+floor((vWp.y+.1)/4.)*uDim.z)),0).r;vec2 dd=abs(hp-(cb+.5)*4.);float sf=.06+material.roughness*1.3;float k=smoothstep(.45+sf,.45-sf*.5,dd.x)*smoothstep(.45+sf,.45-sf*.5,dd.y);reflectedLight.directSpecular+=uLc*L*k*(.05+.6*pow(1.-max(-vv.y,0.),4.))*(1.-material.roughness);}}}` : '');
@@ -70,10 +70,10 @@ class Tower {
     const std = (x, c = '#fff') => ({ map: x.map, normalMap: x.normalMap, roughnessMap: x.orm, metalnessMap: x.orm, color: c, side: THREE.DoubleSide }), fr = { bank: '#e8f2fa', hotel: '#ffd98a', museum: '#e9dfc8', site: '#ffc21a', casino: '#ffbe3a', zoo: '#3fae4a' }[L.style], tint = { bank: '#a9d3e2', hotel: '#d9d3bd', museum: '#cfe0d8', site: '#c6d8de', casino: '#b58ce0', zoo: '#c4e6d0' }[L.style];
     const steel = { bank: '#4fa3d8', hotel: '#2fa08c', museum: '#fffaf0', site: '#ff7a2e', casino: '#e04fd0', zoo: '#ffb13d' }[L.style], ex = this.ex, none = { value: new THREE.Color(0, 0, 0) };
     const mats = this.mats = {
-      floor: towerMat(std(X.floor), 'floor', { uCeil: { value: X.ceil.map }, uCeilO: { value: X.ceil.orm } }), wall: towerMat(std(X.wall), 'wall'), conc: towerMat(std(X.conc), ''), steel: towerMat(std(X.conc, steel), ''), step: towerMat(std(X.conc, L.style === 'site' ? '#caa06a' : steel), ''),
+      floor: towerMat(std(X.floor), 'floor', { uCeil: { value: X.ceil.map }, uCeilO: { value: X.ceil.orm } }), wall: towerMat(std(X.wall), 'wall'), conc: towerMat(std(X.conc), ''), base: towerMat(std(X.floor), ''), steel: towerMat(std(X.conc, steel), 'steel'), step: towerMat(std(X.conc, L.style === 'site' ? '#caa06a' : steel), ''),
       glass: towerMat({ color: tint, transparent: true, opacity: .1, metalness: 0, depthWrite: false, side: THREE.DoubleSide }, 'glass', { uFr: { value: Cc(fr) }, uMull: { value: 0 }, uEx: none, uTime: LU.uTime }), facade: towerMat({ color: tint, transparent: true, opacity: .06, depthWrite: false, side: THREE.DoubleSide }, 'glass', { uFr: { value: Cc(fr) }, uMull: { value: 1 }, uEx: ex, uTime: LU.uTime }),
     };
-    const kinds = { floor: 'floor', wall: 'wall', low: 'wall', col: 'steel', beam: 'steel', step: 'step', rail: 'glass', glass: 'glass', facade: 'facade', parapet: 'conc', base: 'conc' }, by = {};
+    const kinds = { floor: 'floor', wall: 'wall', low: 'wall', col: 'steel', beam: 'steel', step: 'step', rail: 'glass', glass: 'glass', facade: 'facade', parapet: 'conc', base: 'base' }, by = {};
     for (const b of this.m.boxes) (by[kinds[b.k]] ||= []).push(b); this.at = []; this.im = {}; this.nb = new Map();
     for (const k in by) {
       const l = by[k], geo = unit.clone(), n = l.length, im = this.im[k] = new THREE.InstancedMesh(geo, mats[k], n); im.frustumCulled = false;
