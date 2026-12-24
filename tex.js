@@ -45,7 +45,7 @@ const cache = {};
 export function surfaces(style) {
   return cache[style] ||= (seed = 7, {
     floor: FLOOR[style](), wall: WALL[style](), ceil: style === 'bank' ? CEIL.office() : style === 'site' ? CEIL.raw() : style === 'hotel' ? CEIL.coffer('#efe4cb', '#d8bf90') : style === 'zoo' ? CEIL.coffer('#e9dcc0', '#b99a68') : style === 'museum' ? CEIL.coffer('#efeade', '#cdc4b1') : CEIL.coffer('#2b1144', '#8f6a2c'),
-    conc: (() => { const p = new Paint('#a09c93', .9); p.stains(24, 'rgba(50,46,40,.2)', .8); for (let i = 0; i < 26; i++) p.a(rnd() * 4, rnd() * 4, .01 + rnd() * .02, '#7d7a72', { h: .3, r: .95 }); return p.noise(.08, 1, .15).out(1.8); })(),
+    conc: (() => { const p = new Paint('#a09c93', .9); p.stains(9, 'rgba(50,46,40,.1)', .9); for (let i = 0; i < 26; i++) p.a(rnd() * 4, rnd() * 4, .01 + rnd() * .02, '#7d7a72', { h: .3, r: .95 }); return p.noise(.03, 1, .1).out(1); })(),
   });
 }
 // draws lettering now, and again once the web fonts have arrived

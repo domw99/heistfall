@@ -21,7 +21,7 @@ const GL_BAY = `uniform sampler2D uLamp;uniform mat4 uInv;uniform vec3 uDim,uLc;
 vec4 bay(vec3 p,vec3 n){vec3 q=p+n*.12;vec3 S=uDim*4.;float d=min(min(q.x,S.x-q.x),min(q.z,S.z-q.z));if(d<0.||q.y<0.||q.y>S.y)return vec4(0.,0.,0.,1.);
 float f=floor(q.y/4.),s=0.,am=0.;vec2 g0=floor(q.xz/4.-.5);for(int a=0;a<2;a++)for(int b=0;b<2;b++){vec2 c=g0+vec2(float(a),float(b));if(c.x<0.||c.y<0.||c.x>=uDim.x||c.y>=uDim.z)continue;float L=texelFetch(uLamp,ivec2(int(c.x),int(c.y+f*uDim.z)),0).r;vec3 l=vec3((c.x+.5)*4.,f*4.+3.5,(c.y+.5)*4.)-q;vec2 ho=abs(l.xz)/4.;float w=max(0.,1.-ho.x)*max(0.,1.-ho.y);float r2=dot(l,l);s+=L*(max(dot(n,l)*inversesqrt(r2),0.)/(1.+r2*.22)*smoothstep(0.,.35,w)+.0);am+=L*w;}
 float h=q.y-f*4.,ao=mix(.55,1.,smoothstep(0.,.55,h))*mix(.62,1.,smoothstep(0.,.6,3.7-h));if(abs(n.y)>.6){vec2 e=min(fract(q.xz/4.),1.-fract(q.xz/4.))*4.;ao=mix(.62,1.,smoothstep(0.,.7,min(e.x,e.y)));}
-float vis=(.2+.8*exp(-d/4.2))*ao;return vec4(uLc*(s+am*.05*ao),vis);}`;
+float vis=(.46+.54*exp(-d/4.2))*ao;return vec4(uLc*(s+am*.05*ao),vis);}`;
 function lit(mat, extra) {
   const prev = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => {
     prev.call(mat, s, r); Object.assign(s.uniforms, LU);
@@ -37,7 +37,7 @@ const armMat = kitMaterial.clone(); armMat.onBeforeCompile = (s, r) => { kitMate
 // ---- building materials
 const ATTR = 'attribute vec4 aE;attribute float aD;attribute float aR;varying vec4 vE;varying float vD,vR;varying vec3 vT,vH,vNl;uniform float uTime;';
 function towerMat(o, kind, U = {}) {
-  const m = new THREE.MeshStandardMaterial(o); m.forceSinglePass = true; m.onBeforeCompile = s => {
+  const m = new THREE.MeshStandardMaterial(o); m.forceSinglePass = true; m.normalScale.setScalar(.35); m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + ATTR.replace('uniform float uTime;', 'uniform float uTime2;')).replace('#include <uv_vertex>', `#include <uv_vertex>
       vE=aE;vD=aD;vR=aR;vNl=normal;vH=.5*vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vT=position*2.*vH;vec3 lp=(instanceMatrix*vec4(position,1.)).xyz;
@@ -66,8 +66,8 @@ function towerMat(o, kind, U = {}) {
 class Tower {
   constructor(S, scene, T) {
     this.S = S; this.m = S.m; const L = LEVELS[S.lvl], X = surfaces(L.style), g = this.g = new THREE.Group(); scene.add(g); g.matrixAutoUpdate = false; g.renderOrder = -1; this.ex = { value: new THREE.Color(0, 0, 0) };
-    const std = (x, c = '#fff') => ({ map: x.map, normalMap: x.normalMap, roughnessMap: x.orm, metalnessMap: x.orm, color: c, side: THREE.DoubleSide }), fr = { bank: '#2f3a46', hotel: '#a8803c', museum: '#d7cdb8', site: '#d9a21a', casino: '#c0922f', zoo: '#3f6b3a' }[L.style], tint = { bank: '#a9d3e2', hotel: '#d9d3bd', museum: '#cfe0d8', site: '#c6d8de', casino: '#b58ce0', zoo: '#c4e6d0' }[L.style];
-    const steel = { bank: '#8d98a3', hotel: '#d9c39a', museum: '#e2dac8', site: '#d8652a', casino: '#8a5cc0', zoo: '#8a6a44' }[L.style], ex = this.ex, none = { value: new THREE.Color(0, 0, 0) };
+    const std = (x, c = '#fff') => ({ map: x.map, normalMap: x.normalMap, roughnessMap: x.orm, metalnessMap: x.orm, color: c, side: THREE.DoubleSide }), fr = { bank: '#e8f2fa', hotel: '#d9a441', museum: '#e9dfc8', site: '#ffc21a', casino: '#ffbe3a', zoo: '#3fae4a' }[L.style], tint = { bank: '#a9d3e2', hotel: '#d9d3bd', museum: '#cfe0d8', site: '#c6d8de', casino: '#b58ce0', zoo: '#c4e6d0' }[L.style];
+    const steel = { bank: '#4fa3d8', hotel: '#ffd27a', museum: '#fff6e2', site: '#ff7a2e', casino: '#e04fd0', zoo: '#ffb13d' }[L.style], ex = this.ex, none = { value: new THREE.Color(0, 0, 0) };
     const mats = this.mats = {
       floor: towerMat(std(X.floor), 'floor', { uCeil: { value: X.ceil.map }, uCeilO: { value: X.ceil.orm } }), wall: towerMat(std(X.wall), 'wall'), conc: towerMat(std(X.conc), ''), steel: towerMat(std(X.conc, steel), ''), step: towerMat(std(X.conc, L.style === 'site' ? '#caa06a' : steel), ''),
       glass: towerMat({ color: tint, transparent: true, opacity: .16, metalness: 0, depthWrite: false, side: THREE.DoubleSide }, 'glass', { uFr: { value: Cc(fr) }, uMull: { value: 0 }, uEx: none, uTime: LU.uTime }), facade: towerMat({ color: tint, transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide }, 'glass', { uFr: { value: Cc(fr) }, uMull: { value: 1 }, uEx: ex, uTime: LU.uTime }),
@@ -252,7 +252,7 @@ export class View {
     const { cam, c, S, sh } = this, m = S.m; sh.tr = Math.max(0, sh.tr - dt * 1.5); const q = sh.tr ** 2 * (o.calm ? .2 : .55), n = (a, b) => Math.sin(t * a + b) * Math.sin(t * a * 1.7 + b * 3);
     if (this.arms) this.arms.root.visible = !!fp;
     if (fp) {
-      if (!this.arms || this.arms.skin !== me.skin) { if (this.arms) cam.remove(this.arms.root); this.arms = new Arms(me.skin); this.arms.skin = me.skin; this.arms.root.traverse(a => { if (a.isMesh) { a.material = armMat; a.castShadow = false; a.frustumCulled = false; } }); cam.add(this.arms.root); this.ap = ''; this.at0 = 0; }
+      if (!this.arms || this.arms.skin !== me.skin) { if (this.arms) cam.remove(this.arms.root); this.arms = new Arms(me.skin); this.arms.skin = me.skin; this.arms.root.traverse(a => { if (a.isMesh) { a.material = armMat; a.castShadow = false; a.frustumCulled = false; } }); this.arms.root.scale.setScalar(.84); this.arms.root.position.y -= .025; cam.add(this.arms.root); this.ap = ''; this.at0 = 0; }
       const hs = Math.hypot(me.vx, me.vz), low = me.pose === 'slide' ? .78 : o.crouch && me.on ? 1.05 : me.pose === 'mantle' ? 1.35 : EYE, sw = o.calm ? .35 : 1; c.eye = damp(c.eye, low, 13, dt);
       c.dv += (-c.dip * 190 - c.dv * 17) * dt; c.dip = clamp(c.dip + c.dv * dt, -.55, .25); if (me.pose === 'ground' && hs > 1) c.bob += dt * (5.4 + hs * .95); const ba = me.pose === 'ground' ? Math.min(1, hs / 8) : me.pose === 'wallrun' ? .8 : 0; if (me.pose === 'wallrun') c.bob += dt * 15; c.ba = damp(c.ba || 0, ba * sw, 9, dt);
       const side = o.mx || 0, roll = me.pose === 'wallrun' ? me.side * .15 : me.pose === 'slide' ? .055 : me.zip ? Math.sin(t * 3) * .05 : -side * .012; c.roll = damp(c.roll, roll * sw, 8, dt); c.pit = damp(c.pit, me.man ? -.05 * sw : 0, 9, dt); if (me.roll > 0 && !c.fl) c.fl = 1e-3; if (c.fl) { c.fl += dt / .46; if (c.fl >= 1) c.fl = 0; } const fl = Math.sin((c.fl || 0) * Math.PI) ** 2, st = c.st = damp(c.st || 0, me.stun > 0 ? sw : 0, 9, dt);

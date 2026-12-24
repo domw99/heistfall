@@ -10,8 +10,10 @@ export class Post {
     this.pre = mat({ s: { value: null }, k: { value: 1 }, px: { value: new V2() } }, `varying vec2 u;uniform sampler2D s;uniform float k;uniform vec2 px;vec3 f(vec2 o){vec3 c=min(texture2D(s,min(u*k,vec2(k)-px)+o*px).rgb,vec3(24.));float l=max(c.r,max(c.g,c.b));return c*max(0.,l-1.)/max(l,.001);}void main(){gl_FragColor=vec4((f(vec2(-1.,-1.))+f(vec2(1.,-1.))+f(vec2(-1.,1.))+f(vec2(1.,1.)))*.25,1.);}`);
     this.down = mat({ s: { value: null }, px: { value: new V2() } }, 'varying vec2 u;uniform sampler2D s;uniform vec2 px;void main(){vec4 c=texture2D(s,u)*4.;c+=texture2D(s,u+px*vec2(-1.,-1.));c+=texture2D(s,u+px*vec2(1.,-1.));c+=texture2D(s,u+px*vec2(-1.,1.));c+=texture2D(s,u+px);gl_FragColor=c*.125;}');
     this.up = mat({ s: { value: null }, px: { value: new V2() } }, 'varying vec2 u;uniform sampler2D s;uniform vec2 px;void main(){vec4 c=texture2D(s,u+px*vec2(-1.,0.))+texture2D(s,u+px*vec2(1.,0.))+texture2D(s,u+px*vec2(0.,-1.))+texture2D(s,u+px*vec2(0.,1.));c=c*2.+texture2D(s,u+px*vec2(-.7,-.7))+texture2D(s,u+px*vec2(.7,-.7))+texture2D(s,u+px*vec2(-.7,.7))+texture2D(s,u+px*.7);gl_FragColor=c*(.8/12.);}', { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
-    this.fin = mat({ s: { value: null }, b: { value: null }, k: { value: 1 }, px: { value: new V2() }, gl: { value: 1 }, sp: { value: 0 }, hurt: { value: 0 }, t: { value: 0 }, vig: { value: .32 }, tint: { value: new THREE.Vector3(1, 1, 1) }, asp: { value: 1.7 }, sun: { value: new THREE.Vector3() }, sc: { value: new THREE.Color() } }, `varying vec2 u;uniform sampler2D s,b;uniform vec2 px;uniform float k,gl,sp,hurt,t,vig,asp;uniform vec3 tint,sun,sc;${noise}
+    this.fin = mat({ s: { value: null }, b: { value: null }, z: { value: null }, ang: { value: .001 }, ink: { value: 1 }, pa: { value: .001 }, k: { value: 1 }, px: { value: new V2() }, gl: { value: 1 }, sp: { value: 0 }, hurt: { value: 0 }, t: { value: 0 }, vig: { value: .2 }, tint: { value: new THREE.Vector3(1, 1, 1) }, asp: { value: 1.7 }, sun: { value: new THREE.Vector3() }, sc: { value: new THREE.Color() } }, `varying vec2 u;uniform sampler2D s,b;uniform highp sampler2D z;uniform vec2 px;uniform float pa,ang,ink,k,gl,sp,hurt,t,vig,asp;uniform vec3 tint,sun,sc;${noise}
       vec3 g(vec2 p){return texture2D(s,clamp(p*k,px,vec2(k)-px)).rgb;}
+      float iz(vec2 p){return (1.-texture2D(z,clamp(p*k,px,vec2(k)-px)).r*.99994167)/.07;} // one over the distance: it changes evenly across any flat surface, so whatever does not is an edge
+      float line(){vec2 o=px*2./k*max(1.,ang);float c=iz(u),l=max(abs(iz(u+vec2(o.x,0.))+iz(u-vec2(o.x,0.))-2.*c),abs(iz(u+vec2(0.,o.y))+iz(u-vec2(0.,o.y))-2.*c));float d=1./max(c,.0004);return smoothstep(.45,1.3,l*d/(pa*max(1.,ang)))*(1.-smoothstep(25.,170.,d))*.88;}
       void main(){vec2 d=u-.5;float r=length(d*vec2(asp,1.));vec3 c;float m=sp*.045*smoothstep(.22,1.,r);
       if(m>.0005){c=vec3(0.);for(int i=0;i<6;i++)c+=g(u-d*m*(float(i)/5.));c/=6.;}else{c=g(u);if(k<.97){vec2 q=px/k*2.;vec3 e=(g(u+vec2(q.x,0.))+g(u-vec2(q.x,0.))+g(u+vec2(0.,q.y))+g(u-vec2(0.,q.y)))*.25;c=max(vec3(0.),c+clamp((c-e)*.35,-c*.3,c*.3+.02));}}
       if(hurt>.01){vec2 a=d*hurt*.012*smoothstep(.3,1.,r);c.r=g(u+a).r;c.b=g(u-a).b;}
@@ -19,14 +21,14 @@ export class Post {
       if(sun.z>.01){vec2 st=(sun.xy-u)/12.;vec2 q=u+st*h2(u*913.+fract(t));float a=0.,w=1.;for(int i=0;i<12;i++){a+=min(1.,dot(texture2D(b,clamp(q,0.,1.)).rgb,vec3(.5)))*w;w*=.9;q+=st;}c+=sc*a/12.*sun.z*(1.-smoothstep(.1,1.1,length((u-sun.xy)*vec2(asp,1.))));}
       c=linearToOutputTexel(vec4(toneMapping(c),1.)).rgb;
       if(sp>.35){float a=atan(d.y,d.x*asp);float n=vn(vec2(a*34.,floor(t*22.)*7.3));c+=smoothstep(.72,.95,n)*smoothstep(.5,.95,r)*(sp-.35)*.4;}
-      float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.12);c=mix(c,c*c*(3.-2.*c),.22);c*=tint;c*=1.-vig*smoothstep(.45,1.15,r);c=mix(c,vec3(.75,.05,.04),hurt*.55*smoothstep(.25,.95,r));gl_FragColor=vec4(c+(h2(u+fract(t))-.5)*.012,1.);}`, { toneMapped: true });
+      float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.16);c=mix(c,c*c*(3.-2.*c),.18);if(ink>0.)c=mix(c,vec3(.075,.045,.11),line()*ink);c*=tint;c*=1.-vig*smoothstep(.45,1.15,r);c=mix(c,vec3(.75,.05,.04),hurt*.55*smoothstep(.25,.95,r));gl_FragColor=vec4(c+(h2(u+fract(t))-.5)*.012,1.);}`, { toneMapped: true });
     this.uniforms = this.fin.uniforms; const gl = this.g = r.getContext(); this.tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.wait = []; this.hist = []; this.hold = 0;
   }
   size(w, h, samples, bloom) { // w and h in real pixels
-    this.free(); this.w = w; this.h = h; this.rt = new THREE.WebGLRenderTarget(w, h, { ...small, depthBuffer: true, samples }); this.mips = []; if (bloom) for (let i = 0, a = w, b = h; i < MIPS; i++) this.mips.push(new THREE.WebGLRenderTarget(a = Math.max(2, a >> (i ? 1 : 2)), b = Math.max(2, b >> (i ? 1 : 2)), small)); this.uniforms.asp.value = w / h; this.area();
+    this.free(); this.w = w; this.h = h; this.rt = new THREE.WebGLRenderTarget(w, h, { ...small, depthBuffer: true, samples }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType); this.mips = []; if (bloom) for (let i = 0, a = w, b = h; i < MIPS; i++) this.mips.push(new THREE.WebGLRenderTarget(a = Math.max(2, a >> (i ? 1 : 2)), b = Math.max(2, b >> (i ? 1 : 2)), small)); this.uniforms.asp.value = w / h; this.area();
   }
   area() { const w = Math.max(2, Math.round(this.w * this.scale)), h = Math.max(2, Math.round(this.h * this.scale)); this.rt.viewport.set(0, 0, w, h); this.rt.scissor.set(0, 0, w, h); this.rt.scissorTest = true; this.kx = w / this.w; }
-  free() { this.rt?.dispose(); this.mips?.forEach(m => m.dispose()); }
+  free() { this.rt?.depthTexture.dispose(); this.rt?.dispose(); this.mips?.forEach(m => m.dispose()); }
   pass(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.qs, this.oc); }
   render() {
     const { r, g, tq, mips, rt } = this, q = tq && this.wait.length < 6 && g.createQuery(); if (q) g.beginQuery(tq.TIME_ELAPSED_EXT, q);
@@ -36,7 +38,7 @@ export class Post {
       for (let i = 1; i < mips.length; i++) { const a = mips[i - 1]; this.down.uniforms.s.value = a.texture; this.down.uniforms.px.value.set(1 / a.width, 1 / a.height); this.pass(this.down, mips[i]); }
       for (let i = mips.length - 1; i > 0; i--) { const a = mips[i]; this.up.uniforms.s.value = a.texture; this.up.uniforms.px.value.set(1.4 / a.width, 1.4 / a.height); this.pass(this.up, mips[i - 1]); }
     }
-    const u = this.uniforms; u.s.value = rt.texture; u.b.value = mips[0]?.texture || null; u.gl.value = mips.length ? .3 : 0; if (!mips.length) u.sun.value.z = 0; u.k.value = k; u.px.value.set(px[0], px[1]); this.pass(this.fin, null); r.autoClear = true;
+    const u = this.uniforms; u.z.value = rt.depthTexture; u.ang.value = this.h * k / 1000; u.pa.value = 2 * Math.tan(this.cam.fov * Math.PI / 360) / (this.h * k); u.s.value = rt.texture; u.b.value = mips[0]?.texture || null; u.gl.value = mips.length ? .3 : 0; if (!mips.length) u.sun.value.z = 0; u.k.value = k; u.px.value.set(px[0], px[1]); this.pass(this.fin, null); r.autoClear = true;
     if (q) { g.endQuery(tq.TIME_ELAPSED_EXT); this.wait.push(q); }
   }
   // Follows the graphics card: sharper when there is time to spare, softer before a frame would be late. Returns true when even the softest picture is too slow.

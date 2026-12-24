@@ -6,7 +6,7 @@ const carGeo = () => { const G = { r: .16, m: .2 }, D = '#1a1c22', K = '#7f93a6'
 const C = h => new THREE.Color(h);
 export const TIMES = {
   sunset: { top: '#33408c', mid: '#e0708a', hor: '#ffb066', sun: '#ffb27a', si: 5.2, dir: [.35, .3, .9], amb: .75, fog: '#e79a7c', lamp: '#ffe9c4', li: 7, night: .45, cloud: '#ffb99a', exp: .92 },
-  dusk: { top: '#141b45', mid: '#6a4a92', hor: '#ff8a6b', sun: '#ff9a86', si: 2.6, dir: [-.5, .24, .8], amb: .62, fog: '#77557f', lamp: '#ffd79a', li: 11, night: .8, cloud: '#c97a98', exp: 1.05 },
+  dusk: { top: '#141b45', mid: '#6a4a92', hor: '#ff8a6b', sun: '#ff9a86', si: 2.6, dir: [-.5, .24, .8], amb: .9, fog: '#77557f', lamp: '#ffe4bd', li: 11, night: .8, cloud: '#c97a98', exp: 1.05 },
   morning: { top: '#4a97e6', mid: '#a9d5f5', hor: '#fff0cf', sun: '#fff0cc', si: 5.4, dir: [-.6, .55, .7], amb: 1, fog: '#cfe4ee', lamp: '#fff4dc', li: 5, night: .08, cloud: '#ffffff', exp: .84 },
   noon: { top: '#2a78dc', mid: '#7dbcf0', hor: '#dcefff', sun: '#fff6e0', si: 6, dir: [.4, .8, .55], amb: 1, fog: '#bfdcf0', lamp: '#ffe2ae', li: 5, night: .03, cloud: '#ffffff', exp: .8 },
   night: { top: '#04050f', mid: '#141238', hor: '#3a2360', sun: '#9fb6ff', si: 1.5, dir: [-.35, .6, .75], amb: .95, fog: '#1b1638', lamp: '#ffc4a8', li: 9, night: 1, cloud: '#3b3566', exp: 1.12 },

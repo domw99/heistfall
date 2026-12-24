@@ -42,7 +42,7 @@ const uPaint = { value: null };
 const GL_PAINT = `uniform highp sampler2DArray uPaint; uniform mat3 normalMatrix; varying vec3 vPbr, vOp, vOn;
 vec4 pTex; vec3 pN;
 void paint(){ float r=vPbr.x,l=vPbr.y>.5?2.:r>.88?1.:r>.72?3.:r>.64?0.:4.,k=r<.17&&vPbr.y<.5?0.:1.; vec3 n=normalize(vOn),w=pow(abs(n),vec3(6.)); w/=w.x+w.y+w.z; vec3 q=vOp*(l<.5?1.15:l<1.5?4.:l<2.5?1.4:l<3.5?2.2:1.5);
- vec4 a=texture(uPaint,vec3(q.zy,l)),b=texture(uPaint,vec3(q.xz,l)),c=texture(uPaint,vec3(q.xy,l)); pTex=mix(vec4(.5),a*w.x+b*w.y+c*w.z,k); a-=.5;b-=.5;c-=.5; pN=normalize(n+k*(vec3(0.,a.y,a.x)*w.x+vec3(b.x,0.,b.y)*w.y+vec3(c.x,c.y,0.)*w.z)); }`;
+ vec4 a=texture(uPaint,vec3(q.zy,l)),b=texture(uPaint,vec3(q.xz,l)),c=texture(uPaint,vec3(q.xy,l)); pTex=mix(vec4(.5),a*w.x+b*w.y+c*w.z,k); a-=.5;b-=.5;c-=.5; pN=normalize(n+k*.4*(vec3(0.,a.y,a.x)*w.x+vec3(b.x,0.,b.y)*w.y+vec3(c.x,c.y,0.)*w.z)); }`;
 export const kitMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
 kitMaterial.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPbr; varying vec3 vPbr, vOp, vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = aPbr; vOp = position * length(modelMatrix[0].xyz); vOn = normal;');
