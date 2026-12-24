@@ -9,7 +9,7 @@ export const TIMES = {
   dusk: { top: '#141b45', mid: '#6a4a92', hor: '#ff8a6b', sun: '#ff9a86', si: 2.6, dir: [-.5, .24, .8], amb: .62, fog: '#77557f', lamp: '#ffd79a', li: 11, night: .8, cloud: '#c97a98', exp: 1.05 },
   morning: { top: '#4a97e6', mid: '#a9d5f5', hor: '#fff0cf', sun: '#fff0cc', si: 5.4, dir: [-.6, .55, .7], amb: 1, fog: '#cfe4ee', lamp: '#fff4dc', li: 5, night: .08, cloud: '#ffffff', exp: .84 },
   noon: { top: '#2a78dc', mid: '#7dbcf0', hor: '#dcefff', sun: '#fff6e0', si: 6, dir: [.4, .8, .55], amb: 1, fog: '#bfdcf0', lamp: '#ffe2ae', li: 5, night: .03, cloud: '#ffffff', exp: .8 },
-  night: { top: '#04050f', mid: '#141238', hor: '#3a2360', sun: '#9fb6ff', si: 1.5, dir: [-.35, .6, .75], amb: .5, fog: '#1b1638', lamp: '#ffc4a8', li: 9, night: 1, cloud: '#3b3566', exp: 1.12 },
+  night: { top: '#04050f', mid: '#141238', hor: '#3a2360', sun: '#9fb6ff', si: 1.5, dir: [-.35, .6, .75], amb: .95, fog: '#1b1638', lamp: '#ffc4a8', li: 9, night: 1, cloud: '#3b3566', exp: 1.12 },
 };
 const NOISE = `float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
@@ -29,7 +29,7 @@ export function buildEnv(scene, renderer, time, tower) {
   })); sky.scale.setScalar(1); sky.frustumCulled = false; sky.renderOrder = -10; g.add(sky);
   const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); es.add(sky.clone()); const env = pm.fromScene(es, .02, .1, 10); pm.dispose(); scene.environment = env.texture; scene.environmentIntensity = T.amb;
   scene.fog = new THREE.Fog(T.fog, 90, 520);
-  const sun = new THREE.DirectionalLight(T.sun, T.si); sun.castShadow = true; const sc = sun.shadow; sc.mapSize.set(2048, 2048); sc.camera.near = 1; sc.camera.far = 150; Object.assign(sc.camera, { left: -26, right: 26, top: 26, bottom: -26 }); sc.bias = -.0004; sc.normalBias = .035; g.add(sun, sun.target);
+  const sun = new THREE.DirectionalLight(T.sun, T.si); sun.castShadow = true; const sc = sun.shadow; sc.mapSize.set(2048, 2048); sc.camera.near = 1; sc.camera.far = 150; Object.assign(sc.camera, { left: -26, right: 26, top: 26, bottom: -26 }); sc.bias = -.0004; sc.normalBias = .035; g.add(sun, sun.target, new THREE.HemisphereLight('#000', T.lamp, T.night * .55)); // street light from below, so the falling building never goes black
 
   // ---- city blocks on a 52 m grid; the tower stands in the middle block and falls towards +x
   const P = 52, cx = tower.X / 2, cz = tower.Z / 2, list = [], roof = []; let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -49,8 +49,18 @@ export function buildEnv(scene, renderer, time, tower) {
     q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP,vN,vS;flat varying float vR;uniform float ni;uniform vec3 lc;${NOISE}`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness;float win=0.;vec3 glow=vec3(0.);if(abs(vN.y)<.5){float u=abs(vN.x)>.5?vP.z:vP.x;float wd=abs(vN.x)>.5?vS.z:vS.x;float cw=wd/floor(wd/(2.4+vR*1.6));vec2 c=vec2(u/cw,vP.y/3.3);vec2 id=floor(c),f=fract(c);float e=fwidth(c.x)+.02;float sx=vR>.6?.06:.2,sy=vR>.6?.12:.26;
       win=smoothstep(sx-e,sx+e,f.x)*smoothstep(sx-e,sx+e,1.-f.x)*smoothstep(sy-e,sy+e,f.y)*smoothstep(.12-e,.12+e,1.-f.y)*step(1.,id.y);float on=step(1.-(.12+ni*.42),h2(id+vR*91.));
-      diffuseColor.rgb*=.82+.25*vn(vP.xy*.3+vP.z*.2);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.07,.1),win*.9);roughnessFactor=mix(.85,.12,win);glow=win*on*mix(lc,vec3(.6,.8,1.),step(.86,h2(id.yx+vR*13.)))*(.12+ni*1.15)*(.5+.5*h2(id*1.7+3.));
-      if(id.y<1.){diffuseColor.rgb*=.55;glow+=lc*ni*.35*step(.3,f.y)*step(f.y,.8);}}else diffuseColor.rgb*=.55;`)
+      diffuseColor.rgb*=.82+.25*vn(vP.xy*.3+vP.z*.2);
+      // close up: bricks or panels, frames round the windows, bars, blinds, ledges and a cornice. All of it fades out before it can shimmer
+      float near=1.-smoothstep(.02,.09,fwidth(vP.y)+fwidth(u)),mid=1.-smoothstep(.12,.4,fwidth(vP.y)+fwidth(u));vec2 bk=vR>.6?vec2(u/cw*2.,vP.y/1.65):vec2(u/.5+.5*step(1.,mod(vP.y/.22,2.)),vP.y/.22);vec2 bf=fract(bk);diffuseColor.rgb*=1.-near*.28*max(step(bf.x,vR>.6?.02:.06),step(bf.y,vR>.6?.02:.12));if(vR<=.6)diffuseColor.rgb*=1.+near*.22*(h2(floor(bk))-.5);
+      float fr=step(sx-.045,f.x)*step(sx-.045,1.-f.x)*step(sy-.05,f.y)*step(.09,1.-f.y)*step(1.,id.y)*(1.-win);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.45+.03,fr*mid);
+      float lg=max(step(mod(vP.y,13.2),.4)*step(3.,vP.y),step(vS.y-.7,vP.y));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.35+.02,lg);diffuseColor.rgb*=1.-.35*mid*step(mod(vP.y+.35,13.2),.35)*step(3.,vP.y);
+      float bar=max(step(abs(f.x-.5),.018),step(abs(f.y-.62),.014)*step(vR,.6))*mid;win*=1.-bar*.85;float bd=step(1.-.12-.62*h2(id+vR*37.)*step(.45,h2(id*3.1+vR)),f.y)*win;
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.05,.07,.1),vec3(.42,.4,.36),bd*.7),win*.9);roughnessFactor=mix(.85,.12,win);glow=win*on*mix(lc,vec3(.6,.8,1.),step(.86,h2(id.yx+vR*13.)))*(.12+ni*1.15)*(.5+.5*h2(id*1.7+3.));
+      if(id.y<1.&&abs(vS.y-6.)>.01){ // shops along the street: striped awning, lit window, door
+      float sw=wd/max(1.,floor(wd/6.)),si=floor(u/sw),x=fract(u/sw)*sw,h=h2(vec2(si,vR*57.+abs(vN.x)*3.)),y=vP.y;vec3 sc=h<.25?vec3(.55,.08,.07):h<.5?vec3(.06,.26,.2):h<.75?vec3(.08,.17,.42):vec3(.6,.36,.06);
+      float gl=step(.55,y)*step(y,2.25)*step(.35,x)*step(x,sw-.35)*step(.05,abs(fract((x-.35)/((sw-.7)/3.))-.5)*-1.+.5),dr=step(.35+(sw-.7)*.667,x)*step(x,sw-.4)*step(y,2.25);gl=max(gl,dr*step(.12,y)*step(.05,abs(fract((x-.35)/((sw-.7)/3.))-.5)*-1.+.5));
+      diffuseColor.rgb=mix(diffuseColor.rgb*.6,vec3(.06,.08,.1),gl);roughnessFactor=mix(.85,.12,gl);float aw=step(2.3,y)*step(y,2.95);diffuseColor.rgb=mix(diffuseColor.rgb,mix(sc,vec3(.8,.77,.7),step(.5,fract(x/.8))*mid)*(.65+.55*(y-2.3)),aw);
+      glow+=gl*mix(lc,vec3(1.,.85,.6),.5)*(.1+ni*.8)*step(.25,h2(vec2(si,vR*11.)))*(.55+.45*vn(vec2(u*1.7,y*2.)))+aw*sc*ni*.25;}}else diffuseColor.rgb*=.55;`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glow;');
   };
   const city = new THREE.InstancedMesh(unit, bm, list.length); list.forEach((b, i) => { city.setMatrixAt(i, M.compose(V.set(b[0], b[1], b[2]), Q, S.set(b[3], b[4], b[5]))); city.setColorAt(i, b[6]); }); city.frustumCulled = false; g.add(city);
@@ -60,7 +70,11 @@ export function buildEnv(scene, renderer, time, tower) {
     q.uniforms.o = { value: new THREE.Vector2(cx, cz) }; q.uniforms.ni = { value: T.night }; q.uniforms.lc = { value: C(T.lamp) };
     q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=(modelMatrix*vec4(position,1.)).xz;');
     q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vG;uniform vec2 o;uniform float ni;uniform vec3 lc;${NOISE}`).replace('#include <color_fragment>', `vec2 q=vG-o+26.;vec2 b=mod(q,52.)-26.;vec2 a=abs(b);float road=step(20.,max(a.x,a.y));float walk=step(17.6,max(a.x,a.y))*(1.-road);
-      vec3 col=mix(vec3(.3,.31,.3),vec3(.17,.33,.12),step(.55,vn(floor(q/52.)*7.3)));col=mix(col,vec3(.5,.49,.46)*(.9+.1*step(.06,fract(q.x*.5))*step(.06,fract(q.y*.5))),walk);col=mix(col,vec3(.09,.092,.1)*(.8+.4*vn(vG*2.)),road);
+      vec3 col=mix(vec3(.3,.31,.3),vec3(.17,.33,.12),step(.55,vn(floor(q/52.)*7.3)));
+      // squares: checked stone paving, a ring of darker slabs round a planted middle; it blurs to a flat colour far away
+      {float px=max(fwidth(vG.x),fwidth(vG.y)),pn=1.-smoothstep(.15,.7,px);vec2 pt=b/1.6,pc=floor(pt),pf=fract(pt);float ck=mod(pc.x+pc.y,2.),jt=max(step(pf.x,.05),step(pf.y,.05)),rg=max(a.x,a.y);vec3 pv=vec3(.36,.345,.32)*(1.+pn*(.16*ck-.08+.16*(h2(pc)-.5)))*(1.-.4*jt*pn);pv=mix(pv,vec3(.24,.17,.14)*(1.+pn*.25*(h2(pc+3.)-.5)),step(11.2,rg)*step(rg,12.8));
+      float gs=step(rg,6.4);pv=mix(pv,vec3(.42,.4,.37),step(rg,6.9)*(1.-gs));pv=mix(pv,vec3(.12,.27,.08)*(.7+.6*vn(vG*1.3))*(.85+.3*vn(vG*9.)),gs);col=pv;}
+      col=mix(col,vec3(.5,.49,.46)*(.9+.1*step(.06,fract(q.x*.5))*step(.06,fract(q.y*.5))),walk);col=mix(col,vec3(.09,.092,.1)*(.8+.4*vn(vG*2.)),road);
       vec2 l=26.-a;float ew=step(l.y,.14)*step(.45,fract(q.x/6.))*step(a.x,19.),ns=step(l.x,.14)*step(.45,fract(q.y/6.))*step(a.y,19.);col=mix(col,vec3(.85,.75,.35),max(ew,ns));
       float cr=step(abs(a.x-18.8),1.1)*step(20.4,a.y)*step(.5,fract(q.y/1.3))+step(abs(a.y-18.8),1.1)*step(20.4,a.x)*step(.5,fract(q.x/1.3));col=mix(col,vec3(.75),min(cr,1.)*road);diffuseColor.rgb=col;
       vec2 lp=vec2(19.,mod(b.y+6.5,13.)-6.5);float pool=exp(-dot(vec2(a.x,mod(b.y,13.)-6.5)-vec2(20.,0.),vec2(a.x,mod(b.y,13.)-6.5)-vec2(20.,0.))*.05)+exp(-dot(vec2(a.y,mod(b.x,13.)-6.5)-vec2(20.,0.),vec2(a.y,mod(b.x,13.)-6.5)-vec2(20.,0.))*.05);`)
