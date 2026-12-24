@@ -342,6 +342,7 @@ function collide(p, E, dt, hs) {
       const X = p.x - s * H, Y = p.y + c * H; for (const b of E.props) if (b.on && Math.abs(b.x - X) < b.hx + R && Math.abs(b.y - Y) < b.hy + R && Math.abs(b.z - p.z) < b.hz + R) test(b);
       near(m, X - R, Y - R, p.z - R, X + R, Y + R, p.z + R, test);
     }
+    if (p.y < 0 && p.x > -1 && p.x < m.X + 1 && p.z > -1 && p.z < m.Z + 1) { p.y = 0; p.vy = Math.max(0, p.vy); p.on = 1; p.gx = 0; p.gy = 1; p.gz = 0; } // a falling slab can squash you, not push you through the ground
   }
   if (p.stepT > 0) { p.stepT -= dt; if (!p.on && p.vy <= .5 && p.vy > -1) { p.on = 1; p.vy = 0; p.gx = 0; p.gy = 1; p.gz = 0; } } // floating over the lip of a step
   p.wasOn = p.on;

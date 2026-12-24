@@ -221,7 +221,7 @@ function tick(now, draw) {
   const bo = S.boss; let fear = 0; if (bo && playing && !S.over) { const d = me && !me.out ? Math.hypot(bo.x - me.x, (bo.y - me.y) * 1.4, bo.z - me.z) : 40, near = clamp(1 - d / 26, 0, 1), mine = bo.tgt === me?.id; fear = near * (mine ? 1 : .45); bossStep -= dt * (bo.pose === 'ground' || bo.pose === 'dash' ? 1 : 0); if (bossStep <= 0) { bossStep = .46; play('stomp', near * near + near * .25); view.shake(near ** 3 * .34); } beatT -= dt * (.8 + fear * 2.2); if (fear > .25 && beatT <= 0) { beatT = 1; play('heart', fear); } }
   view.c.fear = fear; broadcast(now); alive(now); snd.on = playing && !S.over && S.t > 0; snd.speed = clamp(S.t / ROUND, 0, 1); music();
   if (nextAt) { $('next').textContent = `Next building in ${Math.max(0, Math.ceil((nextAt - now) / 1000))}. Vote:`; if (now > nextAt && net.role !== 'guest') { if (playing) next(); else attract(); } }
-  if (draw) { view.fov = opt.fov; view.frame(dt, me, { fp: playing, calm: opt.calm, crouch: inp?.crouch, mx: inp?.mx, swayX: sw.x, swayY: sw.y, shiftX: playing || innerWidth < 900 ? 0 : .17 }); if (sw.x || sw.y) sw.x = sw.y = 0; if (playing) hud(now); perf(dt, now); }
+  if (draw) { view.fov = opt.fov; view.frame(dt, me, { fp: playing, calm: opt.calm, crouch: inp?.crouch, mx: inp?.mx, swayX: sw.x, swayY: sw.y, shiftX: playing || innerWidth < 900 ? 0 : .17, hero: playing || innerWidth < 1100 || innerHeight < 560 ? -1 : prof.skin }); if (sw.x || sw.y) sw.x = sw.y = 0; if (playing) hud(now); perf(dt, now); }
 }
 // frame rate: finds the screen's speed, halves it on very fast screens (an even 120 beats an uneven 170), and lets the picture adapt to keep it
 let hz = 60, rafs = [], lastRaf = 0, stuck = 0, fpsN = 0, fpsT = 0, fpsW = 0, odd = 0;
