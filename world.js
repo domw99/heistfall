@@ -1,6 +1,6 @@
 // The host's rules: collapse, furniture, loot, fights, scoring and bots. No DOM.
 import { twistOf, ITEMS, ID, LEVELS, PROPS, BOT_NAMES, SKINS } from './data.js';
-import { B, ROUND, EVAC, R, CAP, G, clamp, toward, rng, tilt, genMap, near, cast, cellAt, cellPos, newPlayer, stepPlayer, setTilt, weight, value, comboOf } from './physics.js';
+import { B, ROUND, EVAC, R, CAP, G, clamp, toward, rng, tilt, genMap, drop, stands, near, cast, cellAt, cellPos, newPlayer, stepPlayer, setTilt, weight, value, comboOf } from './physics.js';
 export const MAXP = 8;
 const say = (S, k, o = {}) => S.ev.push({ k, ...o });
 const live = S => S.players.filter(p => !p.out);
@@ -22,11 +22,12 @@ export function newWorld(lvl, seed, players, ease = 0) {
   for (const p of players) spawn(S, p);
   return S;
 }
+const rooms = S => S.ok || S.m.solid; // still standing
 const hits = (a, b, g = 0) => Math.abs(a.x - b.x) < a.hx + b.hx + g && Math.abs(a.y - b.y) < a.hy + b.hy + g && Math.abs(a.z - b.z) < a.hz + b.hz + g;
 export function spawn(S, p) {
   const { m, r } = S, keep = p.remote; let c, yaw = 0, far = 0;
   for (let k = 0; k < 12 && far < 8; k++) { // start clear of furniture, facing the longest view, never a wall
-    const q = cellPos(m, m.solid[r() * m.solid.length | 0]), a0 = r() * 6.28; c ||= q;
+    const ok = rooms(S), q = cellPos(m, ok[r() * ok.length | 0]), a0 = r() * 6.28; c ||= q;
     for (let i = 0; i < 16; i++) { const a = a0 + i * Math.PI / 8, h = cast(S.E, q[0], q[1] + 1.3, q[2], -Math.sin(a), 0, -Math.cos(a), 40), d = h ? h.t : 40; if (d > far + .5) { far = d; yaw = a; c = q; } }
   }
   Object.assign(p, newPlayer(p.id, p.n, p.skin, p.bot), { x: c[0], y: c[1] + .1, z: c[2], yaw });
@@ -34,7 +35,7 @@ export function spawn(S, p) {
 }
 export function spawnLoot(S, i, x, y, z, v) {
   const { r, m } = S, pool = LEVELS[S.lvl].loot; if (i === undefined) { const a = pool[r() * pool.length | 0], b = pool[r() * pool.length | 0]; i = r() < .5 && ITEMS[a].v > ITEMS[b].v ? b : a; }
-  if (x === undefined) { const c = cellPos(m, m.solid[r() * m.solid.length | 0]); x = c[0] + (r() - .5) * 2.6; y = c[1] + 1; z = c[2] + (r() - .5) * 2.6; }
+  if (x === undefined) { const ok = rooms(S), c = cellPos(m, ok[r() * ok.length | 0]); x = c[0] + (r() - .5) * 2.6; y = c[1] + 1; z = c[2] + (r() - .5) * 2.6; }
   const l = { id: S.nid++, i, x, y, z, vx: v?.[0] || 0, vy: v?.[1] || 0, vz: v?.[2] || 0, thr: 0, by: null, lk: 0, on: 0, ai: r() * 3, a: r() * 6.28, fuse: 0 }; S.loot.push(l); return l;
 }
 const L2W = (S, x, y) => [x * S.E.c + y * S.E.s, -x * S.E.s + y * S.E.c], W2L = (S, x, y) => [x * S.E.c - y * S.E.s, x * S.E.s + y * S.E.c];
@@ -53,9 +54,25 @@ function collapse(S, dt) {
   }
   S.cracks = S.cracks.filter(c => !c.dead);
   if ((S.nextC -= dt) > 0) return; S.nextC = (5.2 - 4.1 * p) * (.6 + r() * .8);
-  const left = m.boxes.reduce((a, b) => a + (b.k === 'floor' && b.on ? 1 : 0), 0); if (left < m.total * .42) return;
-  const ps = live(S), t = r() < .45 && ps.length ? ps[r() * ps.length | 0] : null, c = cellPos(m, m.solid[r() * m.solid.length | 0]);
+  const left = m.boxes.reduce((a, b) => a + (b.k === 'floor' && b.on ? 1 : 0), 0); if (left < m.total * .3) return;
+  const ps = live(S), t = r() < .45 && ps.length ? ps[r() * ps.length | 0] : null, ok = rooms(S), c = cellPos(m, ok[r() * ok.length | 0]);
   t ? fracture(S, t.x + (r() - .5) * 4, t.y, t.z + (r() - .5) * 4, 1.6 + r() * 1.8, 1.25) : fracture(S, c[0], c[1], c[2], 2 + r() * 3 * (.5 + p), 1.25);
+}
+// the building sheds rooms, a few at a time, from one corner at the top until only a stump is left for the finale
+function shed(S, dt) {
+  const { m, r } = S, { nx, nz, nf } = m, n = nx * nz; S.sheds ||= []; S.cor ||= [r() < .5 ? 0 : nx - 1, r() < .5 ? 0 : nz - 1];
+  for (const q of S.sheds) if ((q.t -= dt) <= 0) {
+    q.dead = 1; const ids = drop(m, q.c).filter(i => m.boxes[i].on); for (const i of ids) { const b = m.boxes[i]; b.on = 0; b.log = 1; S.broken.push(i); } S.ok = m.solid.filter(c => stands(m, c)); say(S, 'shed', { c: q.c, ids });
+    for (const c of q.c) if (stands(m, c - n) && r() < .3) { const [x, y, z] = cellPos(m, c); fracture(S, x, y, z, 1.7, .4); } // the rubble punches through the next floor
+  }
+  S.sheds = S.sheds.filter(q => !q.dead); if ((S.nextS = (S.nextS || 0) - dt) > 0) return; S.nextS = .35;
+  const p = clamp((S.t - 9) / (ROUND - 15), 0, 1), low = c => m.chutes.reduce((a, h) => S.t < 82 && h.c % n === c ? Math.max(a, (h.c / n | 0) + 1) : a, 2), busy = new Set(S.sheds.flatMap(q => q.c.map(c => c % n)));
+  if (m.lost.length + S.sheds.reduce((a, q) => a + q.c.length, 0) >= n * (nf - 2) * .85 * p ** 1.3) return;
+  let best = -1, bs = -1e9; const can = c => m.ht[c] > low(c) && !busy.has(c); for (let c = 0; c < n; c++) if (can(c)) { const s = m.ht[c] - Math.hypot(c % nx - S.cor[0], (c / nx | 0) - S.cor[1]) * .85 + r() * 2.6; if (s > bs) { bs = s; best = c; } } if (best < 0) return;
+  const cols = [best], i = best % nx, k = best / nx | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = i + a + nx * (k + b); if (i + a >= 0 && i + a < nx && k + b >= 0 && k + b < nz && cols.length < 3 && can(c) && m.ht[c] >= m.ht[best] && r() < .7) cols.push(c); }
+  const deep = r() < .35 ? 2 : 1, c = []; for (const a of cols) for (let f = m.ht[a] - 1; f >= Math.max(low(a), m.ht[a] - deep); f--) c.push(a + n * f);
+  const ids = []; for (const a of c) { const [x, y, z] = cellPos(m, a); near(m, x - 1.9, y + .1, z - 1.9, x + 1.9, y + 3.9, z + 1.9, b => { if (b.br > 1 && !b.dmg) { b.dmg = 1; ids.push(b.id); } }); }
+  const [x, y, z] = cellPos(m, best); S.sheds.push({ t: 1.6, c }); say(S, 'crack', { ids, x: r1(x), y: r1(y - B + 3), z: r1(z), big: 1 });
 }
 function fracture(S, x, y, z, rad, t) {
   const ids = []; near(S.m, x - rad, y - rad, z - rad, x + rad, y + rad, z + rad, b => { if (b.br > 1 && !b.dmg && Math.hypot(b.x - x, b.y - y, b.z - z) < rad + .9) { b.dmg = 1; ids.push(b.id); } });
@@ -157,7 +174,7 @@ export const RENT = 1.75;
 const richest = S => live(S).filter(p => p.inv <= 0 && p.id !== S.boss?.last).sort((a, b) => value(b) + b.bank * .15 - value(a) - a.bank * .15)[0];
 function stepBoss(S, dt) {
   const { m, E, r } = S; let b = S.boss;
-  if (!b) { if (S.t < S.bossAt) return; const far = m.solid.map(c => cellPos(m, c)).filter(c => live(S).every(p => Math.hypot(c[0] - p.x, c[1] - p.y, c[2] - p.z) > 9)), c = far[r() * far.length | 0] || cellPos(m, m.solid[0]); b = S.boss = Object.assign(newPlayer('boss', 'The Landlord', 0, true), { x: c[0], y: c[1] + .2, z: c[2], got: [], tgt: '', re: 0, lift: 0 }); say(S, 'boss', { x: r1(b.x), y: r1(b.y), z: r1(b.z) }); }
+  if (!b) { if (S.t < S.bossAt) return; const far = rooms(S).map(c => cellPos(m, c)).filter(c => live(S).every(p => Math.hypot(c[0] - p.x, c[1] - p.y, c[2] - p.z) > 9)), c = far[r() * far.length | 0] || cellPos(m, rooms(S)[0]); b = S.boss = Object.assign(newPlayer('boss', 'The Landlord', 0, true), { x: c[0], y: c[1] + .2, z: c[2], got: [], tgt: '', re: 0, lift: 0 }); say(S, 'boss', { x: r1(b.x), y: r1(b.y), z: r1(b.z) }); }
   if (S.t > ROUND - 6) { b.vx = b.vy = b.vz = 0; return; } b.stun = Math.max(0, b.stun - dt); if (b.joy > 0) { b.joy -= dt; b.pose = 'cheer'; b.vx = b.vy = b.vz = 0; return; } b.fx.length = 0; b.brk.length = 0;
   let t = S.players.find(p => p.id === b.tgt); if ((b.re -= dt) <= 0 || !t || t.out) { b.re = 7; const q = richest(S); if (q && q !== t) { t = q; b.tgt = q.id; b.wait = 0; say(S, 'hunt', { id: q.id }); } else if ((!t || t.out) && (b.wait = (b.wait || 0) + dt) > 6) b.last = ''; } // nobody else left: the last victim gets 6 s of peace
   if (!t || t.out) { b.vx = b.vy = b.vz = 0; return; } const [ex, ey] = L2W(S, t.x - b.x, t.y - b.y), ez = t.z - b.z, d = Math.hypot(ex, ez) || 1, sp = Math.min(6.4, 4.4 + S.t / 45) * (b.stun > 0 ? 0 : 1);
@@ -183,17 +200,17 @@ function stepDrops(S) {
 }
 export const outside = (m, p) => p.x < -1 || p.x > m.X + 1 || p.z < -1 || p.z > m.Z + 1;
 export function stepWorld(S, dt) {
-  if (S.over) return; S.t += dt; const { E, r, m } = S; setTilt(E, tilt(S.lvl, S.t));
+  if (S.over) return; S.t += dt; const { E, r, m } = S; setTilt(E, tilt(S.lvl, S.t), clamp(S.t / ROUND, 0, 1) * 1.5);
   if (S.t < 0) { for (const p of S.players) if (p.bot) stepPlayer(p, {}, E, dt); stepProps(S, dt); stepLoot(S, dt); return; }
   while (S.plan.length && S.t > S.plan[0][0]) {
     const [, k] = S.plan.shift(); S.ambient = { k, t: 13 }; say(S, 'chaos', { c: k });
     if (k === 'geese') for (let i = 0; i < 9; i++) spawnLoot(S, ID.goose); if (k === 'cash') for (let i = 0; i < 34; i++) spawnLoot(S, r() < .2 ? ID.moneybag : ID.cash);
-    if (k === 'quake') for (let i = 0; i < 6; i++) { const c = cellPos(m, m.solid[r() * m.solid.length | 0]); fracture(S, c[0], c[1], c[2], 2.5 + r() * 2, .8 + r() * 3); }
+    if (k === 'quake') for (let i = 0; i < 6; i++) { const ok = rooms(S), c = cellPos(m, ok[r() * ok.length | 0]); fracture(S, c[0], c[1], c[2], 2.5 + r() * 2, .8 + r() * 3); }
   }
   if (S.ambient && (S.ambient.t -= dt) <= 0) S.ambient = null; E.gm = S.ambient?.k === 'moon' || S.tw === 'moon' ? .42 : 1; E.wet = S.ambient?.k === 'wet' || S.tw === 'wet' ? 1 : 0;
   if (!E.evac && S.t > EVAC) { E.evac = 1; say(S, 'evac'); }
   if ((S.drip -= dt) < 0) { S.drip = 1.3; if (S.loot.length < 95) spawnLoot(S, r() < .14 ? r() * 4 | 0 : undefined); }
-  collapse(S, dt); stepBoss(S, dt); stepDrops(S);
+  collapse(S, dt); shed(S, dt); stepBoss(S, dt); stepDrops(S);
   for (const p of S.players) if (p.bot && !p.out) { stepPlayer(p, botThink(S, p, dt), E, dt); }
   for (const p of S.players) if (p.brk.length) { const n = smash(S, p.brk.splice(0), 'player', p.x, p.y + 1, p.z); if (p.remote) p.s.smash += n; }
   stepProps(S, dt); stepLoot(S, dt);
@@ -213,7 +230,7 @@ export function stepWorld(S, dt) {
       if (it.fx.startsWith('p:')) { l.dead = 1; p.pu = it.fx.slice(2); p.pt = 11; say(S, 'pup', { id: p.id, i: l.i }); continue; }
       if (p.st.length >= CAP) continue; l.dead = 1; p.st.push(l.i); p.np = .06; if (it.fx === 'bomb') p.fuse = Math.min(p.fuse > 0 ? p.fuse : 99, l.fuse || 13); say(S, 'get', { id: p.id, i: l.i });
     }
-    for (const h of m.chutes) if (p.st.length && Math.hypot(cx - h.x, cy - h.y, p.z - h.z) < 1.75) { const n = p.st.length, got = bank(S, p, p.st, n); p.st = []; p.fuse = 0; say(S, 'bank', { id: p.id, v: got, n, x: h.x, y: h.y, z: h.z }); }
+    for (const h of m.chutes) if (!h.off && p.st.length && Math.hypot(cx - h.x, cy - h.y, p.z - h.z) < 1.75) { const n = p.st.length, got = bank(S, p, p.st, n); p.st = []; p.fuse = 0; say(S, 'bank', { id: p.id, v: got, n, x: h.x, y: h.y, z: h.z }); }
     for (const b of S.props) {
       if (!b.on || Math.abs(b.x - cx) > b.hx + 1.1 || Math.abs(b.y - cy) > b.hy + 1.1 || Math.abs(b.z - p.z) > b.hz + .45) continue; const dx = clamp(cx, b.x - b.hx, b.x + b.hx) - cx, dy = clamp(cy, b.y - b.hy, b.y + b.hy) - cy, dz = clamp(p.z, b.z - b.hz, b.z + b.hz) - p.z, d = Math.hypot(dx, dy, dz) || .01; if (d > .75) continue;
       const nx = -dx / d, ny = -dy / d, nz = -dz / d, vn = b.vx * nx + b.vy * ny + b.vz * nz;
@@ -223,7 +240,7 @@ export function stepWorld(S, dt) {
   }
   const bo = S.boss; if (bo && bo.stun <= 0) for (const l of S.loot) if (l.thr > 0 && Math.hypot(l.x - bo.x + E.s * 1.5, l.y - bo.y - E.c * 1.5, l.z - bo.z) < 1.5) { l.thr = 0; l.vx *= -.4; l.vy *= -.4; l.vz *= -.4; hitBoss(S, S.players.find(p => p.id === l.by)); break; }
   for (const a of ps) if (a.dash > 0 && !a.out) for (const b of ps) { if (a === b || b.out || Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 1.55) continue; if (knock(S, b, a.vx * .7, 4.5, a.vz * .7, 'tackle', a)) a.dash = Math.min(a.dash, .05); }
-  for (const l of S.loot) if (!l.dead && l.by !== null) for (const h of m.chutes) if (Math.hypot(l.x - h.x, l.y - h.y, l.z - h.z) < 1.6) { const p = S.players.find(o => o.id === l.by); if (!p || p.out || ITEMS[l.i].fx.startsWith('p:')) continue; l.dead = 1; say(S, 'bank', { id: p.id, v: bank(S, p, [l.i], 1, 1.25), n: 1, x: h.x, y: h.y, z: h.z, far: 1 }); }
+  for (const l of S.loot) if (!l.dead && l.by !== null) for (const h of m.chutes) if (!h.off && Math.hypot(l.x - h.x, l.y - h.y, l.z - h.z) < 1.6) { const p = S.players.find(o => o.id === l.by); if (!p || p.out || ITEMS[l.i].fx.startsWith('p:')) continue; l.dead = 1; say(S, 'bank', { id: p.id, v: bank(S, p, [l.i], 1, 1.25), n: 1, x: h.x, y: h.y, z: h.z, far: 1 }); }
   S.loot = S.loot.filter(l => !l.dead);
   if (!live(S).length) S.t = Math.min(ROUND, S.t + dt * 5); // everybody is out: hurry up and fall
   if (S.t >= ROUND) finish(S);
@@ -241,7 +258,7 @@ function flood(S, from) { // cheapest way from here to every room, given what is
   const { m, E } = S, n = m.nx * m.nz * m.nf, d = new Float64Array(n).fill(1e9), prev = new Int32Array(n).fill(-1), q = [[0, from]]; d[from] = 0; const nxz = m.nx * m.nz;
   while (q.length) {
     let bi = 0; for (let i = 1; i < q.length; i++) if (q[i][0] < q[bi][0]) bi = i; const [du, u] = q.splice(bi, 1)[0]; if (du > d[u]) continue; const i = u % m.nx, k = (u / m.nx | 0) % m.nz, f = u / nxz | 0;
-    for (const [v, ok, dx, dy] of [[u + 1, i < m.nx - 1, 1, 0], [u - 1, i > 0, -1, 0], [u + m.nx, k < m.nz - 1, 0, 0], [u - m.nx, k > 0, 0, 0], [u + nxz, f < m.nf - 1, 0, 1], [u - nxz, f > 0, 0, -1]]) { if (!ok) continue; const e = edge(m, u, v); if (!e) continue; const rise = -dx * E.s + dy * E.c, c = du + 1 + e.cost + Math.max(0, rise) * 1.6; if (c < d[v]) { d[v] = c; prev[v] = u; q.push([c, v]); } }
+    for (const [v, ok, dx, dy] of [[u + 1, i < m.nx - 1, 1, 0], [u - 1, i > 0, -1, 0], [u + m.nx, k < m.nz - 1, 0, 0], [u - m.nx, k > 0, 0, 0], [u + nxz, f < m.nf - 1, 0, 1], [u - nxz, f > 0, 0, -1]]) { if (!ok || !stands(m, v)) continue; const e = edge(m, u, v); if (!e) continue; const rise = -dx * E.s + dy * E.c, c = du + 1 + e.cost + Math.max(0, rise) * 1.6; if (c < d[v]) { d[v] = c; prev[v] = u; q.push([c, v]); } }
   }
   return { d, prev };
 }
@@ -253,8 +270,8 @@ export function botThink(S, p, dt) {
   if (p.stun > 0 || p.man || p.zip) return inp; const cx = p.x - E.s * .9, cy = p.y + E.c * .9, here = cellAt(m, cx, cy, p.z); a.re -= dt; a.jc = (a.jc || 0) - dt; a.pan = Math.max(0, (a.pan || 0) - dt); a.still += dt;
   if (a.re <= 0 || (a.lid && !S.loot.some(l => l.id === a.lid))) {
     a.re = .8 + r() * .7; a.lid = 0; const F = flood(S, here); let g = null; a.exit = 0;
-    if (S.t > EVAC + a.nerve) { let bd = 1e9; for (let c = 0; c < F.d.length; c++) { const i = c % m.nx, k = (c / m.nx | 0) % m.nz, q = cellPos(m, c); for (const [ok, x, z] of [[i === m.nx - 1, m.X + 4, q[2]], [k === 0, q[0], -4], [k === m.nz - 1, q[0], m.Z + 4]]) if (ok && F.d[c] < bd) { bd = F.d[c]; g = { x, y: q[1] + 1.2, z, c }; } } a.exit = 1; }
-    else if (p.st.length >= a.greed || value(p) > 22000 - 14000 * S.ease || (p.fuse > 0 && p.fuse < 6)) { let bd = 1e9; for (const h of m.chutes) if (F.d[h.c] < bd) { bd = F.d[h.c]; g = h; } }
+    if (S.t > EVAC + a.nerve) { let bd = 1e9; for (let c = 0; c < F.d.length; c++) { const i = c % m.nx, k = (c / m.nx | 0) % m.nz, q = cellPos(m, c); for (const [ok, x, z] of [[i === 0, -4, q[2]], [i === m.nx - 1, m.X + 4, q[2]], [k === 0, q[0], -4], [k === m.nz - 1, q[0], m.Z + 4]]) if (ok && F.d[c] < bd) { bd = F.d[c]; g = { x, y: q[1] + 1.2, z, c }; } } a.exit = 1; }
+    else if (p.st.length >= a.greed || value(p) > 22000 - 14000 * S.ease || (p.fuse > 0 && p.fuse < 6)) { let bd = 1e9; for (const h of m.chutes) if (!h.off && F.d[h.c] < bd) { bd = F.d[h.c]; g = h; } }
     else { let bs = -1; for (const l of S.loot) { const c = cellAt(m, l.x, l.y, l.z); if (F.d[c] > 1e8) continue; const sc = ((ITEMS[l.i].v || 3000) + 400) / (F.d[c] * 4 + Math.hypot(l.x - p.x, l.z - p.z) * .4 + 3) * (.6 + r() * .8); if (sc > bs) { bs = sc; g = l; a.lid = l.id; } } }
     a.goal = g; a.path = null; if (g) { let c = g.c ?? cellAt(m, g.x, g.y, g.z), n = 0; const path = []; while (c !== here && c >= 0 && n++ < 99) { path.push(c); c = F.prev[c]; } if (c === here) a.path = path; }
   }

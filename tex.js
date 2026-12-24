@@ -48,6 +48,8 @@ export function surfaces(style) {
     conc: (() => { const p = new Paint('#a09c93', .9); p.stains(24, 'rgba(50,46,40,.2)', .8); for (let i = 0; i < 26; i++) p.a(rnd() * 4, rnd() * 4, .01 + rnd() * .02, '#7d7a72', { h: .3, r: .95 }); return p.noise(.08, 1, .15).out(1.8); })(),
   });
 }
+// draws lettering now, and again once the web fonts have arrived
+export const lettered = (t, draw) => { draw(); Promise.all([document.fonts.load('40px Bangers'), document.fonts.load('40px "Lilita One"')]).then(() => { draw(); t.needsUpdate = true; }, () => { }); return t; };
 // funny posters, 4 x 4 atlas
 export function posters() {
   if (cache.post) return cache.post; const g = cv(1024, 1024), P = [
@@ -55,8 +57,8 @@ export function posters() {
     ['#fff8e6', '#b0202a', 'WANTED', 'You. Wave to camera 4.'], ['#26324a', '#ffd24a', 'EMPLOYEE OF', 'THE MONTH: the goose'], ['#ff7a2f', '#1c1524', '0 DAYS', 'since last collapse'], ['#7a3fa0', '#fff', 'HANG IN THERE', 'the building isn’t'],
     ['#fff', '#2266aa', 'WET FLOOR', 'also missing floor'], ['#1c1524', '#3ddc84', 'SMILE!', 'You are being robbed'], ['#f7b9c4', '#7a1020', 'LOST CAT', 'found gold instead'], ['#c9e4f5', '#1c1524', 'GRAVITY', 'It’s not just a suggestion'],
     ['#e9d8a6', '#6d1420', 'FINE ART', '(please do not lick)'], ['#0f7173', '#fff', 'THIS WALL IS', 'load-bearing. Probably.'], ['#ffef9f', '#b0202a', 'CAUTION', 'Vertical may vary'], ['#334', '#ff7bb0', 'KARAOKE', 'cancelled (no floor)']];
-  P.forEach(([bg, fg, a, b], i) => { const x = i % 4 * 256, y = (i / 4 | 0) * 256; g.fillStyle = '#2a2018'; g.fillRect(x, y, 256, 256); g.fillStyle = bg; g.fillRect(x + 10, y + 10, 236, 236); g.strokeStyle = fg; g.lineWidth = 5; g.strokeRect(x + 22, y + 22, 212, 212); g.fillStyle = fg; g.textAlign = 'center'; let s = 60; do g.font = `900 ${s -= 2}px "Lilita One",Arial Black,Arial`; while (g.measureText(a).width > 190); g.fillText(a, x + 128, y + 128); s = 34; do g.font = `900 ${s -= 1}px Nunito,Arial`; while (g.measureText(b).width > 192); g.fillText(b, x + 128, y + 172); });
-  const t = tex(g, true); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return cache.post = t;
+  const draw = () => P.forEach(([bg, fg, a, b], i) => { const x = i % 4 * 256, y = (i / 4 | 0) * 256; g.fillStyle = '#2a2018'; g.fillRect(x, y, 256, 256); g.fillStyle = bg; g.fillRect(x + 10, y + 10, 236, 236); g.strokeStyle = fg; g.lineWidth = 5; g.strokeRect(x + 22, y + 22, 212, 212); g.fillStyle = fg; g.textAlign = 'center'; let s = 92; do g.font = `${s -= 2}px Bangers,Arial Black,Arial`; while (g.measureText(a).width > 192); g.save(); g.translate(x + 128, y + 126); g.rotate((i % 3 - 1) * .07); g.fillText(a, 0, 0); g.restore(); s = 44; do g.font = `${s -= 1}px Bangers,Arial`; while (g.measureText(b).width > 192); g.fillText(b, x + 128, y + 182); });
+  const t = tex(g, true); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return cache.post = lettered(t, draw);
 }
 export function softDot(hard = 0) { const g = cv(128, 128), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.3 + hard, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return tex(g); }
 export function smokePuff() { const g = cv(256, 256); for (let i = 0; i < 46; i++) { const a = rnd() * 6.28, d = rnd() * 62, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, r = 24 + rnd() * 34, q = g.createRadialGradient(x, y, 0, x, y, r), s = 190 + rnd() * 65 | 0; q.addColorStop(0, `rgba(${s},${s},${s},.2)`); q.addColorStop(1, `rgba(${s},${s},${s},0)`); g.fillStyle = q; g.fillRect(0, 0, 256, 256); } return tex(g); }

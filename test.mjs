@@ -1,7 +1,7 @@
 // node test.mjs [rounds] : full bot rounds on every level, plus one check per parkour move
 import assert from 'node:assert';
 import { TWISTS, twistOf, LEVELS } from './data.js';
-import { cast, genMap, stepPlayer, newPlayer, tilt, setTilt, ROUND, R } from './physics.js';
+import { cast, genMap, drop, stands, near, stepPlayer, newPlayer, tilt, setTilt, ROUND, R } from './physics.js';
 import { newWorld, stepWorld, makeBot, throwTop, outside } from './world.js';
 
 const N = +(process.argv[2] ?? 3);
@@ -22,6 +22,9 @@ for (let lvl = 0; lvl < LEVELS.length; lvl++) {
 }
 // ---- nobody starts a round staring at a wall
 { let min = 99, n = 0, sum = 0; for (let i = 0; i < 18; i++) { const S = newWorld(i % LEVELS.length, 500 + i, Array.from({ length: 8 }, (_, j) => makeBot('b' + j))); for (const p of S.players) { const h = cast(S.E, p.x, p.y + 1.2, p.z, -Math.sin(p.yaw), 0, -Math.cos(p.yaw), 40), d = h ? h.t : 40; min = Math.min(min, d); sum += d; n++; } } console.log('view at spawn: shortest', min.toFixed(1), 'm, average', (sum / n).toFixed(1), 'm'); assert(min > 3, 'spawn view is open'); }
+// ---- the building falls apart from the top, evenly in every map, and leaves nothing in the air
+for (let l = 0; l < LEVELS.length; l++) { const ps = []; for (let i = 0; i < 8; i++) ps.push(makeBot('b' + i, ps)); const S = newWorld(l, 5 + l, ps), m = S.m, n = m.nx * m.nz, seen = {}; while (!S.over) { stepWorld(S, 1 / 60); S.ev.length = 0; for (const p of ps) p.fx.length = 0; for (const t of [30, 62, 104]) if (S.t >= t) seen[t] ??= Math.round(m.lost.length / n / m.nf * 100); }
+  console.log(LEVELS[l].n, 'gone at 30/62/104 s:', Object.values(seen).join(' '), '%'); assert(seen[62] > 15 && seen[62] < 50 && seen[104] > 40, 'falls apart steadily'); for (const b of m.boxes) if (b.on && b.k !== 'base') { const f = Math.max(0, (b.y - (b.k === 'floor' ? 1 : 0)) / 4 | 0), a = Math.min(m.nx - 1, Math.max(0, b.x / 4 | 0)), c = Math.min(m.nz - 1, Math.max(0, b.z / 4 | 0)); let ok = b.k === 'parapet' ? m.ht.some(h => h === m.nf) : false; for (const [i, k] of [[0, 0], [-1, 0], [0, -1], [-1, -1], [1, 0], [0, 1]]) if (m.ht[a + i + m.nx * (c + k)] > f) ok = true; assert(ok, 'floating ' + b.k + ' at floor ' + f); } }
 // ---- bots go easy on new players
 if (N) { const avg = ease => { let sum = 0; for (let l = 0; l < LEVELS.length; l++) { const ps = []; for (let i = 0; i < 8; i++) ps.push(makeBot('b' + i, ps)); const S = newWorld(l, 77 + l, ps, ease); while (!S.over) { stepWorld(S, 1 / 60); if (!S.over) S.ev.length = 0; for (const p of ps) p.fx.length = 0; } sum += Math.max(...ps.map(p => p.bank)); } return sum / LEVELS.length | 0; }, hard = avg(0), easy = avg(1); console.log('winning bot, level 5+: $' + hard + ', level 1: $' + easy); assert(easy < hard * .8 && easy > 8000, 'easy bots are easier but still play'); }
 // ---- one full round of every twist
@@ -48,6 +51,6 @@ const at = (x, y, z, yaw = 0) => Object.assign(newPlayer('a', 'a', 0), { x, y, z
 { const E = gym([]); E.m.zips = [{ a: [0, 9, 0], b: [0, 3, -20], l: Math.hypot(6, 20) }]; const p = at(0, 7, -.5), q = run(p, E, 1.6, () => ({})); assert(q.seen.has('zip'), 'zipline'); assert(p.z < -8, 'rides it ' + p.z); }
 { const p = at(0, .05, 0), E = gym([]); setTilt(E, .7); run(p, E, 1.2, () => ({ crouch: true, mz: 1 })); assert(p.x > 3, 'tilt slides you downhill ' + p.x); }
 { const st = []; for (let i = 0; i < 12; i++) st.push([0, (i + 1) / 3 - .1, -2 - i / 3, 1, .1, .19]); st.push([0, 3.9, -8.2, 1, .1, 2.3]); const p = at(0, .05, 0), q = run(p, gym(st), 1.7, () => W); assert(p.y > 3.5, 'runs up stairs ' + p.y); }
-for (let l = 0; l < LEVELS.length; l++) { assert(Math.abs(tilt(l, 0)) < .02); assert(Math.abs(tilt(l, ROUND) - Math.PI / 2) < .001); }
+for (let l = 0; l < LEVELS.length; l++) { assert(Math.abs(tilt(l, 0)) < .02); for (let t = 0; t <= ROUND; t++) assert(Math.abs(tilt(l, t)) < .12, 'the building stays upright'); }
 { const a = genMap(0, 1), b = genMap(0, 1), c = genMap(0, 2); assert.deepEqual(a.boxes.map(q => q.x), b.boxes.map(q => q.x), 'same seed, same building'); assert.notDeepEqual(a.boxes.map(q => q.x + q.k), c.boxes.map(q => q.x + q.k), 'new seed, new building'); }
 console.log('all checks passed');

@@ -8,12 +8,10 @@ export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const toward = (v, to, by) => v < to ? Math.min(to, v + by) : Math.max(to, v - by);
 export const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
-const KEYS = [[0, 0], [.12, 2], [.28, 9], [.42, 20], [.56, 34], [.7, 50], [.82, 66], [.93, 80], [1, 90]];
+// the building stays upright: it only sways and shudders, more and more, while pieces come off it (see drop)
 export function tilt(lvl, t) {
-  const p = clamp(t / ROUND, 0, 1); let i = 1; while (KEYS[i][0] < p) i++;
-  const [a, x] = KEYS[i - 1], [b, y] = KEYS[i], k = (p - a) / (b - a);
-  const sway = LEVELS[lvl].sway * Math.sin(t * .5) * (1 - p) ** 1.5 * Math.min(1, Math.max(0, t) / 6), lurch = Math.sin(t * 1.7) * .5 * p;
-  return (x + (y - x) * k + (p < 1 ? sway + lurch : 0)) * Math.PI / 180;
+  const p = clamp(t / ROUND, 0, 1), k = Math.min(1, Math.max(0, t) / 6);
+  return (Math.min(5, LEVELS[lvl].sway) * Math.sin(t * .5) * (1 - p) ** 1.5 * k + Math.sin(t * 1.7) * 1.1 * p + 2 * p) * Math.PI / 180;
 }
 
 // ---------- building ----------
@@ -54,7 +52,7 @@ export function genMap(lvl, seed) {
     const edge = i === 0 || k === 0 || i === nx || k === nz; if (!edge && (i + k) % 2) continue;
     add('col', clamp(i * B, .2, X - .2), f * B + 1.85, clamp(k * B, .2, Z - .2), .2, 1.85, .2);
   }
-  for (let f = 1; f <= nf; f++) { for (let k = 0; k <= nz; k++) add('beam', X / 2, f * B - .45, clamp(k * B, .12, Z - .12), X / 2, .15, .12); for (let i = 0; i <= nx; i++) add('beam', clamp(i * B, .12, X - .12), f * B - .46, Z / 2, .12, .14, Z / 2); }
+  for (let f = 1; f <= nf; f++) { for (let k = 0; k <= nz; k++) for (let i = 0; i < nx; i++) add('beam', i * B + 2, f * B - .45, clamp(k * B, .12, Z - .12), 2, .15, .12); for (let i = 0; i <= nx; i++) for (let k = 0; k < nz; k++) add('beam', clamp(i * B, .12, X - .12), f * B - .46, k * B + 2, .12, .14, 2); }
   // interior walls: two half-bays wide, split at door height
   const wall = (ax, u, f, w, ca, cb) => {
     const p = r(); if (void3.has(ca) || void3.has(cb)) {
@@ -79,7 +77,7 @@ export function genMap(lvl, seed) {
     for (let b = 0; b < nz * 2; b++) for (const x of [-.06, X + .06]) if (L.style !== 'site' || r() < .3) add('facade', x, f * B + 2, b * 2 + 1, .05, 1.97, .98, 1);
     for (let a = 0; a < nx * 2; a++) for (const z of [-.06, Z + .06]) if (L.style !== 'site' || r() < .3) add('facade', a * 2 + 1, f * B + 2, z, .98, 1.97, .05, 1);
   }
-  for (const x of [0, X]) add('parapet', x, Y + .45, Z / 2, .12, .45, Z / 2); for (const z of [0, Z]) add('parapet', X / 2, Y + .45, z, X / 2, .45, .12);
+  for (const x of [0, X]) for (let k = 0; k < nz; k++) add('parapet', x, Y + .45, k * B + 2, .12, .45, 2); for (const z of [0, Z]) for (let i = 0; i < nx; i++) add('parapet', i * B + 2, Y + .45, z, 2, .45, .12);
   // hash grid
   const S = 2, gx = nx * 2 + 4, gy = nf * 2 + 5, gz = nz * 2 + 4, grid = Array.from({ length: gx * gy * gz }, () => []);
   const ci = (v, n) => clamp((v / S | 0) + (v < 0 ? 1 : 2), 0, n - 1);
@@ -98,7 +96,20 @@ export function genMap(lvl, seed) {
   for (let n = 0; n < 3; n++) { let c, t = 0; do { const f = Math.min(nf - 1, (n * nf / 3 | 0) + (r() * nf / 3 | 0)); c = [r() * nx | 0, f, r() * nz | 0]; } while (t++ < 50 && (void3.has(cell(...c)) || m.stairs.includes(cell(...c)) || holeBay.has(cell(...c)))); m.chutes.push({ x: c[0] * B + 2, y: c[1] * B + 1.1, z: c[2] * B + 2, c: cell(...c) }); near(m, c[0] * B + .3, c[1] * B - .3, c[2] * B + .3, c[0] * B + 3.7, c[1] * B - .1, c[2] * B + 3.7, b => { if (b.k === 'floor') b.br = 0; }); }
   m.solid = [...Array(nx * nz * nf).keys()].filter(c => !void3.has(c) && !holeBay.has(c) && !m.stairs.includes(c));
   m.total = boxes.filter(b => b.k === 'floor' && b.on).length;
-  return m;
+  m.ht = new Array(nx * nz).fill(nf); m.lost = []; return m;
+}
+// ---------- falling apart ----------
+// ht: how many floors each 4 m column still has. Rooms only ever go from the top down, so nothing is left floating.
+export const stands = (m, c) => (c / (m.nx * m.nz) | 0) < m.ht[c % (m.nx * m.nz)];
+// takes rooms away and returns every box that no longer touches a standing room
+export function drop(m, cells) {
+  const { nx, nz } = m, n = nx * nz, out = new Set(); for (const c of cells) { if (!stands(m, c)) continue; m.ht[c % n] = c / n | 0; m.lost.push(c); }
+  const span = (v, h, w) => { const e = Math.max(0, h - .35); return [clamp(Math.floor((v - e - .3) / B), 0, w - 1), clamp(Math.floor((v + e + .3) / B), 0, w - 1)]; };
+  for (const c of cells) { const i = c % nx, k = (c / nx | 0) % nz, f = c / n | 0; near(m, i * B - .3, f * B + .05, k * B - .3, i * B + B + .3, f * B + B + (f === m.nf - 1 ? 1 : 0), k * B + B + .3, b => {
+    if (b.k === 'base') return; const st = b.k === 'step', [i0, i1] = st ? [b.x / B | 0, b.x / B | 0] : span(b.x, b.hx, nx), [k0, k1] = st ? [b.z / B | 0, b.z / B | 0] : span(b.z, b.hz, nz); for (let a = i0; a <= i1; a++) for (let d = k0; d <= k1; d++) if (m.ht[a + nx * d] > f) return; out.add(b.id);
+  }); }
+  const gone = q => (q[1] / B | 0) >= m.ht[(q[0] / B | 0) + nx * (q[2] / B | 0)]; for (const z of m.zips) if (gone(z.a) || gone(z.b)) z.off = 1; for (const h of m.chutes) if (!stands(m, h.c)) h.off = 1;
+  return [...out];
 }
 export const cellAt = (m, x, y, z) => clamp(x / B | 0, 0, m.nx - 1) + m.nx * (clamp(z / B | 0, 0, m.nz - 1) + m.nz * clamp(y / B | 0, 0, m.nf - 1));
 export const cellPos = (m, c) => [(c % m.nx + .5) * B, ((c / (m.nx * m.nz) | 0)) * B + .05, ((c / m.nx | 0) % m.nz + .5) * B];
@@ -124,7 +135,7 @@ export function cast(E, ox, oy, oz, dx, dy, dz, max) {
   return best;
 }
 const wcast = (E, x, y, z, wx, wy, wz, max) => { const c = E.c, s = E.s, h = cast(E, x, y, z, wx * c - wy * s, wx * s + wy * c, wz, max); if (h) { h.wx = h.nx * c + h.ny * s; h.wy = -h.nx * s + h.ny * c; h.wz = h.nz; } return h; };
-export const setTilt = (E, th) => { E.th = th; E.c = Math.cos(th); E.s = Math.sin(th); };
+export const setTilt = (E, th, ruin = 0) => { E.th = th; E.ruin = ruin; E.c = Math.cos(th); E.s = Math.sin(th); };
 
 // ---------- player ----------
 export const POSES = ['ground', 'air', 'slide', 'wallrun', 'climb', 'mantle', 'hang', 'dash', 'stun', 'para', 'cheer'];
@@ -182,6 +193,7 @@ function move(p, inp, E, dt) {
     if (q >= 1) { const r = (a.t - 1) * a.d * a.v; p.x += a.fx * c * r; p.y += a.fx * s * r; p.z += a.fz * r; p.man = null; p.mcd = .12; p.vx = a.fx * a.v; p.vz = a.fz * a.v; p.vy = -.5; p.on = 1; p.coy = .15; p.gx = 0; p.gy = 1; p.gz = 0; p.climbed = 0; }
     return after(p, E);
   }
+  if (p.zip && E.m.zips[p.zip.i].off) { p.zip = null; p.zcd = .5; }
   if (p.zip) {
     const a = p.zip, q = E.m.zips[a.i], dn = ((q.b[0] - q.a[0]) * s - (q.b[1] - q.a[1]) * c) / q.l; a.v = clamp(a.v + (dn * 15 * a.dir + 3) * dt, 5, 17); a.t += a.v * a.dir * dt / q.l; const k = clamp(a.t, 0, 1);
     const zx = q.a[0] + (q.b[0] - q.a[0]) * k + s * 2.12, zy = q.a[1] + (q.b[1] - q.a[1]) * k - c * 2.12, zz = q.a[2] + (q.b[2] - q.a[2]) * k; const w = 8, e = Math.exp(-dt * w); for (let i = 0; i < 3; i++) { const j = (a.u[i] + w * a.o[i]) * dt; a.o[i] = (a.o[i] + j) * e; a.u[i] = (a.u[i] - w * j) * e; } p.x = zx + a.o[0]; p.y = zy + a.o[1]; p.z = zz + a.o[2]; // swings in under the cable, starting at the speed we arrived with
@@ -280,7 +292,7 @@ function move(p, inp, E, dt) {
   }
   // ziplines
   if (ctl && p.zcd <= 0 && (!p.on || inp.use) && !p.hk) for (let i = 0; i < E.m.zips.length; i++) {
-    const q = E.m.zips[i], X = p.x - s * 1.7, Y = p.y + c * 1.7, dx = (q.b[0] - q.a[0]) / q.l, dy = (q.b[1] - q.a[1]) / q.l, dz = (q.b[2] - q.a[2]) / q.l, t = clamp(((X - q.a[0]) * dx + (Y - q.a[1]) * dy + (p.z - q.a[2]) * dz) / q.l, 0, 1);
+    const q = E.m.zips[i]; if (q.off) continue; const X = p.x - s * 1.7, Y = p.y + c * 1.7, dx = (q.b[0] - q.a[0]) / q.l, dy = (q.b[1] - q.a[1]) / q.l, dz = (q.b[2] - q.a[2]) / q.l, t = clamp(((X - q.a[0]) * dx + (Y - q.a[1]) * dy + (p.z - q.a[2]) * dz) / q.l, 0, 1);
     if (Math.hypot(X - q.a[0] - (q.b[0] - q.a[0]) * t, Y - q.a[1] - (q.b[1] - q.a[1]) * t, p.z - q.a[2] - (q.b[2] - q.a[2]) * t) > (inp.use ? 1.9 : 1.15)) continue;
     const down = (q.b[0] - q.a[0]) * s - (q.b[1] - q.a[1]) * c > 0 ? 1 : -1; if (down > 0 ? t > .88 : t < .12) continue;
     const v = clamp(hsp, 5, 14), k = v * down, ux = p.vx * c - p.vy * s, uy = p.vx * s + p.vy * c; p.x += ux * dt; p.y += uy * dt; p.z += p.vz * dt; const T = t + k * dt / q.l;
