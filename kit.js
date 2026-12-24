@@ -39,6 +39,7 @@ const surfaces = () => {
   const t = new THREE.DataArrayTexture(data, PN, PN, 5); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 };
 const uPaint = { value: null };
+export const XMAS = new Date().getMonth() === 11; // December: snow and Santa hats, for looks only
 export const uFill = { value: 0 }; // light that people and props always have, so nobody turns into a black shape at night
 const GL_PAINT = `uniform float uFill; uniform highp sampler2DArray uPaint; uniform mat3 normalMatrix; varying vec3 vPbr, vOp, vOn;
 vec4 pTex; vec3 pN;

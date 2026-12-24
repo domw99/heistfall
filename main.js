@@ -7,7 +7,7 @@ import { play, music, wake, setMute, setVol, snd, loops } from './audio.js';
 
 const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, money = v => '$' + Math.round(v).toLocaleString('en-US'), rand = n => Math.random() * n | 0;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('timber.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('timber.' + k, JSON.stringify(v)); } catch { } } };
-const TOUCH = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches; document.body.classList.toggle('touch', TOUCH);
+const TOUCH = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches; document.body.classList.toggle('touch', TOUCH); if (TOUCH) document.getElementById('lookN').textContent = 'Look speed';
 const opt = { vol: .85, mus: .7, sens: 1, fps: false, fov: 100, q: -1, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, ...store.get('opt', {}) }, prof = { name: '', skin: 0, xp: 0, ...store.get('prof', {}) }; prof.xp = Math.max(0, +prof.xp || 0);
 const lvlOf = xp => Math.floor(Math.sqrt(xp / 9000)) + 1, xpFor = l => (l - 1) ** 2 * 9000;
 let view; try { view = new View($('game')); } catch (e) { $('status').textContent = 'This browser could not start 3D graphics. Try Chrome or Edge with hardware acceleration on.'; throw e; }

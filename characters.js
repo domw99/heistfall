@@ -1,7 +1,7 @@
 // Costumed thieves (third person) and first-person arms. One merged geometry per rigid part, cached per skin.
 import * as THREE from 'three';
 import { SKINS, LANDLORD } from './data.js';
-import { box as kitBox, ball as kitBall, cyl as kitCyl, ringg as kitRing, lathe as kitLathe, gem, merge, kitMaterial } from './kit.js';
+import { box as kitBox, ball as kitBall, cyl as kitCyl, ringg as kitRing, lathe as kitLathe, gem, merge, kitMaterial, XMAS } from './kit.js';
 
 const PI = Math.PI, TAU = PI * 2, { sin, cos, abs, min, max, sqrt, exp, acos, atan2, hypot } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => (t = clamp(t), t * t * (3 - 2 * t));
@@ -265,12 +265,18 @@ function stepLeg(o, s, ph, v, move, run, hipY, pitch, out) {
   setLeg(o, s, th - pitch, out, -2 * half, foot - (th - 2 * half));
 }
 
+let santa; // one hat for everybody, as wide as 1
+function hat(g) {
+  santa ||= merge([kitLathe([[.46, 0], [.4, .3], [.27, .62], [.13, .9], [0, .98]], '#d8202c'), kitRing(.45, .1, '#fffaf0', 0, .04, 0, { rx: Math.PI / 2 }), kitBall(.14, '#fffaf0', 0, 1, 0)]);
+  g.computeBoundingBox(); const b = g.boundingBox, w = Math.min(b.max.x - b.min.x, b.max.z - b.min.z) * .8, m = new THREE.Mesh(santa, kitMaterial); m.scale.setScalar(w); m.position.set((b.min.x + b.max.x) / 2, b.max.y - w * .3, (b.min.z + b.max.z) / 2 + w * .05); m.rotation.set(.12, 0, -.2); m.castShadow = true; return m;
+}
+
 export class Character {
   constructor(skinIndex = 0) {
     const g = this.parts = bodyParts(skinIndex), mesh = (geo, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, kitMaterial); m.castShadow = true; m.receiveShadow = true; m.position.set(x, y, z); parent.add(m); return m; };
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body);
     mesh(g.hips, this.body); this.chest = mesh(g.chest, this.body, 0, .08, 0);
-    this.head = new THREE.Group(); this.head.position.y = g.D.neck; this.head.scale.setScalar(g.D.head); this.chest.add(this.head); if (g.head) mesh(g.head, this.head);
+    this.head = new THREE.Group(); this.head.position.y = g.D.neck; this.head.scale.setScalar(g.D.head); this.chest.add(this.head); if (g.head) { mesh(g.head, this.head); if (XMAS) this.head.add(this.hat = hat(g.head)); }
     this.eyes = mesh(g.eyes, this.head, 0, g.eyeY, 0); this.eyes.castShadow = false;
     this.tail = g.tail ? mesh(g.tail, this.body, ...(g.w.tailAt || [0, .02, .12])) : g.cape ? mesh(g.cape, this.chest, 0, .36, .1) : null;
     this.back = new THREE.Group(); this.back.position.set(0, g.w.backY || .2, g.w.back || .2); this.chest.add(this.back);
