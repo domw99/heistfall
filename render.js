@@ -119,7 +119,7 @@ class Tower {
     this.dt.needsUpdate = true; if (ch) this.fix.instanceMatrix.needsUpdate = true; this.fix.material.color.copy(LU.uLc.value).multiplyScalar(.35 * power + .01);
     if (this.cr?.size) for (const i of this.cr) { const a = this.at[i]; a[0].d.array[a[1]] = Math.min(1, a[0].d.array[a[1]] + dt * 1.6); a[0].d.needsUpdate = true; }
   }
-  dispose(scene) { scene.remove(this.g); this.g.traverse(o => { if (o.isInstancedMesh) { o.dispose(); if (o.geometry !== unit) o.geometry.dispose(); } }); }
+  dispose(scene) { scene.remove(this.g); trash(this.g); }
 }
 
 // ---- particles: soft sprites and solid chunks, all in tower space
@@ -154,6 +154,8 @@ const FinalPass = { uniforms: { tDiffuse: { value: null }, sp: { value: 0 }, hur
   if(sun.z>.01){vec2 s=(sun.xy-u)/18.;vec2 q=u+s*h2(u*913.+fract(t));float a=0.,w=1.;for(int i=0;i<18;i++){vec3 k=texture2D(tDiffuse,clamp(q,0.,1.)).rgb;a+=smoothstep(.72,1.,min(k.r,k.g+.15))*w;w*=.93;q+=s;}c+=sc*a/18.*sun.z*(1.-smoothstep(.1,1.1,length((u-sun.xy)*vec2(asp,1.))))*(1.-c*.6);}
   float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.12);c=mix(c,c*c*(3.-2.*c),.22);c*=tint;c*=1.-vig*smoothstep(.45,1.15,r);c=mix(c,vec3(.75,.05,.04),hurt*.55*smoothstep(.25,.95,r));gl_FragColor=vec4(c+(h2(u+fract(t))-.5)*.012,1.);}` };
 
+// frees a finished round's own materials and textures, a moment later so the next round can reuse what is already compiled
+const trash = root => setTimeout(() => root.traverse(o => { if (o.isInstancedMesh) o.dispose(); for (const m of [o.material, o.customDepthMaterial].flat()) { if (!m || m === kitMaterial || m === armMat) continue; for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u.value)]) if (v?.isTexture) v.dispose(); m.dispose(); if (o.geometry !== unit) o.geometry?.dispose(); } }), 2500);
 export class View {
   constructor(canvas) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.info.autoReset = false; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -165,7 +167,7 @@ export class View {
   size() { const w = innerWidth, h = innerHeight; this.r.setSize(w, h, false); this.comp.setPixelRatio(this.r.getPixelRatio()); this.comp.setSize(w, h); this.cam.aspect = w / h; this.fin.uniforms.asp.value = w / h; }
   load(S, meId) {
     this.S = S; this.me = meId; const time = LEVELS[S.lvl].time, st = S.lvl + ''; if (this.st !== st) { this.env?.dispose(); this.env = buildEnv(this.scene, this.r, time, S.m); this.st = st; this.r.toneMappingExposure = TIMES[time].exp; this.env.sun.castShadow = this.q > 0; }
-    this.tw?.dispose(this.scene); this.fx?.dispose(); if (this.fg) this.scene.remove(this.fg); if (this.boss) { this.scene.remove(this.boss.root); this.boss = null; } this.tw = new Tower(S, this.scene, TIMES[time]); this.fg = new THREE.Group(); this.fg.matrixAutoUpdate = false; this.scene.add(this.fg); this.fx = new Particles(this.fg); this.fx.q = [.4, .7, 1][this.q]; this.fx.dust.copy(Cc('#b5aa9c')).lerp(Cc(TIMES[time].fog), .35).multiplyScalar(TIMES[time].night > .7 ? .45 : .85);
+    this.tw?.dispose(this.scene); this.fx?.dispose(); if (this.fg) { this.scene.remove(this.fg); trash(this.fg); } if (this.boss) { this.scene.remove(this.boss.root); this.boss = null; } this.tw = new Tower(S, this.scene, TIMES[time]); this.fg = new THREE.Group(); this.fg.matrixAutoUpdate = false; this.scene.add(this.fg); this.fx = new Particles(this.fg); this.fx.q = [.4, .7, 1][this.q]; this.fx.dust.copy(Cc('#b5aa9c')).lerp(Cc(TIMES[time].fog), .35).multiplyScalar(TIMES[time].night > .7 ? .45 : .85);
     for (const c of this.chars.values()) this.scene.remove(c.root); this.chars.clear(); this.loot.clear(); this.props = S.props.map(b => { const m = new THREE.Mesh(propGeo(b.k), kitMaterial); m.castShadow = m.receiveShadow = true; if (b.turn) m.rotation.y = Math.PI / 2; this.tw.g.add(m); return m; });
     if (this.arms) this.cam.remove(this.arms.root); this.arms = null; Object.assign(this.c, { oa: rnd(6), out: 0 }); this.crashed = 0; this.sh.tr = 0;
     for (const id of S.broken) this.tw.hide(id);

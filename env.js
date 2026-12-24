@@ -73,7 +73,7 @@ export function buildEnv(scene, renderer, time, tower) {
   for (let i = 0; i < 16; i++) { lights.setColorAt(nC * 2 + i, C('#fff')); if (i < 8) cars.setColorAt(nC + i, C('#f4f7fb')); } cars.frustumCulled = lights.frustumCulled = false; g.add(cars, lights);
   const PQ = new THREE.Quaternion(), PO = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), red = C('#ff1a22').multiplyScalar(4), blue = C('#2050ff').multiplyScalar(4), dark = C('#111');
   return {
-    T, sun, dir, dispose() { scene.remove(g); env.dispose(); g.traverse(o => { o.geometry?.dispose(); if (o.material !== kitMaterial) o.material?.dispose(); }); },
+    T, sun, dir, dispose() { scene.remove(g); env.dispose(); sun.dispose(); g.traverse(o => { o.geometry?.dispose(); if (o.material !== kitMaterial) o.material?.dispose(); }); },
     update(t, cam, focus) {
       U.t.value = t; sky.position.copy(cam.position);
       const s = 1.7; sun.target.position.set(Math.round(focus.x / s) * s, Math.round(focus.y / s) * s, Math.round(focus.z / s) * s); sun.position.copy(sun.target.position).addScaledVector(dir, 75);
