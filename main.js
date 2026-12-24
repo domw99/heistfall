@@ -24,7 +24,7 @@ function move(k) {
   if (chain.n >= 3) { me.flow = Math.min(1, me.flow + .16); play('get', .3, Math.min(9, chain.n)); } if (chain.n === 8) job('chain');
   const c = $('chain'); c.firstChild.textContent = '×' + chain.n; c.lastChild.textContent = chain.n === 6 ? 'SMOOTH CRIMINAL' : chain.n === 12 ? 'UNTOUCHABLE' : chain.n === 20 ? 'ARE YOU A CAT?' : MOVES[k]; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
 }
-function piano() { if (!me?.out || S.over || S.t > ROUND - 4 || S.t < (me.pianoAt || 0)) return; me.pianoAt = S.t + 6; if (net.role === 'guest') toHost({ t: 'piano' }); else dropPiano(S, me); }
+function piano() { if (!me?.out || S.over || S.t > ROUND - 4 || S.t < (me.pianoAt || 0)) return; me.pianoAt = S.t + 6; if (net.role === 'guest') toHost({ t: 'piano' }); else { dropPiano(S, me); me.pianoAt = me.nextDrop || 0; } }
 
 // ---------- rounds ----------
 const clean = s => String(s ?? '').replace(/[^\p{L}\p{N}\p{Emoji_Presentation} _.'-]/gu, '').trim().slice(0, 14) || 'Mystery Thief';
@@ -34,7 +34,7 @@ function enter() {
   round++; tipT = 0; view.load(S, me?.id); sentL.clear(); sentB = []; votes = {}; myVote = -1; nextAt = 0; $('over').hidden = true; $('feed').textContent = ''; evacShown = 0; snd.speed = 0; tagEls.forEach(t => t.hidden = true); dist = 0; lastTick = 9; jobs = [...JOBS].sort(() => Math.random() - .5).slice(0, 3).map(([k, of, s]) => ({ k, of, s, n: 0 })); chain = { n: 0, k: '', t: 0, best: 0 }; drawJobs(); if (me) me.pianoAt = 0;
   view.c.look = null; view.c.cut = !playing; if (playing) { const L = LEVELS[S.lvl]; big(L.n, L.tag, 3.2); }
 }
-function attract() { playing = false; me = null; document.body.classList.remove('playing'); document.exitPointerLock?.(); begin(rand(LEVELS.length), rand(1e9), fill([])); S.t = 8; }
+function attract() { playing = false; me = null; document.body.classList.remove('playing'); document.exitPointerLock?.(); begin([1, 4][rand(2)], rand(1e9), fill([])); S.t = 8; }
 function startHost(lvl = rand(LEVELS.length)) { // solo or as the owner of a room
   const humans = S && playing ? S.players.filter(p => !p.bot) : []; me ||= newPlayer('me', clean(prof.name), prof.skin); me.n = clean(prof.name); me.skin = prof.skin; const ps = [me, ...humans.filter(p => p !== me)]; fill(ps); playing = true; document.body.classList.add('playing'); begin(lvl, rand(1e9), ps); for (const id of net.conns.keys()) sendRound(id);
 }
@@ -59,13 +59,13 @@ function glide(p, dt) { // move other people smoothly between network updates
 }
 
 // ---------- network ----------
-const num = v => typeof v === 'number' && isFinite(v), V = 4;
+const num = v => typeof v === 'number' && isFinite(v), V = 5;
 net.onJoin = (id, d) => {
   if (d.v !== V) { to(id, { t: 'old' }); return false; } const bot = S.players.findIndex(p => p.bot); if (bot < 0) { to(id, { t: 'full' }); return false; }
   const p = newPlayer(id, clean(d.n), clamp(d.skin | 0, 0, SKINS.length - 1)); p.remote = 1; const old = S.players[bot]; spawn(S, p); p.tx = p.x; p.ty = p.y; p.tz = p.z; p.tyaw = p.yaw; p.inv = 2; S.players[bot] = p; if (S.over) p.out = 1; all({ t: 'who', old: old.id, i: [p.id, p.n, p.skin, 0], p: pk(p) }); sendRound(id); feed(`${p.n} joined the heist`); play('pup', .5);
 };
 net.onLeave = id => { const k = S.players.findIndex(p => p.id === id); if (k < 0) return; const old = S.players[k], b = makeBot('b' + Math.random().toString(36).slice(2, 7), S.players.map(p => p.n)); spawn(S, b); if (old.out || S.over) { b.out = 1; b.bank = old.bank; } S.players[k] = b; all({ t: 'who', old: id, i: [b.id, b.n, b.skin, 1], p: pk(b) }); feed(`${old.n} left`); };
-net.onLost = () => { heard = 0; toast('The host left. Finding you another heist…'); playing = false; me = null; busy = false; S.guest = 0; attract(); quick(); };
+net.onLost = () => { heard = 0; toast('The host left. Finding you another heist…'); playing = false; me = null; busy = false; S.guest = 0; $('pause').hidden = true; attract(); quick(); };
 let heard = 0, beatAt = 0; const heardOf = new Map();
 function alive(now) { // notice when the other side vanishes without saying goodbye
   if (net.role === 'guest') { if (now - beatAt > 2000) { beatAt = now; toHost({ t: 'hb' }); } if (heard && now - heard > 6000) { heard = 0; leave(); net.onLost(); } }
@@ -98,7 +98,7 @@ function broadcast(now) {
     snapAt = now; const full = now - fullAt > 1500; if (full) fullAt = now; const l = [], g = []; const have = new Set(); for (const q of S.loot) { have.add(q.id); const a = lk(q), k = a.join(); if (full || sentL.get(q.id) !== k) { sentL.set(q.id, k); l.push(a); } } for (const id of sentL.keys()) if (!have.has(id)) { g.push(id); sentL.delete(id); }
     const b = []; S.props.forEach((q, i) => { const a = [i, r2(q.x), r2(q.y), r2(q.z), q.on], k = a.join(); if (full || sentB[i] !== k) { sentB[i] = k; b.push(a); } }); all({ t: 's', T: r3(S.t), p: S.players.map(pk), l, g, b, m: S.boss ? [r2(S.boss.x), r2(S.boss.y), r2(S.boss.z), r2(S.boss.yaw), POSES.indexOf(S.boss.pose), r2(S.boss.vx), r2(S.boss.vy), r2(S.boss.vz), S.boss.tgt, S.boss.got.length] : 0, full: full ? 1 : 0 }, !g.length && !full);
   }
-  if (net.role === 'guest' && now - sentAt > 31 && !me.out) { sentAt = now; toHost({ t: 'p', r: S.seed, p: pk(me), k: me.brk.splice(0) }); }
+  if (net.role === 'guest' && now - sentAt > 31 && !me.out) { sentAt = now; toHost({ t: 'p', r: S.seed, p: pk(me), k: me.brk.splice(0) }); me.bs = 0; }
 }
 
 // ---------- what happened ----------
@@ -127,7 +127,7 @@ function happen(e) {
     case 'boss': big('THE LANDLORD', 'Rent is due. He walks through walls.', 3.4); play('boss', 1); view.shake(.6); break;
     case 'hunt': if (mine) { big('HE WANTS YOU', 'Run, or throw something at him', 2); play('sting', 1); } else feed(`The Landlord is after ${p?.n}`); break;
     case 'rent': if (mine) big('RENT COLLECTED', e.n ? `He took ${e.n} items worth ${money(e.v)}. Knock him out to get them back.` : 'You had nothing. He is disappointed.', 3); else feed(`The Landlord evicted ${p?.n}`); play('laugh', at(S.boss?.x || 0, S.boss?.y || 0, S.boss?.z || 0) + .15); break;
-    case 'down': if (mine) { big('EVICTION CANCELLED!', e.n ? `He dropped ${e.n} stolen items` : 'The Landlord is seeing stars', 2); hitmark(); job('boss'); } else feed(`${p ? p.n : 'A bomb'} knocked out the Landlord`); play('hit', 1); play('boing', .7); if (S.boss) view.coins(S.boss.x, S.boss.y + 2, S.boss.z, 40); break;
+    case 'down': if (mine) { big('EVICTION CANCELLED!', e.n ? `He dropped ${e.n} stolen items` : 'The Landlord is seeing stars', 2); hitmark(); job('boss'); } else feed(`${p ? p.n : 'Something'} knocked out the Landlord`); play('hit', 1); play('boing', .7); if (S.boss) view.coins(S.boss.x, S.boss.y + 2, S.boss.z, 40); break;
     case 'drop': view.piano(e.x, e.y, e.z); if (mine) { big('LOOK UP', `${who(e.by)?.n || 'The weather'} dropped a piano on you`, 1.3); play('sting', .8); } else if (e.by === me?.id) big('PIANO AWAY', `Aimed at ${p?.n}`, 1.2); play('whistle', Math.max(.12, at(e.x, e.y, e.z))); break;
     case 'slam': { const v = at(e.x, e.y, e.z); play('piano', Math.max(.2, v)); view.shake(v * v * .5); view.fx.puff(e.x, e.y + .4, e.z, 16, { w: 1, s: 1.2, v: 3 }); view.fx.chunks(e.x, e.y + .5, e.z, .7, .4, .7, 18, view.woods ||= ['#2a1c18', '#f4efe2', '#6b4030'].map(c => view.fx.dust.clone().set(c)), { v: 6, s: .3, l: 2.5 }); break; }
     case 'gone': if (S.props[e.i]) S.props[e.i].on = 0; break;
@@ -157,7 +157,7 @@ let bigT = 0, tipT = 0; const big = (a, b = '', s = 2) => { if (!playing) return
 const tip = (t, s = 5) => { $('tip').textContent = t; tipT = performance.now() + s * 1000; }, toast = t => { $('status').textContent = t; feed(t); }, feed = t => { if (!playing) return; const d = el('div', '', t); $('feed').append(d); while ($('feed').children.length > 5) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 5000); };
 const bump = () => { const c = $('cash'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }, hitmark = () => { const h = $('cross'); h.classList.remove('hit'); void h.offsetWidth; h.classList.add('hit'); };
 function pick(it) { const d = el('div', 'pick'); d.append(el('b', '', it.n), el('span', '', it.v ? money(it.v) : 'Worthless')); d.style.setProperty('--c', it.v >= 6000 ? '#ffb52a' : it.v >= 2500 ? '#d28bff' : it.v >= 700 ? '#7cc4ff' : '#fff'); $('picks').append(d); while ($('picks').children.length > 4) $('picks').firstChild.remove(); setTimeout(() => d.remove(), 1900); }
-const LESSON = [['jump', 'SPACE to jump. Low things you just run at.'], ['climb', 'Jump at a wall and hold SPACE to climb it'], ['wall', 'Jump beside a wall to run along it. SPACE kicks off.'], ['slide', 'Hold SHIFT to slide. Works best downhill.'], ['dash', 'LEFT CLICK to charge through walls, windows and people'], ['hook', 'Hold RIGHT CLICK to fire your grappling hook'], ['bank', 'Loot is only yours once it goes down a green chute'], ['leap', '']], learnt = new Set(store.get('learnt', []));
+const LESSON = [['jump', 'SPACE to jump. Low things you just run at.'], ['climb', 'Jump at a wall and hold SPACE to climb it'], ['wall', 'Jump beside a wall to run along it. SPACE kicks off.'], ['slide', 'Hold SHIFT to slide. Works best downhill.'], ['dash', 'LEFT CLICK to charge through walls, windows and people'], ['hook', 'Hold RIGHT CLICK to fire your grappling hook'], ['bank', 'Loot is only yours once it goes down a green chute'], ['leap', '']], learnt = new Set(store.get('learnt', [])), shown = {}; // a hint nobody follows gives way after 8 s
 function done(k) { if (!k || learnt.has(k) || !playing) return; learnt.add(k); store.set('learnt', [...learnt]); }
 let rankAt = 0, aim = null, aimN = 0; const tagEls = Array.from({ length: MAXP }, () => { const t = el('div', 'tag3'); t.append(el('b'), el('span')); t.hidden = true; $('marks').append(t); return t; }), chuteEls = [0, 1, 2].map(() => { const t = el('div', 'mark'); t.append(el('b', '', '▼'), el('span')); t.hidden = true; $('marks').append(t); return t; });
 const place = (t, q, show) => { t.hidden = !show; if (show) t.style.transform = `translate(${(q.x * .5 + .5) * innerWidth}px,${(-q.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; };
@@ -168,7 +168,7 @@ function hud(now) {
   const c = Math.ceil(S.t < 0 ? -S.t : left); $('clock').textContent = S.t < 0 ? '–' : c; $('clock').classList.toggle('hot', S.t > EVAC); $('needle').style.transform = `rotate(${S.E.th * 57.3}deg)`; if (S.t < 0 && c !== lastTick) { lastTick = c; if (c < 4) { big(c, c === 3 ? LEVELS[S.lvl].n : '', .9); play('tick', 1); } } else if (S.t >= 0 && lastTick > 0 && lastTick < 9 && S.t < 1) { lastTick = 0; const w = TWISTS[S.tw]; if (w) { big(w[0], w[1], 2.6); play('alarm', .5); } else big('ROB IT!', '', 1); play('go', 1); } else if (left < 11 && fp && c !== lastTick) { lastTick = c; play('tick', 1); }
   $('leap').hidden = !(fp && S.t > EVAC); if (S.t > EVAC) $('leap').firstElementChild.textContent = '×' + leapMult(S.t).toFixed(2); $('fuse').hidden = !(me.fuse > 0); if (me.fuse > 0) $('fuse').textContent = `💼 ${me.fuse.toFixed(1)}`; $('pu').textContent = me.pu ? { coffee: '☕ Coffee', magnet: '🧲 Magnet', wrap: '🛡️ Bubble wrap', rocket: '🚀 Rocket boots' }[me.pu] : '';
   $('cdD').style.setProperty('--p', 1 - me.dcd / 1.05); $('cdH').style.setProperty('--p', me.hk ? 0 : 1 - me.hcd / 1.6); $('cross').classList.toggle('ok', !!aim);
-  if (now - rankAt > 300) { rankAt = now; const r = $('ranks'); r.textContent = '';[...S.players].sort((a, b) => b.bank - a.bank).forEach((p, i) => { const d = el('div', p === me ? 'me' : ''); d.append(el('span', '', `${i + 1}. ${p.n}${p.out ? ' 🪂' : ''}`), el('b', '', money(p.bank))); r.append(d); }); if (fp && S.t > 1 && now > tipT) { const k = LESSON.find(([k]) => k !== 'leap' && !learnt.has(k) && (k !== 'bank' || n)); if (k) tip(TOUCH ? k[1].replace('SPACE', 'JUMP').replace('SPACE', 'JUMP').replace('SHIFT', 'SLIDE').replace('LEFT CLICK', 'CHARGE').replace('Hold RIGHT CLICK', 'Hold HOOK') : k[1], 1); } }
+  if (now - rankAt > 300) { rankAt = now; const r = $('ranks'); r.textContent = '';[...S.players].sort((a, b) => b.bank - a.bank).forEach((p, i) => { const d = el('div', p === me ? 'me' : ''); d.append(el('span', '', `${i + 1}. ${p.n}${p.out ? ' 🪂' : ''}`), el('b', '', money(p.bank))); r.append(d); }); if (fp && S.t > 1 && now > tipT) { const k = LESSON.find(([k]) => k !== 'leap' && !learnt.has(k) && !(shown[k] > 7) && (k !== 'bank' || n)); if (k) shown[k[0]] = (shown[k[0]] || 0) + 1, tip(TOUCH ? k[1].replace('SPACE', 'JUMP').replace('SPACE', 'JUMP').replace('SHIFT', 'SLIDE').replace('LEFT CLICK', 'CHARGE').replace('Hold RIGHT CLICK', 'Hold HOOK') : k[1], 1); } }
   if (chain.n && (chain.t -= Math.min(.1, (now - (chain.at || now)) / 1000)) <= 0 || me.stun > 0) { chain.n = 0; chain.k = ''; } chain.at = now; $('chain').hidden = !(fp && chain.n > 1); $('chain').style.opacity = Math.min(1, chain.t); $('piano').hidden = !(me.out && !S.over && S.t < ROUND - 4); if (!$('piano').hidden) { const w = Math.ceil((me.pianoAt || 0) - S.t); $('piano').textContent = w > 0 ? `Next piano in ${w}` : `${TOUCH ? 'JUMP' : 'SPACE'}: drop a piano on the richest thief`; }
   $('hunt').hidden = !(fp && S.boss?.tgt === me.id && S.boss.pose !== 'stun' && S.t < ROUND - 6); if (!$('hunt').hidden) { const dx = S.boss.x - me.x, dz = S.boss.z - me.z, s = Math.sin(me.yaw), c = Math.cos(me.yaw); $('hunt').firstChild.style.transform = `rotate(${Math.atan2(dx * c - dz * s, -dx * s - dz * c)}rad)`; } if (!$('hunt').hidden) $('hunt').lastChild.textContent = Math.round(Math.hypot(S.boss.x - me.x, S.boss.y - me.y, S.boss.z - me.z)) + ' m away';
   let near = 1e9, nk = -1; S.m.chutes.forEach((h, i) => { const d = Math.hypot(h.x - me.x, (h.y - me.y) * 1.6, h.z - me.z); if (d < near) { near = d; nk = i; } });

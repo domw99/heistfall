@@ -25,7 +25,7 @@ export function newWorld(lvl, seed, players) {
 const hits = (a, b, g = 0) => Math.abs(a.x - b.x) < a.hx + b.hx + g && Math.abs(a.y - b.y) < a.hy + b.hy + g && Math.abs(a.z - b.z) < a.hz + b.hz + g;
 export function spawn(S, p) {
   const { m, r } = S, c = cellPos(m, m.solid[r() * m.solid.length | 0]), keep = p.remote; Object.assign(p, newPlayer(p.id, p.n, p.skin, p.bot), { x: c[0], y: c[1] + .1, z: c[2], yaw: r() * 6.28 });
-  p.remote = keep; p.h_ = null; if (p.bot) { p.sk = .8 + r() * .16; p.ai = { greed: 2 + r() * 6 | 0, nerve: 3 + r() * 36, mean: r(), re: 0, still: 0 }; }
+  p.remote = keep; p.h_ = null; p.nextDrop = 0; if (keep) { p.tx = p.x; p.ty = p.y; p.tz = p.z; p.tyaw = p.yaw; } if (p.bot) { p.sk = .8 + r() * .16; p.ai = { greed: 2 + r() * 6 | 0, nerve: 3 + r() * 36, mean: r(), re: 0, still: 0 }; }
 }
 export function spawnLoot(S, i, x, y, z, v) {
   const { r, m } = S, pool = LEVELS[S.lvl].loot; if (i === undefined) { const a = pool[r() * pool.length | 0], b = pool[r() * pool.length | 0]; i = r() < .5 && ITEMS[a].v > ITEMS[b].v ? b : a; }
@@ -153,16 +153,16 @@ const richest = S => live(S).filter(p => p.inv <= 0 && p.id !== S.boss?.last).so
 function stepBoss(S, dt) {
   const { m, E, r } = S; let b = S.boss;
   if (!b) { if (S.t < S.bossAt) return; const far = m.solid.map(c => cellPos(m, c)).filter(c => live(S).every(p => Math.hypot(c[0] - p.x, c[1] - p.y, c[2] - p.z) > 9)), c = far[r() * far.length | 0] || cellPos(m, m.solid[0]); b = S.boss = Object.assign(newPlayer('boss', 'The Landlord', 0, true), { x: c[0], y: c[1] + .2, z: c[2], got: [], tgt: '', re: 0, lift: 0 }); say(S, 'boss', { x: r1(b.x), y: r1(b.y), z: r1(b.z) }); }
-  if (S.t > ROUND - 6) return; b.stun = Math.max(0, b.stun - dt); if (b.joy > 0) { b.joy -= dt; b.pose = 'cheer'; b.vx = b.vy = b.vz = 0; return; } b.fx.length = 0; b.brk.length = 0;
-  let t = S.players.find(p => p.id === b.tgt); if ((b.re -= dt) <= 0 || !t || t.out) { b.re = 7; const q = richest(S); if (q && q !== t) { t = q; b.tgt = q.id; say(S, 'hunt', { id: q.id }); } }
-  if (!t || t.out) return; const [ex, ey] = L2W(S, t.x - b.x, t.y - b.y), ez = t.z - b.z, d = Math.hypot(ex, ez) || 1, sp = Math.min(6.4, 4.4 + S.t / 45) * (b.stun > 0 ? 0 : 1);
+  if (S.t > ROUND - 6) { b.vx = b.vy = b.vz = 0; return; } b.stun = Math.max(0, b.stun - dt); if (b.joy > 0) { b.joy -= dt; b.pose = 'cheer'; b.vx = b.vy = b.vz = 0; return; } b.fx.length = 0; b.brk.length = 0;
+  let t = S.players.find(p => p.id === b.tgt); if ((b.re -= dt) <= 0 || !t || t.out) { b.re = 7; const q = richest(S); if (q && q !== t) { t = q; b.tgt = q.id; b.wait = 0; say(S, 'hunt', { id: q.id }); } else if ((!t || t.out) && (b.wait = (b.wait || 0) + dt) > 6) b.last = ''; } // nobody else left: the last victim gets 6 s of peace
+  if (!t || t.out) { b.vx = b.vy = b.vz = 0; return; } const [ex, ey] = L2W(S, t.x - b.x, t.y - b.y), ez = t.z - b.z, d = Math.hypot(ex, ez) || 1, sp = Math.min(6.4, 4.4 + S.t / 45) * (b.stun > 0 ? 0 : 1);
   // he does not climb: he drifts straight up or down through the floors, breaking them on the way
   b.yaw = Math.atan2(-ex, -ez); const k = 1 - Math.exp(-dt * 5), up = Math.abs(ey) > 1.6 ? Math.sign(ey) * 3.1 : 0; b.vx += (ex / d * sp - b.vx) * k; b.vz += (ez / d * sp - b.vz) * k; b.vy = up && b.stun <= 0 ? up : clamp(ey * 3, -5, 3) * (b.stun > 0 ? 0 : 1);
   if (d < 1) { b.vx *= .8; b.vz *= .8; } const [lx, ly] = W2L(S, b.vx, b.vy); b.x = clamp(b.x + lx * dt, .8, m.X - .8); b.y = clamp(b.y + ly * dt, 0, m.Y); b.z = clamp(b.z + b.vz * dt, .8, m.Z - .8); b.pose = b.stun > 0 ? 'stun' : d < 3.4 && Math.abs(ey) < 2 ? 'dash' : 'ground';
   if (b.stun <= 0) { const cx = b.x - E.s * 1.5, cy = b.y + E.c * 1.5, ids = []; near(m, cx - .95, cy - 1.3, b.z - .95, cx + .95, cy + 1.25, b.z + .95, w => { if (w.br && w.k !== 'facade') ids.push(w.id); }); if (ids.length) smash(S, ids, 'boss', b.x, b.y + 1, b.z); }
-  for (const p of live(S)) if (b.stun <= 0 && Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) < RENT) { const n = p.st.length, v = value(p); if (p.inv > 0 || p.stun > 0) continue; b.got.push(...p.st); p.st = []; p.fuse = 0; if (knock(S, p, ex / d * 9, 6, ez / d * 9, 'landlord', null, 1)) say(S, 'rent', { id: p.id, n, v }); b.re = 0; b.tgt = ''; b.last = p.id; b.joy = 3.6; break; }
+  for (const p of live(S)) if (b.stun <= 0 && Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) < RENT) { const n = p.st.length, v = value(p); if (p.inv > 0 || p.stun > 0 || p.id === b.last) continue; if (p.pu !== 'wrap') { b.got.push(...p.st); p.st = []; p.fuse = 0; } if (knock(S, p, ex / d * 9, 6, ez / d * 9, 'landlord', null, 1)) say(S, 'rent', { id: p.id, n, v }); b.re = 0; b.tgt = ''; b.last = p.id; b.joy = 3.6; break; }
 }
-export function hitBoss(S, by) { const b = S.boss; if (!b || b.stun > .4) return; b.stun = 4.5; const n = b.got.length; for (const i of b.got.splice(0)) { const a = S.r() * 6.28, [x, y] = W2L(S, Math.cos(a) * 4, 5), l = spawnLoot(S, i, b.x - S.E.s * 1.6, b.y + S.E.c * 1.6, b.z, [x, y, Math.sin(a) * 4]); l.lk = .5; } if (by) by.s.bonks++; say(S, 'down', { id: by?.id, n }); }
+export function hitBoss(S, by) { const b = S.boss; if (!b || b.stun > .4) return; b.stun = 4.5; b.joy = 0; const n = b.got.length; for (const i of b.got.splice(0)) { const a = S.r() * 6.28, [x, y] = W2L(S, Math.cos(a) * 4, 5), l = spawnLoot(S, i, b.x - S.E.s * 1.6, b.y + S.E.c * 1.6, b.z, [x, y, Math.sin(a) * 4]); l.lk = .5; } if (by) by.s.bonks++; say(S, 'down', { id: by?.id, n }); }
 // ---------- revenge from above: anyone already out can drop a piano on the richest thief still inside ----------
 export function dropPiano(S, p) {
   if (!p.out || S.over || S.t > ROUND - 4 || S.t < (p.nextDrop || 0)) return; const t = live(S).filter(q => q.inv <= 0).sort((a, b) => b.bank + value(b) - a.bank - value(a))[0]; if (!t) return;
@@ -190,7 +190,7 @@ export function stepWorld(S, dt) {
   if ((S.drip -= dt) < 0) { S.drip = 1.3; if (S.loot.length < 95) spawnLoot(S, r() < .14 ? r() * 4 | 0 : undefined); }
   collapse(S, dt); stepBoss(S, dt); stepDrops(S);
   for (const p of S.players) if (p.bot && !p.out) { stepPlayer(p, botThink(S, p, dt), E, dt); }
-  for (const p of S.players) if (p.brk.length) { const ids = p.brk.splice(0); smash(S, ids, 'player', p.x, p.y + 1, p.z); }
+  for (const p of S.players) if (p.brk.length) { const n = smash(S, p.brk.splice(0), 'player', p.x, p.y + 1, p.z); if (p.remote) p.s.smash += n; }
   stepProps(S, dt); stepLoot(S, dt);
   const ps = live(S);
   for (const p of ps) {
@@ -206,7 +206,7 @@ export function stepWorld(S, dt) {
       if (p.pu === 'magnet' && d < 7 && l.lk <= 0 && p.st.length < CAP) { l.rest = 0; l.vx += dx / (d + .1) * 70 * dt; l.vy += dy / (d + .1) * 70 * dt; l.vz += dz / (d + .1) * 70 * dt; }
       if (d > 1.15 + it.r || l.lk > 0 || p.np > 0) continue;
       if (it.fx.startsWith('p:')) { l.dead = 1; p.pu = it.fx.slice(2); p.pt = 11; say(S, 'pup', { id: p.id, i: l.i }); continue; }
-      if (p.st.length >= CAP) continue; l.dead = 1; p.st.push(l.i); p.np = .06; if (it.fx === 'bomb') p.fuse = l.fuse || 13; say(S, 'get', { id: p.id, i: l.i });
+      if (p.st.length >= CAP) continue; l.dead = 1; p.st.push(l.i); p.np = .06; if (it.fx === 'bomb') p.fuse = Math.min(p.fuse > 0 ? p.fuse : 99, l.fuse || 13); say(S, 'get', { id: p.id, i: l.i });
     }
     for (const h of m.chutes) if (p.st.length && Math.hypot(cx - h.x, cy - h.y, p.z - h.z) < 1.75) { const n = p.st.length, got = bank(S, p, p.st, n); p.st = []; p.fuse = 0; say(S, 'bank', { id: p.id, v: got, n, x: h.x, y: h.y, z: h.z }); }
     for (const b of S.props) {

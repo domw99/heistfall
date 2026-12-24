@@ -130,7 +130,7 @@ export const setTilt = (E, th) => { E.th = th; E.c = Math.cos(th); E.s = Math.si
 export const POSES = ['ground', 'air', 'slide', 'wallrun', 'climb', 'mantle', 'hang', 'dash', 'stun', 'para', 'cheer'];
 export const newPlayer = (id, n, skin, bot = false) => ({
   id, n, skin, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, on: 0, gx: 0, gy: 1, gz: 0, coy: 0, buf: 0, run: 0, slide: 0, low: 0, air: 0,
-  wall: 0, wx: 0, wz: 0, wt: 0, lwx: 0, lwz: 0, lwt: 0, climb: 0, climbed: 0, man: null, mcd: 0, zip: null, zcd: 0, hk: null, hcd: 0, dash: 0, dcd: 0, dbl: 0, stun: 0, inv: 0, roll: 0, trip: 0, ox: 0, oy: 0, oz: 0, lvy: 0, cr: 0,
+  wall: 0, wx: 0, wz: 0, wt: 0, lwx: 0, lwz: 0, lwt: 0, wc: 0, climb: 0, climbed: 0, man: null, mcd: 0, zip: null, zcd: 0, hk: null, hcd: 0, dash: 0, dcd: 0, dbl: 0, stun: 0, inv: 0, roll: 0, trip: 0, ox: 0, oy: 0, oz: 0, lvy: 0, cr: 0,
   st: [], bank: 0, out: 0, np: 0, pu: '', pt: 0, fuse: 0, tick: 0, pose: 'ground', side: 0, flow: 0, brk: [], fx: [], s: { bonks: 0, bonked: 0, items: 0, best: 0, drops: 0, wall: 0, smash: 0 },
 });
 export const weight = p => p.st.reduce((a, i) => a + ITEMS[i].w, 0);
@@ -160,33 +160,34 @@ const say = (p, k, v = 1) => p.fx.push([k, v]);
 export function stepPlayer(p, inp, E, dt) {
   const { c, s } = E, x = p.x, y = p.y, z = p.z, vx = p.vx, vy = p.vy, vz = p.vz, was = p.man; move(p, inp, E, dt);
   // the body may be shoved out of a wall or up a step in one go; the eyes catch up smoothly (ox, oy, oz)
-  const k = Math.exp(-dt * 13), dx = p.x - x, dy = p.y - y; p.ox *= k; p.oy *= k; p.oz *= k;
+  const o = Math.hypot(p.ox, p.oy, p.oz), k = Math.max(Math.exp(-dt * 13), 1 - (4.5 + .5 * Math.hypot(vx, vy, vz)) * dt / (o || 1)), dx = p.x - x, dy = p.y - y; p.ox *= k; p.oy *= k; p.oz *= k;
   if (!p.man && !was && !p.zip) { const v = [dx * c + dy * s, -dx * s + dy * c, p.z - z], a = [vx, vy, vz], b = [p.vx, p.vy, p.vz], n = ['ox', 'oy', 'oz']; for (let i = 0; i < 3; i++) { const lo = Math.min(a[i], b[i], 0) * dt - .012, hi = Math.max(a[i], b[i], 0) * dt + .012, e = v[i] - clamp(v[i], lo, hi); if (Math.abs(e) < 1.6) p[n[i]] = clamp(p[n[i]] - e, -.8, .8); } }
 }
 function move(p, inp, E, dt) {
   const { c, s } = E, W = Math.max(0, weight(p)), wm = Math.max(.72, 1 - W * .013), coffee = p.pu === 'coffee' ? 1.22 : 1, g = G * (E.gm || 1);
-  for (const k of ['buf', 'coy', 'mcd', 'zcd', 'hcd', 'dcd', 'stun', 'inv', 'roll', 'trip', 'lwt']) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
+  for (const k of ['buf', 'coy', 'mcd', 'zcd', 'hcd', 'dcd', 'stun', 'inv', 'roll', 'trip', 'lwt', 'wc']) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
   if (inp.jump) p.buf = .15;
   p.cr = inp.crouch ? (p.cr || 0) + dt : 0;
   const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), fx = -sy, fz = -cy, rx = cy, rz = -sy, ctl = p.stun > 0 ? 0 : 1;
   let mx = (inp.mx || 0) * ctl, mz = (inp.mz || 0) * ctl; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   const wx = rx * mx + fx * mz, wz = rz * mx + fz * mz, hsp = Math.hypot(p.vx, p.vz);
   // momentum: a clean line builds speed, stopping loses it
-  p.run = clamp(p.run + (mz > .5 && hsp > 4 ? dt * .55 : -dt * 1.6), 0, 1);
+  if (!p.man || p.man.w) p.run = clamp(p.run + (mz > .5 && hsp > 4 ? dt * .55 : -dt * 1.6), 0, 1);
   p.flow = Math.max(0, p.flow - dt * .22);
 
   if (p.man) { // vaulting or climbing over a ledge
-    const a = p.man; a.t += dt / a.d; const q = Math.min(1, a.t), u = 1 - (1 - Math.min(1, q * 1.55)) ** 2, f = clamp((q - .28) / .72, 0, 1), k = f * f * (3 - 2 * f), lift = (a.b.x - a.a.x) * -s + (a.b.y - a.a.y) * c;
+    const a = p.man; a.t += dt / a.d; const q = Math.min(1, a.t), u = 1 - (1 - Math.min(1, q * 1.55)) ** 2, f = clamp((q - a.w) / (1 - a.w), 0, 1), k = f * f * (3 - 2 * f) + a.m0 * f * (1 - f) ** 2 - a.m1 * f * f * (1 - f), lift = (a.b.x - a.a.x) * -s + (a.b.y - a.a.y) * c;
     const mxx = a.a.x - s * lift * u, my = a.a.y + c * lift * u, ex = a.b.x - (a.a.x - s * lift), ey = a.b.y - (a.a.y + c * lift);
     p.x = mxx + ex * k; p.y = my + ey * k; p.z = a.a.z + (a.b.z - a.a.z) * k; p.pose = 'mantle';
-    if (q >= 1) { p.man = null; p.mcd = .12; p.vx = a.fx * a.v; p.vz = a.fz * a.v; p.vy = -.5; p.on = 1; p.coy = .15; p.gx = 0; p.gy = 1; p.gz = 0; p.climbed = 0; }
+    if (q >= 1) { const r = (a.t - 1) * a.d * a.v; p.x += a.fx * c * r; p.y += a.fx * s * r; p.z += a.fz * r; p.man = null; p.mcd = .12; p.vx = a.fx * a.v; p.vz = a.fz * a.v; p.vy = -.5; p.on = 1; p.coy = .15; p.gx = 0; p.gy = 1; p.gz = 0; p.climbed = 0; }
     return after(p, E);
   }
   if (p.zip) {
     const a = p.zip, q = E.m.zips[a.i], dn = ((q.b[0] - q.a[0]) * s - (q.b[1] - q.a[1]) * c) / q.l; a.v = clamp(a.v + (dn * 15 * a.dir + 3) * dt, 5, 17); a.t += a.v * a.dir * dt / q.l; const k = clamp(a.t, 0, 1);
-    const zx = q.a[0] + (q.b[0] - q.a[0]) * k + s * 2.12, zy = q.a[1] + (q.b[1] - q.a[1]) * k - c * 2.12, zz = q.a[2] + (q.b[2] - q.a[2]) * k; if (!a.o) a.o = [p.x - zx, p.y - zy, p.z - zz]; const e = Math.exp(-dt * 9); a.o = a.o.map(v => v * e); p.x = zx + a.o[0]; p.y = zy + a.o[1]; p.z = zz + a.o[2]; p.pose = 'hang'; p.on = 0; p.flow = Math.min(1, p.flow + dt * .6);
+    const zx = q.a[0] + (q.b[0] - q.a[0]) * k + s * 2.12, zy = q.a[1] + (q.b[1] - q.a[1]) * k - c * 2.12, zz = q.a[2] + (q.b[2] - q.a[2]) * k; const w = 8, e = Math.exp(-dt * w); for (let i = 0; i < 3; i++) { const j = (a.u[i] + w * a.o[i]) * dt; a.o[i] = (a.o[i] + j) * e; a.u[i] = (a.u[i] - w * j) * e; } p.x = zx + a.o[0]; p.y = zy + a.o[1]; p.z = zz + a.o[2]; // swings in under the cable, starting at the speed we arrived with
+    p.pose = 'hang'; p.on = 0; p.flow = Math.min(1, p.flow + dt * .6);
     const lx = (q.b[0] - q.a[0]) / q.l * a.dir, ly = (q.b[1] - q.a[1]) / q.l * a.dir, lz = (q.b[2] - q.a[2]) / q.l * a.dir;
-    p.vx = (lx * c + ly * s) * a.v; p.vy = (-lx * s + ly * c) * a.v; p.vz = lz * a.v;
+    const ux = lx * a.v + a.u[0], uy = ly * a.v + a.u[1]; p.vx = ux * c + uy * s; p.vy = -ux * s + uy * c; p.vz = lz * a.v + a.u[2];
     if (a.t <= 0 || a.t >= 1 || p.buf > 0 || p.stun > 0) { p.zip = null; p.zcd = .7; if (p.buf > 0) { p.vy = Math.max(p.vy * .3, 0) + 6.4; p.buf = 0; say(p, 'jump'); } p.on = 0; p.dbl = 1; }
     return after(p, E);
   }
@@ -235,7 +236,7 @@ function move(p, inp, E, dt) {
       const tx = -p.wz * p.wall, tz = p.wx * p.wall; // along the wall
       const h = wcast(E, p.x - s * 1, p.y + c * 1, p.z, -p.wx, 0, -p.wz, 1.05); p.wt += dt;
       const sp = Math.max(8.6 * wm, Math.min(12.5, Math.abs(p.vx * tx + p.vz * tz))), sgn = Math.sign(p.vx * tx + p.vz * tz) || 1;
-      if (!h || Math.abs(h.wy) > .5 || p.wt > 1.75 || mz < .1 || crouch || p.stun > 0 || (tx * sgn * fx + tz * sgn * fz) < -.1) { p.wall = 0; p.lwx = p.wx; p.lwz = p.wz; p.lwt = .45; }
+      if (!h || Math.abs(h.wy) > .5 || p.wt > 1.75 || mz < .1 || crouch || p.stun > 0 || (tx * sgn * fx + tz * sgn * fz) < -.1) { p.wall = 0; p.lwx = p.wx; p.lwz = p.wz; p.lwt = .45; p.wc = .13; }
       else {
         p.wx = h.wx; p.wz = h.wz; const pull = (h.t - .5) * 9; p.vx = tx * sgn * sp - p.wx * pull; p.vz = tz * sgn * sp - p.wz * pull; p.vy -= (p.wt < .35 ? 3 : 7.5) * dt; p.side = (p.wx * rx + p.wz * rz) > 0 ? -1 : 1; p.flow = Math.min(1, p.flow + dt * .7);
         if (h.b.k === 'glass' && p.wt > .5) { crack(p, h.b); p.wall = 0; }
@@ -261,7 +262,7 @@ function move(p, inp, E, dt) {
   // jumping
   if (p.buf > 0 && ctl) {
     const j = 7.6 * (wm * .6 + .4);
-    if (p.wall) { const k = 5.6; p.vx = p.vx * .82 + p.wx * k + fx * 2; p.vz = p.vz * .82 + p.wz * k + fz * 2; p.vy = 7.4; p.lwx = p.wx; p.lwz = p.wz; p.lwt = .5; p.wall = 0; p.buf = 0; p.dbl = Math.max(p.dbl, 0); p.flow = Math.min(1, p.flow + .25); say(p, 'walljump'); }
+    if (p.wall || p.wc > 0 && !p.on) { const k = 5.6; p.vx = p.vx * .82 + p.wx * k + fx * 2; p.vz = p.vz * .82 + p.wz * k + fz * 2; p.vy = 7.4; p.lwx = p.wx; p.lwz = p.wz; p.lwt = .5; p.wall = 0; p.wc = 0; p.buf = 0; p.dbl = Math.max(p.dbl, 0); p.flow = Math.min(1, p.flow + .25); say(p, 'walljump'); }
     else if (p.coy > 0) { p.vy = j + Math.max(0, p.vy * .3); if (p.slide) { p.vx *= 1.08; p.vz *= 1.08; } p.vx += p.gx * 3 * (slope > .5); p.on = 0; p.coy = 0; p.buf = 0; p.slide = 0; say(p, 'jump'); }
     else if (p.climb > 0 && p.climb < .45) { const b = 6; p.vx = -fx * b; p.vz = -fz * b; p.vy = 7; p.climb = 0; p.buf = 0; say(p, 'walljump'); }
     else if (p.dbl > 0) { p.dbl--; p.vy = 7.2; p.vx += wx * 2; p.vz += wz * 2; p.buf = 0; say(p, 'double'); }
@@ -271,8 +272,10 @@ function move(p, inp, E, dt) {
     let dx = fx, dz = fz; if (p.on && ml > 0) { const l = Math.hypot(wx, wz) || 1; dx = wx / l; dz = wz / l; }
     const a = p.on ? (hsp > 1.5 || p.block > 0) ? ledge(p, E, dx, dz, .5, 1.3) : null : ledge(p, E, dx, dz, p.vy > 3 ? 1 : .35, 2.3);
     if (a && !(p.on && a.b.k === 'step')) {
-      const v = Math.max(5.2, hsp * (a.h < 1.35 ? 1 : .8)); p.man = { a: { x: p.x, y: p.y, z: p.z }, b: a, t: 0, d: a.h < 1.35 ? .24 - Math.min(.06, hsp * .006) : .3 + (a.h - 1.35) * .2, h: a.h, v: Math.min(v, 11), fx: dx, fz: dz };
-      p.vx = p.vy = p.vz = 0; p.climb = 0; p.hk = null; p.slide = 0; p.flow = Math.min(1, p.flow + .2); say(p, a.h < 1.35 ? 'vault' : 'mantle', a.h); return after(p, E);
+      const low = a.h < 1.35, v = Math.min(11, Math.max(5.2, hsp * (low ? 1 : .8))), d = low ? .24 - Math.min(.06, hsp * .006) : .3 + (a.h - 1.35) * .2, w = low ? 0 : .28;
+      const pace = d * (1 - w) / Math.max(.1, Math.hypot((a.x - p.x) * c + (a.y - p.y) * s, a.z - p.z)); // m0, m1: enter a vault and leave any ledge at running speed (above 3 the curve would back up)
+      p.man = { a: { x: p.x, y: p.y, z: p.z }, b: a, t: 0, d, w, m0: low ? Math.min(3, Math.max(0, p.vx * dx + p.vz * dz) * pace) : 0, m1: Math.min(3, v * pace), h: a.h, v, fx: dx, fz: dz };
+      p.vx = p.vy = p.vz = 0; p.climb = 0; p.hk = null; p.slide = 0; p.flow = Math.min(1, p.flow + .2); say(p, low ? 'vault' : 'mantle', a.h); return move(p, inp, E, dt); // start moving this frame, not the next
     }
   }
   // ziplines
@@ -280,12 +283,13 @@ function move(p, inp, E, dt) {
     const q = E.m.zips[i], X = p.x - s * 1.7, Y = p.y + c * 1.7, dx = (q.b[0] - q.a[0]) / q.l, dy = (q.b[1] - q.a[1]) / q.l, dz = (q.b[2] - q.a[2]) / q.l, t = clamp(((X - q.a[0]) * dx + (Y - q.a[1]) * dy + (p.z - q.a[2]) * dz) / q.l, 0, 1);
     if (Math.hypot(X - q.a[0] - (q.b[0] - q.a[0]) * t, Y - q.a[1] - (q.b[1] - q.a[1]) * t, p.z - q.a[2] - (q.b[2] - q.a[2]) * t) > (inp.use ? 1.9 : 1.15)) continue;
     const down = (q.b[0] - q.a[0]) * s - (q.b[1] - q.a[1]) * c > 0 ? 1 : -1; if (down > 0 ? t > .88 : t < .12) continue;
-    p.zip = { i, t, v: clamp(hsp, 5, 14), dir: down }; p.wall = 0; p.buf = 0; say(p, 'zip'); return after(p, E);
+    const v = clamp(hsp, 5, 14), k = v * down, ux = p.vx * c - p.vy * s, uy = p.vx * s + p.vy * c; p.x += ux * dt; p.y += uy * dt; p.z += p.vz * dt; const T = t + k * dt / q.l;
+    p.zip = { i, t: T, v, dir: down, o: [p.x - q.a[0] - (q.b[0] - q.a[0]) * T - s * 2.12, p.y - q.a[1] - (q.b[1] - q.a[1]) * T + c * 2.12, p.z - q.a[2] - (q.b[2] - q.a[2]) * T], u: [ux - dx * k, uy - dy * k, p.vz - dz * k] }; p.wall = 0; p.buf = 0; say(p, 'zip'); return after(p, E);
   }
 
   const vyIn = p.vy, wasOn = p.on; collide(p, E, dt, crouch || p.slide ? SHORT : TALL);
   if (!p.on && wasOn && p.vy <= 1.2 && !p.hk) { // stay glued going down steps and crests
-    const h = wcast(E, p.x - s * .4, p.y + c * .4, p.z, 0, -1, 0, .82); if (h && !h.inside && h.wy > .6) { p.x += s * (h.t - .4); p.y -= c * (h.t - .4); p.on = 1; p.gx = h.wx; p.gy = h.wy; p.gz = h.wz; }
+    const h = wcast(E, p.x - s * .4, p.y + c * .4, p.z, 0, -1, 0, .82); if (h && !h.inside && h.wy > .6) { const q = Math.min(h.t - .4, (3 + hsp * 1.5) * dt); p.x += s * q; p.y -= c * q; p.on = 1; /* a few frames per step, not one drop */ p.gx = h.wx; p.gy = h.wy; p.gz = h.wz; }
   }
   if (p.on) {
     if (!wasOn && wasAir > .12) {
