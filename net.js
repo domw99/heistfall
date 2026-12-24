@@ -32,7 +32,7 @@ export function join(code, hello) {
   return new Promise(ok => {
     const p = peer = new window.Peer(); let done = false, c = null;
     const end = r => { if (done) return; done = true; clearTimeout(to); if (r !== 'ok') { if (peer === p) peer = null; p.destroy(); } ok(r); };
-    const to = setTimeout(() => end('slow'), 12000);
+    const to = setTimeout(() => end('slow'), 8000);
     p.on('error', e => end(e.type === 'peer-unavailable' ? 'none' : 'slow'));
     p.on('open', () => {
       c = p.connect(PRE + code, { reliable: false, serialization: 'json' });
