@@ -1,0 +1,49 @@
+// All sound is synthesised, so there is nothing to download.
+let A = null, out, mus, noiseBuf, next = 0, beat = 0;
+export const snd = { mute: false, on: false, speed: 0, disco: false };
+export function wake() {
+  if (A) { if (A.state === 'suspended') A.resume(); return; }
+  try { A = new AudioContext(); } catch { return; }
+  const lim = A.createDynamicsCompressor(); lim.connect(A.destination); out = A.createGain(); out.gain.value = snd.mute ? 0 : .5; out.connect(lim); mus = A.createGain(); mus.gain.value = .3; mus.connect(out);
+  noiseBuf = A.createBuffer(1, A.sampleRate, A.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+export function setMute(m) { snd.mute = m; if (A) out.gain.value = m ? 0 : .5; }
+function tone(f, t, { to = f, type = 'square', v = .2, at = 0, dst = out } = {}) { const o = A.createOscillator(), g = A.createGain(), s = A.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), s + t); g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(.001, s + t); o.connect(g).connect(dst); o.start(s); o.stop(s + t + .02); }
+function noise(t, f, { v = .3, to = f, type = 'lowpass', at = 0, dst = out } = {}) { const n = A.createBufferSource(), q = A.createBiquadFilter(), g = A.createGain(), s = A.currentTime + at; n.buffer = noiseBuf; n.loop = true; q.type = type; q.frequency.setValueAtTime(f, s); q.frequency.exponentialRampToValueAtTime(Math.max(30, to), s + t); g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(.001, s + t); n.connect(q).connect(g).connect(dst); n.start(s); n.stop(s + t); }
+const FX = {
+  jump: v => tone(300, .13, { to: 620, v: .11 * v }), wall: v => tone(360, .13, { to: 760, v: .11 * v }), flip: v => { tone(430, .16, { to: 980, v: .1 * v }); }, boing: v => { tone(160, .4, { to: 720, type: 'sine', v: .4 * v }); tone(330, .3, { to: 1200, type: 'triangle', v: .15 * v }); },
+  land: v => noise(.08, 500, { v: .2 * v }), thump: v => { noise(.16, 320, { v: .5 * v }); tone(110, .15, { to: 45, type: 'sine', v: .4 * v }); }, dash: v => noise(.2, 700, { to: 3600, type: 'bandpass', v: .5 * v }),
+  get: (v, n = 0) => { const f = 520 * 2 ** (n / 12 * 2); tone(f, .08, { v: .12 * v }); tone(f * 1.5, .12, { v: .12 * v, at: .06 }); },
+  hit: v => { noise(.14, 1500, { v: .5 * v }); tone(240, .3, { to: 60, type: 'sawtooth', v: .26 * v }); tone(900, .1, { to: 200, v: .1 * v }); },
+  throw: v => noise(.15, 1600, { to: 500, type: 'bandpass', v: .4 * v }), bank: (v, n = 1) => { for (let i = 0; i < Math.min(10, n + 3); i++) tone([523, 659, 784, 1047, 1319][i % 5] * (1 + (i / 5 | 0)), .16, { type: 'triangle', v: .25 * v, at: i * .05 }); noise(.35, 7000, { type: 'highpass', v: .12 * v }); },
+  pup: v => [440, 554, 659, 880].forEach((f, i) => tone(f, .13, { v: .13 * v, at: i * .05 })), pop: v => { tone(900, .09, { to: 200, type: 'sine', v: .5 * v }); noise(.05, 3000, { v: .3 * v }); },
+  honk: v => { for (const a of [0, .16]) { tone(330, .13, { to: 270, type: 'sawtooth', v: .25 * v, at: a }); tone(470, .13, { to: 390, v: .12 * v, at: a }); } }, fart: v => { tone(120, .32, { to: 62, type: 'sawtooth', v: .35 * v }); tone(131, .3, { to: 70, v: .14 * v }); }, bell: v => tone(1900, .7, { type: 'sine', v: .2 * v }), spook: v => tone(300, .9, { to: 640, type: 'sine', v: .2 * v }),
+  boom: v => { noise(.9, 1100, { to: 50, v: 1 * v }); tone(130, .7, { to: 28, type: 'sine', v: .9 * v }); }, thud: v => { noise(.17, 260, { v: .7 * v }); tone(85, .18, { to: 38, type: 'sine', v: .6 * v }); },
+  creak: v => tone(75 + Math.random() * 50, .9, { to: 130, type: 'sawtooth', v: .07 * v }), out: v => { noise(.8, 400, { to: 5000, type: 'bandpass', v: .4 * v }); [523, 784, 1047].forEach((f, i) => tone(f, .3, { type: 'triangle', v: .2 * v, at: i * .1 })); },
+  alarm: v => { for (let i = 0; i < 4; i++) tone(i % 2 ? 660 : 880, .17, { v: .13 * v, at: i * .18 }); }, tick: v => tone(1100, .05, { v: .1 * v }), go: v => tone(880, .4, { v: .16 * v }),
+  crash: v => { noise(2.6, 2600, { to: 40, v: 1.4 * v }); tone(90, 1.8, { to: 22, type: 'sine', v: 1.2 * v }); for (let i = 0; i < 12; i++) noise(.1, 3000 + Math.random() * 4000, { type: 'highpass', v: .3 * v, at: .2 + Math.random() * 1.4 }); },
+  step: v => { noise(.05, 900 + Math.random() * 500, { v: .16 * v }); tone(95 + Math.random() * 25, .05, { to: 60, type: 'sine', v: .22 * v }); }, grab: v => { noise(.07, 1400, { type: 'bandpass', v: .3 * v }); tone(150, .06, { to: 90, type: 'sine', v: .2 * v }); }, vault: v => { noise(.18, 900, { to: 2600, type: 'bandpass', v: .3 * v }); tone(140, .07, { to: 80, type: 'sine', v: .25 * v }); },
+  roll: v => { noise(.35, 500, { to: 180, v: .4 * v }); tone(120, .2, { to: 60, type: 'sine', v: .3 * v }); }, slide: v => noise(.25, 1800, { to: 700, type: 'bandpass', v: .3 * v }), hook: v => { noise(.12, 3000, { to: 900, type: 'bandpass', v: .5 * v }); tone(1400, .1, { to: 500, v: .07 * v }); tone(900, .05, { type: 'triangle', v: .2 * v, at: .1 }); }, unhook: v => noise(.1, 1200, { to: 3500, type: 'bandpass', v: .22 * v }), zip: v => tone(500, .2, { to: 1100, type: 'triangle', v: .16 * v }),
+  glass: v => { noise(.25, 5200, { type: 'highpass', v: .5 * v }); for (let i = 0; i < 9; i++) tone(2200 + Math.random() * 3800, .09, { type: 'sine', v: .09 * v, at: Math.random() * .4 }); }, smash: v => { noise(.3, 1500, { to: 160, v: .85 * v }); tone(120, .2, { to: 45, type: 'sine', v: .7 * v }); for (let i = 0; i < 5; i++) noise(.05, 900 + Math.random() * 1200, { type: 'bandpass', v: .3 * v, at: .1 + Math.random() * .35 }); },
+  crack: v => { for (let i = 0; i < 6; i++) noise(.03, 1400 + Math.random() * 2600, { type: 'bandpass', v: .7 * v, at: i * .07 + Math.random() * .05 }); tone(60, .7, { to: 42, type: 'sawtooth', v: .13 * v }); }, collapse: v => { noise(1.1, 900, { to: 70, v: 1 * v }); tone(75, .7, { to: 28, type: 'sine', v: .8 * v }); for (let i = 0; i < 9; i++) noise(.07, 500 + Math.random() * 900, { type: 'bandpass', v: .4 * v, at: .15 + Math.random() * .8 }); },
+  win: v => [523, 523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, .2, { type: 'triangle', v: .24 * v, at: i * .11 })),
+};
+const last = {};
+export function play(k, v = 1, n) { if (!A || snd.mute || v < .04 || !FX[k]) return; const t = A.currentTime; if (t - (last[k] || -1) < .045) return; last[k] = t; FX[k](Math.min(1, v), n); }
+// steady sounds that follow what you are doing: wind, sliding, ziplining, the building groaning
+const L = {}; const LOOP = { wind: ['bandpass', 520, .5], slide: ['bandpass', 1500, .28], zip: ['bandpass', 2600, .3], rumble: ['lowpass', 110, .8] };
+export function loops(o) { if (!A) return; for (const k in LOOP) { const [type, f, v] = LOOP[k]; if (!L[k]) { const n = A.createBufferSource(), q = A.createBiquadFilter(), g = A.createGain(); n.buffer = noiseBuf; n.loop = true; q.type = type; q.frequency.value = f; q.Q.value = type === 'lowpass' ? .5 : 1.2; g.gain.value = 0; n.connect(q).connect(g).connect(out); n.start(); L[k] = { g, q, f }; } const x = o[k] || 0; L[k].g.gain.setTargetAtTime(x * v, A.currentTime, .09); L[k].q.frequency.setTargetAtTime(L[k].f * (.7 + x * .9), A.currentTime, .1); } }
+// sneaky bass line that speeds up as the building goes
+const BASS = [0, 0, 7, 0, 3, 5, 6, 7, 0, 0, 7, 0, 10, 9, 8, 7], LEAD = [12, null, 15, null, 14, 12, null, 10, null, 12, null, null, 18, 17, 15, null];
+export function music() {
+  if (!A || !snd.on || snd.mute) { next = 0; return; }
+  const t = A.currentTime; if (next < t) next = t + .05;
+  while (next < t + .25) {
+    const at = next - t, i = beat % 16, bar = (beat / 16 | 0) % 4, tr = bar === 2 ? 5 : bar === 3 ? 3 : 0, f = 55 * 2 ** ((BASS[i] + tr) / 12);
+    tone(f, .2, { type: 'triangle', v: .75, at, dst: mus }); tone(f * 2, .1, { v: .07, at, dst: mus });
+    noise(.04, 8000, { type: 'highpass', v: i % 4 === 2 ? .3 : .12, at, dst: mus }); if (i % 8 === 4) noise(.13, 1900, { type: 'bandpass', v: .5, at, dst: mus });
+    if (snd.disco ? i % 4 === 0 : i % 8 === 0) tone(130, .16, { to: 42, type: 'sine', v: .9, at, dst: mus });
+    if (bar % 2 && LEAD[i] !== null) tone(220 * 2 ** ((LEAD[i] + tr) / 12), .15, { type: 'square', v: .09, at, dst: mus });
+    beat++; next += .19 - .085 * snd.speed;
+  }
+}

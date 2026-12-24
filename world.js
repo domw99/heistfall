@@ -1,0 +1,239 @@
+// The host's rules: collapse, furniture, loot, fights, scoring and bots. No DOM.
+import { ITEMS, ID, LEVELS, PROPS, BOT_NAMES, SKINS } from './data.js';
+import { B, ROUND, EVAC, R, CAP, G, clamp, toward, rng, tilt, genMap, near, cast, cellAt, cellPos, newPlayer, stepPlayer, setTilt, weight, value, comboOf } from './physics.js';
+export const MAXP = 8;
+const say = (S, k, o = {}) => S.ev.push({ k, ...o });
+const live = S => S.players.filter(p => !p.out);
+const r1 = v => Math.round(v * 100) / 100;
+export const leapMult = t => 1 + 1.5 * clamp((t - EVAC) / (ROUND - EVAC), 0, 1);
+
+export function newWorld(lvl, seed, players) {
+  const m = genMap(lvl, seed), r = rng(seed ^ 0x5bd1), L = LEVELS[lvl];
+  const S = { lvl, seed, m, t: -4, over: 0, players, props: [], loot: [], nid: 1, ev: [], r, ambient: null, cracks: [], nextC: 6, broken: [], drip: 0, E: { m, props: [], gm: 1, wet: 0, evac: 0 } };
+  setTilt(S.E, 0); S.E.props = S.props; for (const b of m.boxes) if (b.cut) S.broken.push(b.id);
+  for (let tries = 0; S.props.length < Math.min(120, m.solid.length * .8) && tries < 1200; tries++) {
+    const k = L.props[r() * L.props.length | 0], P = PROPS[k], c = cellPos(m, m.solid[r() * m.solid.length | 0]), turn = r() < .5 && P.w !== P.d;
+    const b = { on: 1, k, turn: turn ? 1 : 0, hx: (turn ? P.d : P.w) / 2, hy: P.h / 2, hz: (turn ? P.w : P.d) / 2, mu: P.mu, m: P.m, b: P.b || 0, vx: 0, vy: 0, vz: 0, fx: 0, fy: 0, fz: 0, x: c[0] + (r() - .5) * 2, y: c[1] + P.h / 2 + .02, z: c[2] + (r() - .5) * 2 };
+    let ok = !S.props.some(o => hits(b, o, .15)) && !m.chutes.some(h => Math.hypot(h.x - b.x, h.y - b.y, h.z - b.z) < 2.2); if (ok) near(m, b.x - b.hx, b.y - b.hy + .03, b.z - b.hz, b.x + b.hx, b.y + b.hy, b.z + b.hz, () => ok = false);
+    if (ok) S.props.push(b);
+  }
+  for (let i = 0; i < 74; i++) spawnLoot(S); for (let i = 0; i < 9; i++) spawnLoot(S, r() * 4 | 0);
+  const pool = ['geese', 'cash', 'dark', 'moon', 'wet', 'quake'].sort(() => r() - .5); S.plan = [[27, pool[0]], [54, pool[1]]];
+  for (const p of players) spawn(S, p);
+  return S;
+}
+const hits = (a, b, g = 0) => Math.abs(a.x - b.x) < a.hx + b.hx + g && Math.abs(a.y - b.y) < a.hy + b.hy + g && Math.abs(a.z - b.z) < a.hz + b.hz + g;
+export function spawn(S, p) {
+  const { m, r } = S, c = cellPos(m, m.solid[r() * m.solid.length | 0]), keep = p.remote; Object.assign(p, newPlayer(p.id, p.n, p.skin, p.bot), { x: c[0], y: c[1] + .1, z: c[2], yaw: r() * 6.28 });
+  p.remote = keep; p.h_ = null; if (p.bot) { p.sk = .8 + r() * .16; p.ai = { greed: 2 + r() * 6 | 0, nerve: 3 + r() * 36, mean: r(), re: 0, still: 0 }; }
+}
+export function spawnLoot(S, i, x, y, z, v) {
+  const { r, m } = S, pool = LEVELS[S.lvl].loot; if (i === undefined) { const a = pool[r() * pool.length | 0], b = pool[r() * pool.length | 0]; i = r() < .5 && ITEMS[a].v > ITEMS[b].v ? b : a; }
+  if (x === undefined) { const c = cellPos(m, m.solid[r() * m.solid.length | 0]); x = c[0] + (r() - .5) * 2.6; y = c[1] + 1; z = c[2] + (r() - .5) * 2.6; }
+  const l = { id: S.nid++, i, x, y, z, vx: v?.[0] || 0, vy: v?.[1] || 0, vz: v?.[2] || 0, thr: 0, by: null, lk: 0, on: 0, ai: r() * 3, a: r() * 6.28, fuse: 0 }; S.loot.push(l); return l;
+}
+const L2W = (S, x, y) => [x * S.E.c + y * S.E.s, -x * S.E.s + y * S.E.c], W2L = (S, x, y) => [x * S.E.c - y * S.E.s, x * S.E.s + y * S.E.c];
+
+// ---------- destruction ----------
+export function smash(S, ids, why, x, y, z) {
+  const out = []; for (const i of ids) { const b = S.m.boxes[i]; if (b && (b.on || why === 'player') && b.br) { b.on = 0; out.push(i); S.broken.push(i); } } if (out.length) say(S, 'brk', { ids: out, w: why, x: r1(x), y: r1(y), z: r1(z) }); return out.length;
+}
+function collapse(S, dt) {
+  const { m, r } = S, p = S.t / ROUND;
+  for (const c of S.cracks) if ((c.t -= dt) <= 0) {
+    c.dead = 1; const n = smash(S, c.ids, 'fall', c.x, c.y, c.z);
+    if (n > 2 && r() < .34 + p * .3) { // debris takes the next floor down with it
+      const [dx, dy] = W2L(S, 0, -B), q = { x: c.x + dx, y: c.y + dy, z: c.z }; if (q.y > 1 && q.x > 0 && q.x < m.X) fracture(S, q.x, q.y, q.z, c.r * .8, .45);
+    }
+  }
+  S.cracks = S.cracks.filter(c => !c.dead);
+  if ((S.nextC -= dt) > 0) return; S.nextC = (5.2 - 4.1 * p) * (.6 + r() * .8);
+  const left = m.boxes.reduce((a, b) => a + (b.k === 'floor' && b.on ? 1 : 0), 0); if (left < m.total * .42) return;
+  const ps = live(S), t = r() < .45 && ps.length ? ps[r() * ps.length | 0] : null, c = cellPos(m, m.solid[r() * m.solid.length | 0]);
+  t ? fracture(S, t.x + (r() - .5) * 4, t.y, t.z + (r() - .5) * 4, 1.6 + r() * 1.8, 1.25) : fracture(S, c[0], c[1], c[2], 2 + r() * 3 * (.5 + p), 1.25);
+}
+function fracture(S, x, y, z, rad, t) {
+  const ids = []; near(S.m, x - rad, y - rad, z - rad, x + rad, y + rad, z + rad, b => { if (b.br > 1 && !b.dmg && Math.hypot(b.x - x, b.y - y, b.z - z) < rad + .9) { b.dmg = 1; ids.push(b.id); } });
+  if (!ids.length) return; S.cracks.push({ ids, t, x, y, z, r: rad }); say(S, 'crack', { ids, x: r1(x), y: r1(y), z: r1(z) });
+}
+
+// ---------- knockdowns, bombs, scoring ----------
+function spill(S, p, n) {
+  n = Math.min(n, p.st.length); p.s.drops += n;
+  for (let k = 0; k < n; k++) { const i = p.st.pop(), a = S.r() * 6.28, [x, y] = W2L(S, Math.cos(a) * 4, 4 + S.r() * 2), l = spawnLoot(S, i, p.x - S.E.s, p.y + S.E.c, p.z, [x, y, Math.sin(a) * 4]); l.lk = .8; if (ITEMS[i].fx === 'bomb') { l.fuse = p.fuse; p.fuse = 0; } }
+}
+export function knock(S, p, vx, vy, vz, why, by, frac = .5) { // world velocity
+  if (p.inv > 0 || p.stun > 0 || p.out) return false;
+  if (p.pu === 'wrap') { p.pu = ''; p.pt = 0; p.inv = 1; say(S, 'pop', { id: p.id }); return false; }
+  const n = Math.ceil(p.st.length * frac); Object.assign(p, { vx, vy, vz, stun: .85, inv: 2.2, dash: 0, np: 1, man: null, zip: null, hk: null, wall: 0, slide: 0, run: 0 }); p.s.bonked++; if (by) by.s.bonks++;
+  say(S, 'hit', { id: p.id, by: by?.id, why, vx: r1(vx), vy: r1(vy), vz: r1(vz), n }); spill(S, p, n); return true;
+}
+function boom(S, x, y, z, by) {
+  say(S, 'boom', { x: r1(x), y: r1(y), z: r1(z) });
+  for (const p of live(S)) { const dx = p.x - S.E.s - x, dy = p.y + S.E.c - y, dz = p.z - z, d = Math.hypot(dx, dy, dz); if (d < 5) { const [a, b] = L2W(S, dx, dy); knock(S, p, a / (d + .2) * 12, b / (d + .2) * 9 + 6, dz / (d + .2) * 12, 'boom', by, 1); } }
+  for (const b of S.props) { const d = Math.hypot(b.x - x, b.y - y, b.z - z); if (d < 6) { const k = 30 / b.m / (d + .5); b.vx += (b.x - x) * k; b.vy += (b.y - y) * k + 3; b.vz += (b.z - z) * k; } }
+  const ids = []; near(S.m, x - 3.4, y - 3.4, z - 3.4, x + 3.4, y + 3.4, z + 3.4, b => { if (b.br && b.k !== 'facade' && Math.hypot(b.x - x, b.y - y, b.z - z) < 3.3) ids.push(b.id); }); smash(S, ids, 'boom', x, y, z);
+}
+function bank(S, p, items, combo, mult = 1) { const got = Math.round(items.reduce((a, i) => a + ITEMS[i].v, 0) * comboOf(combo) * mult); p.bank += got; p.s.items += items.length; p.s.best = Math.max(p.s.best, got); return got; }
+export function throwTop(S, p, dx, dy, dz) { // world direction
+  if (p.out || p.stun > 0 || !p.st.length || S.t < 0) return; const l0 = Math.hypot(dx, dy, dz) || 1, i = p.st.pop(), v = 17; dx /= l0; dy /= l0; dz /= l0;
+  const [vx, vy] = W2L(S, dx * v + p.vx * .6, dy * v + 2.2 + p.vy * .3), [ox, oy] = W2L(S, dx * .7, dy * .7 + 1.45), l = spawnLoot(S, i, p.x + ox, p.y + oy, p.z + dz * .7, [vx, vy, dz * v + p.vz * .6]);
+  l.thr = 1.3; l.by = p.id; l.lk = .6; if (ITEMS[i].fx === 'bomb') { l.fuse = p.fuse; p.fuse = 0; } say(S, 'throw', { id: p.id, i });
+}
+export function leap(S, p) {
+  if (p.out) return;
+  if (S.t < EVAC) { // too early: a drone brings you back, minus your things
+    const n = p.st.length; spill(S, p, 0); p.st = []; p.fuse = 0; const keep = { bank: p.bank, s: p.s, ai: p.ai, tx: undefined }; spawn(S, p); Object.assign(p, keep, { inv: 2 }); p.x0 = 1; say(S, 'rescue', { id: p.id, n, x: r1(p.x), y: r1(p.y), z: r1(p.z) }); return;
+  }
+  p.out = 1; const k = leapMult(S.t), n = p.st.length, got = bank(S, p, p.st, n, k), bonus = Math.round(2500 * k); p.bank += bonus; p.st = []; p.fuse = 0; say(S, 'out', { id: p.id, v: got + bonus, k: r1(k) });
+}
+
+// ---------- furniture ----------
+function stepProps(S, dt) {
+  const { m, E } = S, g = G * E.gm, gx = g * E.s, gy = -g * E.c, slick = E.wet ? .35 : 1;
+  for (const b of S.props) {
+    if (!b.on) continue; b.vx += gx * dt; b.vy += gy * dt;
+    const f = b.mu * slick * dt, fr = (n, k1, k2) => { const v = Math.hypot(b[k1], b[k2]), q = v > 0 ? Math.max(0, 1 - f * n / v) : 0; b[k1] *= q; b[k2] *= q; };
+    if (b.fy) fr(Math.abs(gy), 'vx', 'vz'); if (b.fx) fr(Math.abs(gx), 'vy', 'vz');
+    b.fx = b.fy = b.fz = 0;
+    for (const [q, v, h, F] of [['x', 'vx', 'hx', 'fx'], ['y', 'vy', 'hy', 'fy'], ['z', 'vz', 'hz', 'fz']]) {
+      b[v] = clamp(b[v], -15, 15); const was = b[v], steps = Math.max(1, Math.ceil(Math.abs(was) * dt / .14));
+      for (let n = 0; n < steps && b[v] === was; n++) {
+        b[q] += was * dt / steps; let stop = null; const broke = [];
+        near(m, b.x - b.hx, b.y - b.hy, b.z - b.hz, b.x + b.hx, b.y + b.hy, b.z + b.hz, w => {
+          const sp = Math.abs(was); if (w.br === 1 && sp > 2.5 || w.br === 2 && sp > 4 && b.m > 1.5 || w.br === 3 && sp > 7.5 && b.m > 6) { broke.push(w.id); return; } stop = w;
+        });
+        if (broke.length) { smash(S, broke, 'prop', b.x, b.y, b.z); if (!stop) b[v] = was * .72; }
+        if (stop) { b[q] = was > 0 ? stop[q] - stop[h] - b[h] - .002 : stop[q] + stop[h] + b[h] + .002; b[F] = 1; if (Math.abs(was) > 3.4) say(S, 'thud', { x: r1(b.x), y: r1(b.y), z: r1(b.z), m: b.m, v: r1(Math.abs(was)) }); b[v] = Math.abs(was) > 1.6 ? -was * .15 : 0; if (b[v] === 0 && was === 0) break; }
+      }
+      for (const o of S.props) if (o !== b && o.on && hits(b, o)) {
+        const sd = Math.sign(b[q] - o[q]) || 1; if (was * sd < 0) { const u = (b.m * was + o.m * o[v]) / (b.m + o.m); b[v] = o[v] = u; b[F] = 1; }
+        const to = o[q] + sd * (b[h] + o[h] + .002), old = b[q]; b[q] = to; let bad = false; near(m, b.x - b.hx, b.y - b.hy, b.z - b.hz, b.x + b.hx, b.y + b.hy, b.z + b.hz, () => bad = true); if (bad) b[q] = old;
+      }
+    }
+    if (b.x < -3 || b.x > m.X + 3 || b.z < -3 || b.z > m.Z + 3 || b.y > m.Y + 12 || b.y < -.2) { b.on = 0; say(S, 'gone', { i: S.props.indexOf(b) }); }
+  }
+}
+
+function stepLoot(S, dt) {
+  const { m, E } = S, near2 = live(S), g = G * .85 * E.gm;
+  for (const l of S.loot) {
+    const it = ITEMS[l.i], rad = it.r * .8; l.lk = Math.max(0, l.lk - dt); l.thr = Math.max(0, l.thr - dt);
+    if (l.fuse > 0 && (l.fuse -= dt) <= 0) { l.dead = 1; boom(S, l.x, l.y, l.z); continue; }
+    const alive = it.fx === 'live' || it.fx === 'goose';
+    if (alive) {
+      if ((l.ai -= dt) < 0) {
+        l.ai = .5 + S.r() * 1.3; l.a += (S.r() - .5) * 2.5; let q = null, bd = 6; for (const p of near2) { const d = Math.hypot(p.x - l.x, p.y - l.y, p.z - l.z); if (d < bd) { bd = d; q = p; } }
+        if (q) { const [dx] = L2W(S, l.x - q.x, l.y - q.y); l.a = Math.atan2(l.z - q.z, dx) + (S.r() - .5); }
+        if (l.on) { const [ux, uy] = W2L(S, 0, q ? 5 : 3); l.vx += ux; l.vy += uy; }
+      }
+      const [vx, vy] = L2W(S, l.vx, l.vy), nx = toward(vx, Math.cos(l.a) * 3, 16 * dt), nz = toward(l.vz, Math.sin(l.a) * 3, 16 * dt);[l.vx, l.vy] = W2L(S, nx, vy); l.vz = nz;
+    } else if (l.on && l.rest > .5 && Math.hypot(l.vx, l.vy, l.vz) < .15 && E.s < .3 && l.sup?.on) { l.vx = l.vy = l.vz = 0; continue; } // asleep
+    const q = it.fx === 'balloon' ? -.1 : 1; l.vx += E.s * g * q * dt; l.vy -= E.c * g * q * dt; l.on = 0;
+    const sp = Math.hypot(l.vx, l.vy, l.vz), n = Math.max(1, Math.ceil(sp * dt / .25)); if (sp > 26) { l.vx *= 26 / sp; l.vy *= 26 / sp; l.vz *= 26 / sp; }
+    for (let k = 0; k < n; k++) {
+      l.x += l.vx * dt / n; l.y += l.vy * dt / n; l.z += l.vz * dt / n;
+      const t = b => {
+        const dx = l.x - clamp(l.x, b.x - b.hx, b.x + b.hx), dy = l.y - clamp(l.y, b.y - b.hy, b.y + b.hy), dz = l.z - clamp(l.z, b.z - b.hz, b.z + b.hz), d2 = dx * dx + dy * dy + dz * dz; if (d2 >= rad * rad || d2 < 1e-9) return;
+        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d; l.x += nx * (rad - d); l.y += ny * (rad - d); l.z += nz * (rad - d);
+        const vn = (l.vx - (b.vx || 0)) * nx + (l.vy - (b.vy || 0)) * ny + (l.vz - (b.vz || 0)) * nz; if (vn < 0) { if (b.br === 1 && b.k !== 'facade' && vn < -9) { smash(S, [b.id], 'prop', l.x, l.y, l.z); return; } const e = vn < -2 ? 1.35 : 1; l.vx -= vn * nx * e; l.vy -= vn * ny * e; l.vz -= vn * nz * e; }
+        if (-nx * E.s + ny * E.c > .6) { l.on = 1; l.sup = b; const f = Math.max(0, 1 - 3.4 * dt / n); l.vx *= f; l.vy *= f; l.vz *= f; }
+      };
+      near(m, l.x - rad, l.y - rad, l.z - rad, l.x + rad, l.y + rad, l.z + rad, t); for (const b of S.props) if (b.on && Math.abs(b.x - l.x) < b.hx + rad && Math.abs(b.y - l.y) < b.hy + rad && Math.abs(b.z - l.z) < b.hz + rad) t(b);
+    }
+    l.rest = l.on ? (l.rest || 0) + dt : 0;
+    if (l.x < -2 || l.x > m.X + 2 || l.z < -2 || l.z > m.Z + 2 || l.y < -.5 || l.y > m.Y + 25) l.dead = 1;
+  }
+}
+
+export const outside = (m, p) => p.x < -1 || p.x > m.X + 1 || p.z < -1 || p.z > m.Z + 1;
+export function stepWorld(S, dt) {
+  if (S.over) return; S.t += dt; const { E, r, m } = S; setTilt(E, tilt(S.lvl, S.t));
+  if (S.t < 0) { for (const p of S.players) if (p.bot) stepPlayer(p, {}, E, dt); stepProps(S, dt); stepLoot(S, dt); return; }
+  while (S.plan.length && S.t > S.plan[0][0]) {
+    const [, k] = S.plan.shift(); S.ambient = { k, t: 13 }; say(S, 'chaos', { c: k });
+    if (k === 'geese') for (let i = 0; i < 9; i++) spawnLoot(S, ID.goose); if (k === 'cash') for (let i = 0; i < 34; i++) spawnLoot(S, r() < .2 ? ID.moneybag : ID.cash);
+    if (k === 'quake') for (let i = 0; i < 6; i++) { const c = cellPos(m, m.solid[r() * m.solid.length | 0]); fracture(S, c[0], c[1], c[2], 2.5 + r() * 2, .8 + r() * 3); }
+  }
+  if (S.ambient && (S.ambient.t -= dt) <= 0) S.ambient = null; E.gm = S.ambient?.k === 'moon' ? .42 : 1; E.wet = S.ambient?.k === 'wet' ? 1 : 0;
+  if (!E.evac && S.t > EVAC) { E.evac = 1; say(S, 'evac'); }
+  if ((S.drip -= dt) < 0) { S.drip = 1.3; if (S.loot.length < 95) spawnLoot(S, r() < .14 ? r() * 4 | 0 : undefined); }
+  collapse(S, dt);
+  for (const p of S.players) if (p.bot && !p.out) { stepPlayer(p, botThink(S, p, dt), E, dt); }
+  for (const p of S.players) if (p.brk.length) { const ids = p.brk.splice(0); smash(S, ids, 'player', p.x, p.y + 1, p.z); }
+  stepProps(S, dt); stepLoot(S, dt);
+  const ps = live(S);
+  for (const p of ps) {
+    const cx = p.x - E.s * .9, cy = p.y + E.c * .9;
+    if (p.remote) { p.stun = Math.max(0, p.stun - dt); p.inv = Math.max(0, p.inv - dt); }
+    if (!p.remote && outside(m, p)) { leap(S, p); continue; }
+    p.np = Math.max(0, p.np - dt); if (p.pu && (p.pt -= dt) <= 0) p.pu = '';
+    if (p.fuse > 0 && (p.fuse -= dt) <= 0) { const k = p.st.findIndex(i => ITEMS[i].fx === 'bomb'); if (k >= 0) p.st.splice(k, 1); p.inv = 0; p.fuse = 0; boom(S, cx, cy, p.z); }
+    if (p.st.some(i => ITEMS[i].fx === 'goose') && (p.tick -= dt) <= 0) { p.tick = 3 + r() * 2; say(S, 'honk', { id: p.id }); const k = p.st.findIndex(i => ITEMS[i].fx !== 'goose'); if (k >= 0) { const [i] = p.st.splice(k, 1), l = spawnLoot(S, i, cx, cy, p.z, [(r() - .5) * 8, 4, (r() - .5) * 8]); l.lk = .8; if (ITEMS[i].fx === 'bomb') { l.fuse = p.fuse; p.fuse = 0; } } }
+    if (p.stun <= 0) for (const l of S.loot) {
+      if (l.dead) continue; const it = ITEMS[l.i], dx = cx - l.x, dy = cy - l.y, dz = p.z - l.z, d = Math.hypot(dx, dy, dz);
+      if (l.thr > 0 && l.by !== p.id) { if (d < .95 + it.r && Math.hypot(l.vx, l.vy, l.vz) > 7) { const by = S.players.find(o => o.id === l.by), [vx, vy] = L2W(S, l.vx, l.vy); if (knock(S, p, vx * .55, 4.5, l.vz * .55, l.i, by)) { l.vx *= -.3; l.vy *= -.3; l.vz *= -.3; } l.thr = 0; } continue; }
+      if (p.pu === 'magnet' && d < 7 && l.lk <= 0 && p.st.length < CAP) { l.rest = 0; l.vx += dx / (d + .1) * 70 * dt; l.vy += dy / (d + .1) * 70 * dt; l.vz += dz / (d + .1) * 70 * dt; }
+      if (d > 1.15 + it.r || l.lk > 0 || p.np > 0) continue;
+      if (it.fx.startsWith('p:')) { l.dead = 1; p.pu = it.fx.slice(2); p.pt = 11; say(S, 'pup', { id: p.id, i: l.i }); continue; }
+      if (p.st.length >= CAP) continue; l.dead = 1; p.st.push(l.i); p.np = .06; if (it.fx === 'bomb') p.fuse = l.fuse || 13; say(S, 'get', { id: p.id, i: l.i });
+    }
+    for (const h of m.chutes) if (p.st.length && Math.hypot(cx - h.x, cy - h.y, p.z - h.z) < 1.75) { const n = p.st.length, got = bank(S, p, p.st, n); p.st = []; p.fuse = 0; say(S, 'bank', { id: p.id, v: got, n, x: h.x, y: h.y, z: h.z }); }
+    for (const b of S.props) {
+      if (!b.on || Math.abs(b.x - cx) > b.hx + 1.1 || Math.abs(b.y - cy) > b.hy + 1.1 || Math.abs(b.z - p.z) > b.hz + .45) continue; const dx = clamp(cx, b.x - b.hx, b.x + b.hx) - cx, dy = clamp(cy, b.y - b.hy, b.y + b.hy) - cy, dz = clamp(p.z, b.z - b.hz, b.z + b.hz) - p.z, d = Math.hypot(dx, dy, dz) || .01; if (d > .75) continue;
+      const nx = -dx / d, ny = -dy / d, nz = -dz / d, vn = b.vx * nx + b.vy * ny + b.vz * nz;
+      if (vn > 4.4 && b.m > 1.5) { const [vx, vy] = L2W(S, b.vx, b.vy); knock(S, p, vx * .9, Math.max(3, vy * .5 + 3), b.vz * .9, b.k, null); }
+      else { const [wx, wy] = L2W(S, nx, ny), pv = -(p.vx * wx + p.vy * wy + p.vz * nz); if (pv > 1) { const f = (p.dash > 0 ? 160 : 26) / b.m * dt; b.vx -= nx * f; b.vz -= nz * f; } }
+    }
+  }
+  for (const a of ps) if (a.dash > 0 && !a.out) for (const b of ps) { if (a === b || b.out || Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 1.55) continue; if (knock(S, b, a.vx * .7, 4.5, a.vz * .7, 'tackle', a)) a.dash = Math.min(a.dash, .05); }
+  for (const l of S.loot) if (!l.dead && l.by !== null) for (const h of m.chutes) if (Math.hypot(l.x - h.x, l.y - h.y, l.z - h.z) < 1.6) { const p = S.players.find(o => o.id === l.by); if (!p || p.out || ITEMS[l.i].fx.startsWith('p:')) continue; l.dead = 1; say(S, 'bank', { id: p.id, v: bank(S, p, [l.i], 1, 1.25), n: 1, x: h.x, y: h.y, z: h.z, far: 1 }); }
+  S.loot = S.loot.filter(l => !l.dead);
+  if (!live(S).length) S.t = Math.min(ROUND, S.t + dt * 5); // everybody is out: hurry up and fall
+  if (S.t >= ROUND) finish(S);
+}
+function finish(S) {
+  S.over = 1; for (const p of S.players) if (!p.out) { p.lost = value(p) + Math.round(p.bank / 2); p.bank = Math.round(p.bank / 2); p.splat = 1; } else p.splat = 0;
+  const aw = [], give = (t, f, min) => { const p = [...S.players].sort((a, b) => f(b) - f(a))[0]; if (p && f(p) >= min && !aw.some(a => a.id === p.id)) aw.push({ id: p.id, t }); };
+  give('Biggest single haul', p => p.s.best, 12000); give('Human wrecking ball', p => p.s.smash, 6); give('Tackle champion', p => p.s.bonks, 2); give('Never touched the floor', p => p.s.wall, 5); give('Professional victim', p => p.s.bonked, 3); give('Butterfingers', p => p.s.drops, 4); give('Pancake of the match', p => p.splat ? p.lost : 0, 1);
+  say(S, 'over', { aw, crash: 1, r: [...S.players].sort((a, b) => b.bank - a.bank).map(p => ({ id: p.id, v: p.bank, splat: p.splat, items: p.s.items })) });
+}
+
+// ---------- bots ----------
+function edge(m, a, b) { const e = m.edges.get(a < b ? a + '|' + b : b + '|' + a); if (!e) return null; let cost = 1e9, at = null, brk = 0; e.ids.forEach((id, i) => { const x = id < 0 ? null : m.boxes[id], c = !x || !x.on ? 0 : x.br === 1 ? .5 : x.br === 2 ? 1.6 : 1e9; if (c < cost) { cost = c; at = e.at[i]; brk = c > 0; } }); return at ? { cost, at, brk } : null; }
+function flood(S, from) { // cheapest way from here to every room, given what is still standing
+  const { m, E } = S, n = m.nx * m.nz * m.nf, d = new Float64Array(n).fill(1e9), prev = new Int32Array(n).fill(-1), q = [[0, from]]; d[from] = 0; const nxz = m.nx * m.nz;
+  while (q.length) {
+    let bi = 0; for (let i = 1; i < q.length; i++) if (q[i][0] < q[bi][0]) bi = i; const [du, u] = q.splice(bi, 1)[0]; if (du > d[u]) continue; const i = u % m.nx, k = (u / m.nx | 0) % m.nz, f = u / nxz | 0;
+    for (const [v, ok, dx, dy] of [[u + 1, i < m.nx - 1, 1, 0], [u - 1, i > 0, -1, 0], [u + m.nx, k < m.nz - 1, 0, 0], [u - m.nx, k > 0, 0, 0], [u + nxz, f < m.nf - 1, 0, 1], [u - nxz, f > 0, 0, -1]]) { if (!ok) continue; const e = edge(m, u, v); if (!e) continue; const rise = -dx * E.s + dy * E.c, c = du + 1 + e.cost + Math.max(0, rise) * 1.6; if (c < d[v]) { d[v] = c; prev[v] = u; q.push([c, v]); } }
+  }
+  return { d, prev };
+}
+export function botThink(S, p, dt) {
+  const a = p.ai, { m, E, r } = S, inp = { mx: 0, mz: 0, hold: true, jump: false, dash: false, crouch: false, hook: false, hookHold: true };
+  if (p.stun > 0 || p.man || p.zip) return inp; const cx = p.x - E.s * .9, cy = p.y + E.c * .9, here = cellAt(m, cx, cy, p.z); a.re -= dt; a.jc = (a.jc || 0) - dt; a.pan = Math.max(0, (a.pan || 0) - dt); a.still += dt;
+  if (a.re <= 0 || (a.lid && !S.loot.some(l => l.id === a.lid))) {
+    a.re = .8 + r() * .7; a.lid = 0; const F = flood(S, here); let g = null; a.exit = 0;
+    if (S.t > EVAC + a.nerve) { let bd = 1e9; for (let c = 0; c < F.d.length; c++) { const i = c % m.nx, k = (c / m.nx | 0) % m.nz, q = cellPos(m, c); for (const [ok, x, z] of [[i === m.nx - 1, m.X + 4, q[2]], [k === 0, q[0], -4], [k === m.nz - 1, q[0], m.Z + 4]]) if (ok && F.d[c] < bd) { bd = F.d[c]; g = { x, y: q[1] + 1.2, z, c }; } } a.exit = 1; }
+    else if (p.st.length >= a.greed || value(p) > 22000 || (p.fuse > 0 && p.fuse < 6)) { let bd = 1e9; for (const h of m.chutes) if (F.d[h.c] < bd) { bd = F.d[h.c]; g = h; } }
+    else { let bs = -1; for (const l of S.loot) { const c = cellAt(m, l.x, l.y, l.z); if (F.d[c] > 1e8) continue; const sc = ((ITEMS[l.i].v || 3000) + 400) / (F.d[c] * 4 + Math.hypot(l.x - p.x, l.z - p.z) * .4 + 3) * (.6 + r() * .8); if (sc > bs) { bs = sc; g = l; a.lid = l.id; } } }
+    a.goal = g; a.path = null; if (g) { let c = g.c ?? cellAt(m, g.x, g.y, g.z), n = 0; const path = []; while (c !== here && c >= 0 && n++ < 99) { path.push(c); c = F.prev[c]; } if (c === here) a.path = path; }
+  }
+  if (!a.goal) return inp;
+  while (a.path?.length && a.path[a.path.length - 1] === here) a.path.pop();
+  let tx = a.goal.x, ty = a.goal.y, tz = a.goal.z, brk = a.exit && !a.path?.length;
+  if (a.path?.length) { const c = a.path[a.path.length - 1], e = edge(m, here, c), q = cellPos(m, c); if (e) { [tx, ty, tz] = e.at; brk = e.brk; if (Math.hypot(tx - cx, ty - cy, tz - p.z) < 1.25) { tx += (q[0] - tx) * .7; ty += (q[1] + 1.4 - ty) * .7; tz += (q[2] - tz) * .7; } } else a.re = 0; }
+  const [dx, dy] = L2W(S, tx - cx, ty - cy), dz = tz - p.z, hd = Math.hypot(dx, dz); p.yaw = Math.atan2(-dx, -dz); inp.mz = hd > .3 ? 1 : 0;
+  if (dy > 1 && p.hcd <= 0 && !p.hk && a.jc <= 0) { const h = .9; inp.hook = true; inp.at = { x: tx - E.s * h, y: ty + E.c * h, z: tz }; a.jc = .5; }
+  else if (dy > .5 && p.on && a.jc <= 0 && hd < 3) { inp.jump = true; a.jc = .35; }
+  if (p.hk) inp.mz = dy > 1.2 ? 0 : 1;
+  if (brk && hd < 2.6 && p.dcd <= 0) inp.dash = true;
+  if (p.block > 0 && p.on && a.jc <= 0) { inp.jump = true; a.jc = .4; }
+  if (Math.hypot(p.x - (a.lx || 0), p.y - (a.ly || 0), p.z - (a.lz || 0)) > 1.4) { a.lx = p.x; a.ly = p.y; a.lz = p.z; a.still = 0; }
+  if (a.still > 1.3) { a.still = 0; a.pan = .5; a.pd = r() * 6.28; inp.jump = true; if (r() < .6) inp.dash = true; if (r() < .5) a.re = 0; }
+  if (a.pan > 0) { p.yaw = a.pd; inp.mz = 1; if (inp.dash) p.yaw = a.pd; }
+  if (p.dcd <= 0 && S.t > 4 && r() < a.mean * dt * 2.2) for (const o of S.players) { if (o === p || o.out || o.inv > 0 || !o.st.length) continue; const [ex, ey] = L2W(S, o.x - p.x, o.y - p.y), ez = o.z - p.z, d = Math.hypot(ex, ez); if (d < 5 && Math.abs(ey) < 1.2) { if (r() < .4 && p.st.length > 1) throwTop(S, p, ex, ey + d * .06, ez); else if (d < 3.4) { p.yaw = Math.atan2(-ex, -ez); inp.dash = true; inp.mz = 1; } break; } }
+  if (p.on && p.run > .7 && r() < dt * .25) a.cr = .5; if ((a.cr = (a.cr || 0) - dt) > 0) inp.crouch = true;
+  return inp;
+}
+export function makeBot(id, used = [], r = Math.random) { const names = BOT_NAMES.filter(n => !used.includes(n)); return newPlayer(id, names[r() * names.length | 0], r() * SKINS.length | 0, true); }
