@@ -56,7 +56,8 @@ function part(style, k) { const c = cache[style] ||= {}; if (!c[k]) { seed = 7 +
 export function surfaces(style) { for (const k in PART) part(style, k); return cache[style]; }
 export function* paintAhead() { for (const style in FLOOR) for (const k in PART) yield part(style, k); } // one small piece at a time, for a menu with nothing better to do
 // draws lettering now, and again once the web fonts have arrived
-export const lettered = (t, draw) => { draw(); Promise.all([document.fonts.load('40px Bangers'), document.fonts.load('40px "Lilita One"')]).then(() => { draw(); t.needsUpdate = true; }, () => { }); return t; };
+const sheet = new Promise(ok => { const l = document.getElementById('fonts'); !l || l.media === 'all' ? ok() : l.addEventListener('load', ok); }); // the game never waits for the font server
+export const lettered = (t, draw) => { draw(); sheet.then(() => Promise.all([document.fonts.load('40px Bangers'), document.fonts.load('40px "Lilita One"')])).then(() => { draw(); t.needsUpdate = true; }, () => { }); return t; };
 // funny posters, 4 x 4 atlas
 export function posters() {
   if (cache.post) return cache.post; const g = cv(1024, 1024), P = [
