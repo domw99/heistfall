@@ -166,6 +166,12 @@ const LESSON = [['move', TOUCH ? 'Drag left to leg it, drag right to look shifty
 function done(k) { if (!k || learnt.has(k) || !playing) return; learnt.add(k); store.set('learnt', [...learnt]); }
 let lostChutes = 0, rankAt = 0, aim = null, aimN = 0; const tagEls = Array.from({ length: MAXP }, () => { const t = el('div', 'tag3'); t.append(el('b'), el('span')); t.hidden = true; $('marks').append(t); return t; }), chuteEls = [0, 1, 2].map(() => { const t = el('div', 'mark'); t.append(el('b', '', '▼'), el('span')); t.hidden = true; $('marks').append(t); return t; });
 const place = (t, q, show) => { t.hidden = !show; if (show) t.style.transform = `translate(${(q.x * .5 + .5) * innerWidth}px,${(-q.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; };
+const SEE = new Set(['rail', 'glass', 'facade']), seen = []; let turn = 0;
+function sight(p) { // can I see this thief's head? Glass doesn't count
+  let x = me.x, y = me.y + EYE, z = me.z, dx = p.x - x, dy = p.y + 1.65 - y, dz = p.z - z, L = Math.hypot(dx, dy, dz) || 1; dx /= L; dy /= L; dz /= L;
+  for (let i = 0; i < 6 && L > .3; i++) { const h = cast(S.E, x, y, z, dx, dy, dz, L); if (!h) return true; if (!SEE.has(h.b.k)) return false; const s = h.t + .12; x += dx * s; y += dy * s; z += dz * s; L -= s; } return true;
+}
+const under = q => q.y > .72 && Math.abs(q.x) < .16 || q.y > .45 && Math.abs(q.x) > .62; // where the clock, money and ranks are
 function hud(now) {
   if (now > bigT) $('big').classList.remove('on'); if (now > tipT) $('tip').textContent = '';
   if (!me) return; const fp = !me.out && !S.over, left = Math.max(0, ROUND - S.t), v = value(me), n = me.st.length; $('fp').hidden = !fp;
@@ -178,7 +184,7 @@ function hud(now) {
   $('hunt').hidden = !(fp && S.boss?.tgt === me.id && S.boss.pose !== 'stun' && S.t < ROUND - 6); if (!$('hunt').hidden) { const dx = S.boss.x - me.x, dz = S.boss.z - me.z, s = Math.sin(me.yaw), c = Math.cos(me.yaw); $('hunt').firstChild.style.transform = `rotate(${Math.atan2(dx * c - dz * s, -dx * s - dz * c)}rad)`; } if (!$('hunt').hidden) $('hunt').lastChild.textContent = Math.round(Math.hypot(S.boss.x - me.x, S.boss.y - me.y, S.boss.z - me.z)) + ' m away';
   let near = 1e9, nk = -1; S.m.chutes.forEach((h, i) => { if (h.off) return; const d = Math.hypot(h.x - me.x, (h.y - me.y) * 1.6, h.z - me.z); if (d < near) { near = d; nk = i; } });
   S.m.chutes.forEach((h, i) => { const q = view.project(h.x, h.y + .8, h.z), t = chuteEls[i], on = !h.off && fp && S.t > 0 && (n > 0 || !learnt.has('bank')) && !q.back && Math.abs(q.x) < .97 && Math.abs(q.y) < .95; place(t, q, on); if (on) { t.lastChild.textContent = Math.round(q.d) + ' m'; t.classList.toggle('best', i === nk); } });
-  S.players.forEach((p, i) => { const t = tagEls[i]; if (!t) return; let on = p !== me && !p.out && fp, q; if (on) { q = view.project(p.x - S.E.s * 2.15, p.y + S.E.c * 2.15, p.z); on = !q.back && q.d < (p.em > now ? 40 : 16) && Math.abs(q.x) < 1; } place(t, q, on); if (on) { t.firstChild.textContent = p.n; t.lastChild.textContent = p.em > now ? EMOTES[p.ee] : p.st.length > 2 ? '💰'.repeat(Math.min(4, p.st.length / 2.5 | 0)) : ''; t.style.opacity = clamp(1.6 - q.d / 14, .35, 1); } });
+  turn++; S.players.forEach((p, i) => { const t = tagEls[i]; if (!t) return; if ((turn + i) % 8 === 0) seen[i] = p !== me && !p.out && sight(p); let on = p !== me && !p.out && fp, q; if (on) { q = view.project(p.x - S.E.s * 2.15, p.y + S.E.c * 2.15, p.z); on = !q.back && q.d < (p.em > now ? 40 : 16) && Math.abs(q.x) < 1 && !under(q) && (seen[i] || p.em > now); } place(t, q, on); if (on) { t.firstChild.textContent = p.n; t.lastChild.textContent = p.em > now ? EMOTES[p.ee] : p.st.length > 2 ? '💰'.repeat(Math.min(4, p.st.length / 2.5 | 0)) : ''; t.style.opacity = clamp(1.6 - q.d / 14, .35, 1); } });
 }
 function emote(id, e) { const p = who(id); if (!p || !EMOTES[e]) return; p.em = performance.now() + 2200; p.ee = e; if (p === me) { big(EMOTES[e], '', .8); } play('pop', atP(p) * .7); }
 const sendEmote = e => { if (!me || !EMOTES[e]) return; emote(me.id, e); if (net.role === 'guest') toHost({ t: 'emote', e }); else all({ t: 'emote', id: me.id, e }); };

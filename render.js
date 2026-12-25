@@ -30,7 +30,7 @@ function lit(mat, extra) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GL_BAY).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       vec3 lnn=normalize(mat3(uInv)*inverseTransformDirection(normal,viewMatrix));vec4 bl=bay(vWp,lnn);reflectedLight.indirectDiffuse*=bl.a;reflectedLight.indirectSpecular*=bl.a;reflectedLight.directDiffuse+=bl.rgb*BRDF_Lambert(material.diffuseContribution);reflectedLight.directSpecular+=bl.rgb*material.specularColorBlended*(1.-material.roughness)*.22;
       ${extra || ''}`);
-  }; const key = Math.random() + ''; mat.customProgramCacheKey = () => key; return mat;
+  }; const key = 'lit' + (mat.userData.key || '') + prev + (extra || ''); mat.customProgramCacheKey = () => key; return mat;
 }
 lit(kitMaterial);
 const armMat = kitMaterial.clone(); armMat.onBeforeCompile = (s, r) => { kitMaterial.onBeforeCompile.call(kitMaterial, s, r); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z=gl_Position.z*.08-gl_Position.w*.92;'); }; armMat.customProgramCacheKey = () => 'arms'; // drawn in front of walls
@@ -42,7 +42,8 @@ function dress(ch, own) { const k = own + ch.sk; if (ch.own === k) return; ch.ow
 // ---- building materials
 const ATTR = 'attribute vec4 aE;attribute float aD;attribute float aR;varying vec4 vE;varying float vD,vR;varying vec3 vT,vH,vNl;uniform float uTime;';
 function towerMat(o, kind, U = {}) {
-  const m = new THREE.MeshStandardMaterial(o), lift = o.transparent ? '' : `totalEmissiveRadiance+=diffuseColor.rgb*${kind === 'steel' ? '.42' : kind === 'floor' ? '.22' : '.13'};`; m.forceSinglePass = true; m.normalScale.setScalar(.35); m.onBeforeCompile = s => {
+  const m = new THREE.MeshStandardMaterial(o), lift = o.transparent ? '' : `totalEmissiveRadiance+=diffuseColor.rgb*${kind === 'steel' ? '.42' : kind === 'floor' ? '.22' : '.13'};`; m.forceSinglePass = true; m.userData.key = [kind, o.transparent, U.uMull?.value, U.uCeil ? 1 : 0].join(); // same recipe, same shader: the next building starts without compiling anything
+   m.normalScale.setScalar(.35); m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + ATTR.replace('uniform float uTime;', 'uniform float uTime2;')).replace('#include <uv_vertex>', `#include <uv_vertex>
       vE=aE;vD=aD;vR=aR;vNl=normal;vH=.5*vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vT=position*2.*vH;vec3 lp=(instanceMatrix*vec4(position,1.)).xyz;
@@ -182,8 +183,8 @@ class Particles {
 const trash = root => setTimeout(() => root.traverse(o => { if (o.isInstancedMesh) o.dispose(); for (const m of [o.material, o.customDepthMaterial].flat()) { if (!m || m === kitMaterial || m === armMat) continue; for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u.value)]) if (v?.isTexture) v.dispose(); m.dispose(); if (o.geometry !== unit && o.geometry !== ballG) o.geometry?.dispose(); } }), 2500);
 export class View {
   constructor(canvas) {
-    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.info.autoReset = false; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.autoUpdate = false; this.sT = 1;
-    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(90, 1, .07, 1200); this.scene.add(this.cam); this.chars = new Map(); this.loot = new Map(); this.props = []; this.tags = new Map(); this.sh = { tr: 0, x: 0, y: 0, r: 0 }; this.c = { eye: EYE, roll: 0, dip: 0, dv: 0, bob: 0, fov: 0, pit: 0, flip: 0, sp: 0, hurt: 0, oa: 0 }; this.fov = 95; this.post = new Post(r, this.scene, this.cam, NOISE); const g = r.getContext(), i = g.getExtension('WEBGL_debug_renderer_info'); this.weak = /Radeon\(TM\) (Graphics|Vega)|Intel|UHD|Iris|Mali|Adreno|SwiftShader|llvmpipe|Basic Render/i.test(i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : '') && !/Arc\(TM\) [AB]\d/.test(i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : ''); if (this.weak) this.post.scale = .6; this.quality(this.weak ? 0 : 2);
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.debug.checkShaderErrors = location.search.includes('debug'); r.shadowMap.enabled = true; r.info.autoReset = false; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.autoUpdate = false; this.sT = 1;
+    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(90, 1, .07, 1200); this.scene.add(this.cam); { const w = new THREE.Mesh(unit, armMat); w.scale.setScalar(0); w.frustumCulled = false; this.scene.add(w); } /* drawn at size zero so the menu compiles the arm shader before the first round */ this.chars = new Map(); this.loot = new Map(); this.props = []; this.tags = new Map(); this.sh = { tr: 0, x: 0, y: 0, r: 0 }; this.c = { eye: EYE, roll: 0, dip: 0, dv: 0, bob: 0, fov: 0, pit: 0, flip: 0, sp: 0, hurt: 0, oa: 0 }; this.fov = 95; this.post = new Post(r, this.scene, this.cam, NOISE); const g = r.getContext(), i = g.getExtension('WEBGL_debug_renderer_info'); this.weak = /Radeon\(TM\) (Graphics|Vega)|Intel|UHD|Iris|Mali|Adreno|SwiftShader|llvmpipe|Basic Render/i.test(i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : '') && !/Arc\(TM\) [AB]\d/.test(i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : ''); if (this.weak) this.post.scale = .6; this.quality(this.weak ? 0 : 2);
   }
   quality(q) { // 0 low, 1 medium, 2 high
     this.q = q; if (this.env) { const s = this.env.sun.shadow; s.mapSize.setScalar(q > 1 ? 2048 : 1024); s.map?.dispose(); s.map = null; this.env.sun.castShadow = q > 0; } if (this.fx) this.fx.q = [.4, .7, 1][q]; if (this.tw) this.tw.dec.g.visible = q > 0; this.sT = 1; this.size();
