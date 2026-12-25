@@ -150,6 +150,7 @@ class Tower {
   dispose(scene) { scene.remove(this.g); trash(this.g); }
 }
 
+const slab = unit.clone(); slab.setAttribute('color', new THREE.BufferAttribute(new Float32Array(slab.attributes.position.count * 3).fill(1), 3)); // rubble material wants a colour per corner
 const chipG = (() => { // a broken lump: a block with its corners knocked off, paler where it broke. Shared, never freed
   const cut = [[1, 1, .7, .56], [-1, .8, 1, .6], [.9, -1, -.6, .58], [-.7, -1, .9, .66], [-1, .6, -1, .55], [.5, 1, -1, .62]].map(([x, y, z, d]) => [new V(x, y, z).normalize(), d]), g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3).toNonIndexed(), p = g.attributes.position, c = new Float32Array(p.count * 3), v = new V(), hit = [];
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); hit[i] = 0; for (const [n, d] of cut) { const o = v.dot(n) - d; if (o > 0) { v.addScaledVector(n, -o); hit[i] = 1; } } p.setXYZ(i, v.x, v.y, v.z); }
@@ -239,7 +240,7 @@ export class View {
   piano(x, y, z) { const g = propGeo('piano'), o = new THREE.Mesh(g, kitMaterial), r = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial().copy(ringMat)); o.castShadow = true; r.rotation.x = -Math.PI / 2; r.position.set(x, y + .06, z); this.tw.g.add(o, r); (this.pi ||= []).push({ o, r, x, y, z, t: 0, g: this.tw.g }); }
   // what is left behind: a heap of slabs and beams that the dust uncovers
   heap() {
-    const { X, Z } = this.S.m, n = 340, slab = unit.clone(); slab.setAttribute('color', new THREE.BufferAttribute(new Float32Array(slab.attributes.position.count * 3).fill(1), 3)); const h = this.pile = new THREE.InstancedMesh(slab, this.fx.cm.material, n), q = new THREE.Quaternion(), e = new THREE.Euler(), cols = ['#8d877d', '#a39c90', '#cfc7b8', '#6f6a62', { bank: '#4fa3d8', hotel: '#2fa08c', museum: '#d8cdb4', site: '#ff7a2e', casino: '#e04fd0', zoo: '#ffb13d', toys: '#f0394e' }[LEVELS[this.S.lvl].style]].map(c => Cc(c)); /* the girders keep the colour of their building */ h.castShadow = h.receiveShadow = true; h.frustumCulled = false;
+    const { X, Z } = this.S.m, n = 340, h = this.pile = new THREE.InstancedMesh(slab, this.fx.cm.material, n), q = new THREE.Quaternion(), e = new THREE.Euler(), cols = ['#8d877d', '#a39c90', '#cfc7b8', '#6f6a62', { bank: '#4fa3d8', hotel: '#2fa08c', museum: '#d8cdb4', site: '#ff7a2e', casino: '#e04fd0', zoo: '#ffb13d', toys: '#f0394e' }[LEVELS[this.S.lvl].style]].map(c => Cc(c)); /* the girders keep the colour of their building */ h.castShadow = h.receiveShadow = true; h.frustumCulled = false;
     for (let i = 0; i < n; i++) { const a = rnd(6.283), r = Math.sqrt(rnd(1)), beam = rnd() < .3; q.setFromEuler(e.set(rnd(.7, -.7), rnd(6.3), rnd(.7, -.7))); h.setMatrixAt(i, M4.compose(P.set(X / 2 + Math.cos(a) * r * X * .62, (1 - r) * rnd(5.5, 2.5) + .2, Z / 2 + Math.sin(a) * r * Z * .62), q, beam ? Sc.set(rnd(5, 2.5), .28, .28) : Sc.set(rnd(3, 1), rnd(.7, .25), rnd(2.6, .9)))); h.setColorAt(i, cols[beam ? 4 : rnd(4) | 0]); }
     h.scale.y = .001; this.fg.add(h);
   }
