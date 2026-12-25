@@ -178,7 +178,7 @@ function done(k) { if (!k || learnt.has(k) || !playing) return; learnt.add(k); s
 let lostChutes = 0, rankAt = 0, aim = null, aimN = 0; const tagEls = Array.from({ length: MAXP }, () => { const t = el('div', 'tag3'); t.append(el('b'), el('span')); t.hidden = true; $('marks').append(t); return t; }), chuteEls = [0, 1, 2].map(() => { const t = el('div', 'mark'); t.append(el('b', '', '▼'), el('span')); t.hidden = true; $('marks').append(t); return t; });
 let nem = null; const nemEl = el('div', 'mark nem'); nemEl.append(el('b', '', '😡'), el('span', '', 'Payback')); nemEl.hidden = true; $('marks').append(nemEl); // whoever flattened me last
 const gooseEl = el('div', 'mark goose'); gooseEl.append(el('b', '', '🪿'), el('span')); gooseEl.hidden = true; $('marks').append(gooseEl);
-const place = (t, q, show) => { t.hidden = !show; if (show) t.style.transform = `translate(${(q.x * .5 + .5) * innerWidth}px,${(-q.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; };
+const place = (t, q, show) => { if (show && performance.now() < bigT && Math.abs(q.x) < .36 && q.y > .1 && q.y < .8) show = false; /* an announcement is there */ t.hidden = !show; if (show) t.style.transform = `translate(${(q.x * .5 + .5) * innerWidth}px,${(-q.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; };
 const SEE = new Set(['rail', 'glass', 'facade']), seen = []; let turn = 0;
 function sight(p) { // can I see this thief's head? Glass doesn't count
   let x = me.x, y = me.y + EYE, z = me.z, dx = p.x - x, dy = p.y + 1.65 - y, dz = p.z - z, L = Math.hypot(dx, dy, dz) || 1; dx /= L; dy /= L; dz /= L;
