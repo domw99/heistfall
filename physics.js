@@ -156,7 +156,7 @@ function free(E, x, y, z, hs, r = R - .05) { // room to stand here?
 // is there a ledge in front, between lo and hi metres above our feet, with room on top?
 function ledge(p, E, fx, fz, lo, hi) {
   const { c, s } = E;
-  for (const d of [.5, .8, 1.1]) {
+  for (const d of [.5, .8, 1.1, .4]) { // .4: a thin rail we are already pressed against
     const ox = p.x - s * hi + fx * d * c, oy = p.y + c * hi + fx * d * s, oz = p.z + fz * d, h = wcast(E, ox, oy, oz, 0, -1, 0, hi - lo);
     if (!h || h.inside || h.wy < .72) continue;
     const X = ox + s * h.t + fx * .12 * c, Y = oy - c * h.t + fx * .12 * s, Zz = oz + fz * .12;

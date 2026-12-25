@@ -55,8 +55,10 @@ function snap(d, first) {
   for (const a of d.b) { const b = S.props[a[0]]; if (!b) continue; b.tx = a[1]; b.ty = a[2]; b.tz = a[3]; b.on = a[4]; if (first) { b.x = a[1]; b.y = a[2]; b.z = a[3]; } }
 }
 function put(p, a, first) { p.age = 0; p.tx = a[1]; p.ty = a[2]; p.tz = a[3]; p.vx = a[4]; p.vy = a[5]; p.vz = a[6]; p.tyaw = a[7]; p.pitch = a[8]; p.pose = POSES[a[9]] || 'ground'; p.side = a[10]; p.stun = a[11]; p.inv = a[12]; p.hk = a[17] ? { x: a[17][0], y: a[17][1], z: a[17][2] } : null; p.dash = a[19] ? .1 : 0; if (first || Math.hypot(p.x - p.tx, p.y - p.ty, p.z - p.tz) > 4) { p.x = p.tx; p.y = p.ty; p.z = p.tz; p.yaw = p.tyaw; } }
-function glide(p, dt) { // move other people smoothly between network updates
-  if (p.tx === undefined) return; const E = S.E, k = 1 - Math.exp(-dt * 16); if (!p.out && (p.age = (p.age || 0) + dt) < .4) { p.tx += (p.vx * E.c - p.vy * E.s) * dt * .9; p.ty += (p.vx * E.s + p.vy * E.c) * dt * .9; p.tz += p.vz * dt * .9; } p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; p.z += (p.tz - p.z) * k; const d = Math.atan2(Math.sin(p.tyaw - p.yaw), Math.cos(p.tyaw - p.yaw)); p.yaw += d * k;
+function glide(p, dt) { // move other people by their own speed between network updates, and ease the error away
+  if (p.tx === undefined) return; const E = S.E, live = !p.out && (p.age = (p.age || 0) + dt) < .4 ? 1 : 0, still = Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(p.vz) < 1, k = 1 - Math.exp(-dt * (live && !still ? 9 : 16)), a = 1 - Math.exp(-dt * 22);
+  const x = (p.vx * E.c - p.vy * E.s) * live, y = (p.vx * E.s + p.vy * E.c) * live, z = p.vz * live; p.gvx = (p.gvx || 0) + (x - (p.gvx || 0)) * a; p.gvy = (p.gvy || 0) + (y - (p.gvy || 0)) * a; p.gvz = (p.gvz || 0) + (z - (p.gvz || 0)) * a;
+  p.tx += x * dt; p.ty += y * dt; p.tz += z * dt; p.x += p.gvx * dt; p.y += p.gvy * dt; p.z += p.gvz * dt; p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; p.z += (p.tz - p.z) * k; const d = Math.atan2(Math.sin(p.tyaw - p.yaw), Math.cos(p.tyaw - p.yaw)); p.yaw += d * (1 - Math.exp(-dt * 16));
 }
 
 // ---------- network ----------
