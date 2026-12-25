@@ -291,9 +291,9 @@ function move(p, inp, E, dt) {
   // ledges: low ones are vaulted at a run, high ones are grabbed from the air
   if (ctl && mz > .3 && p.mcd <= 0 && !p.wall && p.dash <= 0) {
     let dx = fx, dz = fz; if (p.on && ml > 0) { const l = Math.hypot(wx, wz) || 1; dx = wx / l; dz = wz / l; }
-    const a = p.on ? (hsp > 1.5 || p.block > 0) ? ledge(p, E, dx, dz, .5, 1.3) : null : ledge(p, E, dx, dz, p.vy > 3 ? 1 : .35, 2.3);
+    const a = p.on ? (hsp > 1.5 || p.block > 0) ? ledge(p, E, dx, dz, .5, 1.45) : null : ledge(p, E, dx, dz, p.vy > 3 ? 1 : .35, 2.3);
     if (a && !(p.on && a.b.k === 'step')) {
-      const low = a.h < 1.35, v = Math.min(11, Math.max(5.2, hsp * (low ? 1 : .8))), d = low ? .24 - Math.min(.06, hsp * .006) : .3 + (a.h - 1.35) * .2, w = low ? 0 : .28;
+      const low = a.h < 1.46, v = Math.min(11, Math.max(5.2, hsp * (low ? 1 : .8))), d = low ? .24 - Math.min(.06, hsp * .006) : .3 + (a.h - 1.35) * .2, w = low ? 0 : .28;
       const pace = d * (1 - w) / Math.max(.1, Math.hypot((a.x - p.x) * c + (a.y - p.y) * s, a.z - p.z)); // m0, m1: enter a vault and leave any ledge at running speed (above 3 the curve would back up)
       p.man = { a: { x: p.x, y: p.y, z: p.z }, b: a, t: 0, d, w, m0: low ? Math.min(3, Math.max(0, p.vx * dx + p.vz * dz) * pace) : 0, m1: Math.min(3, v * pace), h: a.h, v, fx: dx, fz: dz };
       p.vx = p.vy = p.vz = 0; p.climb = 0; p.hk = null; p.slide = 0; p.flow = Math.min(1, p.flow + .2); say(p, low ? 'vault' : 'mantle', a.h); return move(p, inp, E, dt); // start moving this frame, not the next
