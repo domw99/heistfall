@@ -255,11 +255,11 @@ function move(p, inp, E, dt) {
     p.air += dt; p.slide = 0;
     if (p.wall) {
       const tx = -p.wz * p.wall, tz = p.wx * p.wall; // along the wall
-      const h = wcast(E, p.x - s * 1, p.y + c * 1, p.z, -p.wx, 0, -p.wz, 1.05); p.wt += dt;
-      const sp = Math.max(8.6 * wm, Math.min(12.5, Math.abs(p.vx * tx + p.vz * tz))), sgn = Math.sign(p.vx * tx + p.vz * tz) || 1;
-      if (!h || Math.abs(h.wy) > .5 || p.wt > 1.75 || mz < .1 || crouch || p.stun > 0 || (tx * sgn * fx + tz * sgn * fz) < -.1) { p.wall = 0; p.lwx = p.wx; p.lwz = p.wz; p.lwt = .45; p.wc = .13; }
+      const sp = Math.max(8.6 * wm, Math.min(12.5, Math.abs(p.vx * tx + p.vz * tz))), sgn = Math.sign(p.vx * tx + p.vz * tz) || 1, feel = a => wcast(E, p.x - s * 1 + tx * sgn * a, p.y + c * 1, p.z + tz * sgn * a, -p.wx, 0, -p.wz, 1.15); p.wt += dt;
+      let h = feel(0); if (!h || h.inside) { const f = feel(1.2) || feel(2.2); h = f && !f.inside && Math.abs(f.wy) < .5 && f.wx * p.wx + f.wz * p.wz > .9 ? f : null; } // a doorway does not end the run when the wall goes on behind it
+      if (!h || Math.abs(h.wy) > .5 || p.wt > 1.75 || p.wt > .06 && Math.abs(p.vx * tx + p.vz * tz) < 2.5 /* ran into something */ || mz < .1 || crouch || p.stun > 0 || (tx * sgn * fx + tz * sgn * fz) < -.1) { p.wall = 0; p.lwx = p.wx; p.lwz = p.wz; p.lwt = .45; p.wc = .13; }
       else {
-        p.wx = h.wx; p.wz = h.wz; const pull = (h.t - .5) * 9; p.vx = tx * sgn * sp - p.wx * pull; p.vz = tz * sgn * sp - p.wz * pull; p.vy -= (p.wt < .35 ? 3 : 7.5) * dt; p.side = (p.wx * rx + p.wz * rz) > 0 ? -1 : 1; p.flow = Math.min(1, p.flow + dt * .7);
+        p.wx = h.wx; p.wz = h.wz; const pull = (h.t - (h.b.k === 'col' ? .5 : .68)) * 9; /* far enough out to clear the pillars */ p.vx = tx * sgn * sp - p.wx * pull; p.vz = tz * sgn * sp - p.wz * pull; p.vy = Math.max(Math.min(p.vy, -1.6), p.vy - 4 * dt); if (p.vy > -1.5) for (const a of [.3, 1.1]) if (wcast(E, p.x - s * 1 + tx * sgn * a, p.y + c * 1, p.z + tz * sgn * a, 0, 1, 0, 1.15)) { p.vy = Math.max(-1.5, Math.min(p.vy, 0) - 14 * dt); break; } /* duck under a beam */ p.side = (p.wx * rx + p.wz * rz) > 0 ? -1 : 1; p.flow = Math.min(1, p.flow + dt * .7);
         if (h.b.k === 'glass' && p.wt > .5) { crack(p, h.b); p.wall = 0; }
       }
     } else {
@@ -275,7 +275,7 @@ function move(p, inp, E, dt) {
     for (const sd of [1, -1]) {
       if (hsp < 4.6) break; const h = wcast(E, p.x - s * 1, p.y + c * 1, p.z, rx * sd * .94 + fx * .34, 0, rz * sd * .94 + fz * .34, .95);
       if (!h || h.inside || Math.abs(h.wy) > .5 || h.b.hy + h.b.hx + h.b.hz < 1) continue; const into = fx * h.wx + fz * h.wz; if (into > .35 || into < -.88) continue; if (p.lwt > 0 && h.wx * p.lwx + h.wz * p.lwz > .85) continue;
-      p.wall = sd; p.wt = 0; const l = Math.hypot(h.wx, h.wz); p.wx = h.wx / l; p.wz = h.wz / l; p.side = sd; p.vy = clamp(p.vy, 2.6, 4.6); p.climbed = 0; p.dbl = Math.max(p.dbl, 0); p.s.wall++; say(p, 'wallrun'); break;
+      p.wall = sd; p.wt = 0; const l = Math.hypot(h.wx, h.wz); p.wx = h.wx / l; p.wz = h.wz / l; p.side = sd; p.vy = clamp(p.vy, 2.3, 3.4); p.climbed = 0; p.dbl = Math.max(p.dbl, 0); p.s.wall++; say(p, 'wallrun'); break;
     }
     if (!p.wall && !p.climbed && (inp.hold || p.buf > 0)) { const h = wcast(E, p.x - s * 1.1, p.y + c * 1.1, p.z, fx, 0, fz, .85); if (h && !h.inside && Math.abs(h.wy) < .55 && fx * h.wx + fz * h.wz < -.6) { p.climbed = 1; p.climb = .62; p.buf = 0; say(p, 'climb'); } }
   }
