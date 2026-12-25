@@ -300,7 +300,8 @@ export function botThink(S, p, dt) {
   if (Math.hypot(p.x - (a.lx || 0), p.y - (a.ly || 0), p.z - (a.lz || 0)) > 1.4) { a.lx = p.x; a.ly = p.y; a.lz = p.z; a.still = 0; }
   if (a.still > 1.3) { a.still = 0; a.pan = .5; a.pd = r() * 6.28; inp.jump = true; if (r() < .6) inp.dash = true; if (r() < .5) a.re = 0; }
   if (a.pan > 0) { p.yaw = a.pd; inp.mz = 1; if (inp.dash) p.yaw = a.pd; }
-  if (p.dcd <= 0 && S.t > 4 && r() < a.mean * dt * (a.goal?.st ? 9 : 2.2)) for (const o of a.goal?.st ? [a.goal] : S.players) { if (o === p || o.out || o.inv > 0 || !o.st.length) continue; const [ex, ey] = L2W(S, o.x - p.x, o.y - p.y), ez = o.z - p.z, d = Math.hypot(ex, ez); if (d < 5 && Math.abs(ey) < 1.2) { if (r() < .4 && p.st.length > 1) throwTop(S, p, ex, ey + d * .06, ez); else if (d < 3.4) { p.yaw = Math.atan2(-ex, -ez); inp.dash = true; inp.mz = 1; } break; } }
+  const foe = p.nem && S.players.find(o => o.id === p.nem && !o.out && Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) < 5); // whoever flattened me is worth a detour
+  if (p.dcd <= 0 && S.t > 4 && r() < a.mean * dt * (a.goal?.st ? 9 : foe ? 9 - 6 * S.ease : 2.2)) for (const o of a.goal?.st ? [a.goal] : foe ? [foe] : S.players) { if (o === p || o.out || o.inv > 0 || !o.st.length && o !== foe) continue; const [ex, ey] = L2W(S, o.x - p.x, o.y - p.y), ez = o.z - p.z, d = Math.hypot(ex, ez); if (d < 5 && Math.abs(ey) < 1.2) { if (r() < .4 && p.st.length > 1) throwTop(S, p, ex, ey + d * .06, ez); else if (d < 3.4) { p.yaw = Math.atan2(-ex, -ez); inp.dash = true; inp.mz = 1; } break; } }
   if (p.on && p.run > .7 && r() < dt * .25) a.cr = .5; if ((a.cr = (a.cr || 0) - dt) > 0) inp.crouch = true;
   return inp;
 }
