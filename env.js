@@ -1,6 +1,6 @@
 // Sky, sun, city and traffic. World space: y = 0 is the street.
 import * as THREE from 'three';
-import { box, cyl, merge, kitMaterial, XMAS } from './kit.js';
+import { box, cyl, merge, kitMaterial } from './kit.js';
 // a street car, 4.4 m long, facing +z; the paint is white so every instance can tint it. Glossy parts (r < .17) skip the surface painting, which cannot follow instances.
 const carGeo = () => { const G = { r: .16, m: .2 }, D = '#1a1c22', K = '#7f93a6', L = { ...G, flat: 1 }, S = [-1, 1]; return merge([box(1.86, .42, 4.4, '#fff', 0, .62, 0, G), box(1.74, .2, 1.25, '#fff', 0, .87, 1.4, L), box(1.74, .2, .95, '#fff', 0, .87, -1.62, L), box(1.6, .46, 2.15, K, 0, 1.12, -.18, L), box(1.5, .1, 1.55, '#fff', 0, 1.38, -.22, L), ...S.map(i => box(.1, .46, .1, '#fff', i * .76, 1.12, -.2, L)), ...S.map(i => box(1.9, .2, .16, D, 0, .48, i * 2.2, L)), box(1.1, .16, .06, D, 0, .68, 2.2, L), ...S.flatMap(i => S.flatMap(j => [cyl(.36, .36, .24, D, i * .86, .36, j * 1.38, { ...G, rz: Math.PI / 2, n: 12 }), cyl(.19, .19, .26, '#b9c0c8', i * .87, .36, j * 1.38, { ...G, rz: Math.PI / 2, n: 6 })])), ...S.map(i => box(.2, .14, .1, '#fff', i * 1, .98, .72, L))]); };
 const C = h => new THREE.Color(h);
@@ -86,11 +86,6 @@ export function buildEnv(scene, renderer, time, tower) {
   const nC = 90, cars = new THREE.InstancedMesh(carGeo(), kitMaterial, nC + 8), lights = new THREE.InstancedMesh(unit, new THREE.MeshBasicMaterial({ fog: true }), nC * 2 + 16), cc = ['#d8d8d8', '#222', '#b3202c', '#2456a8', '#f0c419', '#5b6770'].map(C), car = [];
   for (let i = 0; i < nC; i++) { car.push({ ax: r() < .5, lane: Math.round((r() - .5) * 7) * P + P / 2 + (r() < .5 ? 1 : -1) * 3, o: r() * 700, v: 7 + r() * 9 }); const c = cc[r() * cc.length | 0]; cars.setColorAt(i, c); lights.setColorAt(i * 2, C('#fff3cf')); lights.setColorAt(i * 2 + 1, C('#ff2a1a')); }
   for (let i = 0; i < 16; i++) { lights.setColorAt(nC * 2 + i, C('#fff')); if (i < 8) cars.setColorAt(nC + i, C('#f4f7fb')); } cars.frustumCulled = lights.frustumCulled = false; g.add(cars, lights);
-  if (XMAS) { // snow all round the camera, never inside the building
-    const n = 2600, pg = new THREE.BufferGeometry(), a = new Float32Array(n * 3).map(() => Math.random()); pg.setAttribute('position', new THREE.BufferAttribute(a, 3));
-    const sm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: U.t, bd: { value: new THREE.Vector3(tower.X, tower.Y, tower.Z) }, k: { value: .55 + .45 * (1 - T.night) } }, vertexShader: 'uniform float t;uniform vec3 bd;varying float a;void main(){vec3 B=vec3(56.,40.,56.),p=position*B;p.y-=t*(1.6+position.x*1.6);p.x+=sin(t*.7+position.z*40.)*.8;p=cameraPosition+mod(p-cameraPosition,B)-B*.5;vec4 v=viewMatrix*vec4(p,1.);float in_=step(-.3,p.x)*step(p.x,bd.x+.3)*step(-.3,p.z)*step(p.z,bd.z+.3)*step(p.y,bd.y+.2);a=(1.-in_)*step(0.,p.y)*smoothstep(28.,16.,-v.z)*smoothstep(.6,2.5,-v.z);gl_Position=projectionMatrix*v;gl_PointSize=min(13.,(.05+.05*position.y)*projectionMatrix[1][1]*900./max(.5,-v.z));if(a<.01)gl_Position=vec4(2.,2.,2.,1.);}', fragmentShader: 'uniform float k;varying float a;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(k),a*smoothstep(.5,.3,r)*.9);}' });
-    const sn = new THREE.Points(pg, sm); sn.frustumCulled = false; sn.renderOrder = 6; g.add(sn);
-  }
   const PQ = new THREE.Quaternion(), PO = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), red = C('#ff1a22').multiplyScalar(4), blue = C('#2050ff').multiplyScalar(4), dark = C('#111');
   return { city: list,
     T, sun, dir, dispose() { scene.remove(g); env.dispose(); sun.dispose(); g.traverse(o => { o.geometry?.dispose(); if (o.material !== kitMaterial) o.material?.dispose(); }); },

@@ -33,10 +33,9 @@ export const ITEMS = [
   // zoo
   I('flamingo', '🦩', 'Lawn Flamingo (Real)', 3200, 1, .36, 'live'), I('tortoise', '🐢', 'Getaway Tortoise', 5500, 5, .36, 'live'), I('croc', '🐊', 'Emotional Support Crocodile', 13000, 9, .52, 'live'), I('monkey', '🐒', 'Monkey With Your Wallet', 6800, 2, .32, 'live'),
   I('panda', '🐼', 'Unpaid Panda', 14000, 10, .5, 'live'), I('snake', '🐍', 'Fancy Scarf (Snake)', 4200, 2, .32, 'live'), I('keys', '🗝️', "Zookeeper's Keys", 2600, .3, .22), I('fish', '🐟', 'Bucket of Fish', 350, 1, .28), I('giraffe', '🦒', 'Travel Size Giraffe', 10500, 7, .55, 'live'), I('peanuts', '🥜', 'Peanuts', 5, 0, .2),
-  // toy factory
-  I('teddy', '🧸', 'Teddy With a Past', 1900, 1, .32), I('windup', '🤖', 'Wind-up Uprising', 3400, 2, .32, 'honk'), I('nutcracker', '💂', 'Judgemental Nutcracker', 6200, 3, .42), I('train', '🚂', 'The 4:15 to Nowhere', 4800, 3, .36, 'honk'),
-  I('naughty', '📋', 'The Naughty List', 8500, .5, .34), I('coal', '⚫', 'Your Actual Present', 1, 1, .22), I('cookies', '🍪', "Santa's Cookies", 700, .3, .28), I('globe', '🔮', 'Tiny Trapped Village', 5200, 1, .28, 'spook'),
-  I('jack', '🃏', 'Jack in a Mood', 2600, 2, .36, 'honk'), I('reindeer', '🦌', 'Reindeer (Off Duty)', 13500, 9, .54, 'live'),
+  // casino prizes
+  I('teddy', '🧸', 'Teddy With a Past', 1900, 1, .32), I('windup', '🤖', 'Wind-up Uprising', 3400, 2, .32, 'honk'), I('train', '🚂', 'The 4:15 to Nowhere', 4800, 3, .36, 'honk'),
+  I('jack', '🃏', 'Jack in a Mood', 2600, 2, .36, 'honk'),
   // one at a time, never in the ordinary loot
   I('golden', '🪿', 'The Golden Goose', 10000, 2, .42, 'gold'),
 ];
@@ -55,7 +54,7 @@ export const PROPS = {
   barrel: { w: .65, h: .95, d: .65, mu: .04, m: 2 }, mixer: { w: 1.3, h: 1.4, d: 1, mu: .06, m: 5 }, bricks: { w: 1.1, h: .85, d: 1.1, mu: .6, m: 8 },
   trampoline: { w: 2, h: .45, d: 2, mu: .5, m: 3, b: 2 }, plant: { w: .6, h: 1.4, d: .6, mu: .4, m: 1 },
   cage: { w: 1.5, h: 1.7, d: 1.5, mu: .35, m: 4 }, trough: { w: 1.8, h: .6, d: .8, mu: .2, m: 3 }, hay: { w: 1.4, h: .85, d: .9, mu: .5, m: 2, b: 1 }, palm: { w: .9, h: 2.4, d: .9, mu: .4, m: 2 },
-  gift: { w: 1.1, h: 1.05, d: 1.1, mu: .3, m: 2 }, tree: { w: 1.1, h: 2.5, d: 1.1, mu: .45, m: 2 }, bear: { w: 1.5, h: 1.3, d: 1.3, mu: .5, m: 3, b: 2 }, candy: { w: .6, h: 2, d: .6, mu: .1, m: 2 },
+  bear: { w: 1.5, h: 1.3, d: 1.3, mu: .5, m: 3, b: 2 },
 };
 
 // nx,nz bays of 4 m; nf floors of 4 m. open: chance a room side has no wall. holes: missing floor. style picks materials.
@@ -69,11 +68,9 @@ export const LEVELS = [
   { n: 'Unfinished Business', tag: 'A building site. No walls, bare girders, ziplines everywhere.', nx: 6, nz: 4, nf: 10, sway: 3, open: .84, door: .08, glass: 0, holes: .3, atria: 2, zips: 7, style: 'site', time: 'noon',
     loot: pick(COMMON + 'drill hardhat cone sandwich duck blueprint copper portaloo'), props: ['barrel', 'barrel', 'mixer', 'bricks', 'crate', 'crate', 'trampoline'] },
   { n: 'Casino Wobbleau', tag: 'Neon, slot machines, and it sways both ways first.', nx: 6, nz: 5, nf: 8, sway: 9, open: .5, door: .22, glass: .16, holes: .09, atria: 2, zips: 4, style: 'casino', time: 'night',
-    loot: pick(COMMON + 'slot dice disco ring chips lobster guitar shades goldbar'), props: ['slots', 'slots', 'slots', 'table', 'table', 'piano', 'sofa', 'chair'] },
+    loot: pick(COMMON + 'slot dice disco ring chips lobster guitar shades goldbar teddy windup train jack'), props: ['slots', 'slots', 'slots', 'table', 'table', 'piano', 'sofa', 'chair', 'bear'] },
   { n: 'The Vertical Zoo', tag: 'Ten floors of animals. None of them consented to this.', nx: 5, nz: 5, nf: 10, sway: 3, open: .5, door: .2, glass: .14, holes: .12, atria: 3, zips: 5, style: 'zoo', time: 'morning',
     loot: pick(COMMON + 'flamingo flamingo tortoise croc monkey monkey panda snake keys fish giraffe peanuts'), props: ['cage', 'cage', 'trough', 'hay', 'hay', 'palm', 'palm', 'crate', 'trampoline'] },
-  { n: "Santa's Sweatshop", tag: 'The elves are on strike. Help yourself.', nx: 6, nz: 5, nf: 9, sway: 2, open: .46, door: .26, glass: .1, holes: .1, atria: 2, zips: 6, style: 'toys', time: 'night',
-    loot: pick(COMMON + 'teddy teddy windup nutcracker train naughty coal cookies globe jack reindeer'), props: ['gift', 'gift', 'gift', 'tree', 'tree', 'bear', 'bear', 'candy', 'table'] },
 ];
 
 // c main colour, d second colour, k costume, l level that unlocks it
