@@ -1,6 +1,6 @@
 // All sound is synthesised, so there is nothing to download.
 let A = null, out, mus, rev, bus, noiseBuf, next = 0, beat = 0, P = 1, MUS = .19, LOUD = .5;
-export const snd = { pan: 0, mute: false, on: false, speed: 0, disco: false };
+export const snd = { pan: 0, mute: false, on: false, speed: 0, xmas: false };
 export function wake() {
   if (A) { if (A.state === 'suspended') A.resume(); return; }
   try { A = new AudioContext(); } catch { return; }
@@ -53,19 +53,22 @@ export function loops(o) { if (!A) return; for (const k in LOOP) { const [type, 
 // tiptoe jazz: walking bass, finger snaps, brushes, a vibraphone. Swings, and speeds up as the building goes
 const CH = [[0, 3, 7, 10], [0, 3, 7, 9], [5, 8, 12, 15], [7, 11, 14, 17]], WALK = [[0, 7, 10, 11], [12, 10, 7, 3], [5, 8, 12, 10], [7, 11, 14, 8]];
 const TUNE = [[12, null, 15, null, null, 14, 12, null], [10, null, null, 7, null, null, 9, null], [12, null, 17, null, 15, null, 12, null], [null, 14, null, 17, 18, 17, 14, 11], [19, null, null, 15, null, 12, null, null], [null, null, 9, 10, 12, null, 15, null], [17, 18, 17, null, 15, 12, null, null], [14, null, 11, null, 7, null, null, null]];
+// the toy factory: Jingle Bells (1857), but in minor and up to no good
+const XMAS = [[15, null, 15, null, 15, null, null, null], [15, null, 15, null, 15, null, null, null], [15, null, 19, null, 12, null, null, 14], [15, null, null, null, null, null, null, null], [17, null, 17, null, 17, null, null, 17], [17, null, 15, null, 15, null, 15, 15], [15, null, 14, null, 14, null, 15, null], [14, null, null, null, 19, null, null, null]], XC = [0, 1, 0, 1, 2, 0, 3, 3];
 const vibe = (f, v, at) => { tone(f, .9, { type: 'sine', v, at, dst: mus }); tone(f * 4, .22, { type: 'sine', v: v * .3, at, dst: mus }); tone(f, .7, { type: 'sine', v: v * .3, at: at + .28, dst: mus }); };
 const pluck = (f, v, at) => { tone(f, .34, { type: 'triangle', v, at, dst: mus }); tone(f * 2, .1, { type: 'sawtooth', v: v * .16, at, dst: mus }); noise(.02, 1100, { type: 'bandpass', v: v * .3, at, dst: mus }); };
 export function music() {
   if (!A || !snd.on || snd.mute) { next = 0; return; }
   const t = A.currentTime, hot = snd.speed; if (next < t) next = t + .05;
   while (next < t + .25) {
-    const at = next - t, i = beat % 8, q = i >> 1, off = i & 1, bar = beat >> 3, c = bar % 4, h = k => 55 * 2 ** (k / 12), step = .26 - .1 * hot; // eighth notes, the first of each pair longer
+    const at = next - t, i = beat % 8, q = i >> 1, off = i & 1, bar = beat >> 3, c = snd.xmas ? XC[bar % 8] : bar % 4, h = k => 55 * 2 ** (k / 12), step = .26 - .1 * hot; // eighth notes, the first of each pair longer
     if (!off) pluck(h(WALK[c][q]), .8, at); else if (hot > .45 || i === 7 && c % 2) pluck(h(WALK[c][q] + (i === 7 ? 1 : 0)), .5, at);
     if (!off) noise(.09, 6500, { type: 'highpass', v: q % 2 ? .2 : .12, at, dst: mus }); else noise(.03, 8500, { type: 'highpass', v: .13 + .14 * hot, at, dst: mus });
     if (!off && q % 2) { noise(.05, 2300, { type: 'bandpass', v: .5, at, dst: mus }); noise(.03, 1500, { type: 'bandpass', v: .5, at: at + .012, dst: mus }); if (hot > .55) noise(.14, 1500, { v: .5, at, dst: mus }); }
-    if (snd.disco || hot > .3 ? !off : i === 0) tone(118, .17, { to: 42, type: 'sine', v: .8, at, dst: mus });
+    if (hot > .3 ? !off : i === 0) tone(118, .17, { to: 42, type: 'sine', v: .8, at, dst: mus });
     if (i === 3 || i === 6 && c % 2) for (const k of CH[c]) tone(h(k + 24), .16, { type: 'triangle', v: .075, at, dst: mus });
-    const k = TUNE[bar % 8][i]; if (bar % 16 > 3 && k !== null) vibe(h(k + 24), .2, at);
+    if (snd.xmas) for (const f of [5200, 7900]) noise(.07, f, { type: 'bandpass', v: off ? .1 : .22, at, dst: mus }); // sleigh bells
+    const k = (snd.xmas ? XMAS : TUNE)[bar % 8][i]; if (bar % 16 > 3 && k !== null) vibe(h(k + 24), .2, at);
     beat++; next += step * (off ? .8 : 1.2);
   }
 }
