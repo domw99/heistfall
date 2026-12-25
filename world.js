@@ -18,7 +18,9 @@ export function newWorld(lvl, seed, players, ease = 0) {
     let ok = !S.props.some(o => hits(b, o, .15)) && !steps.some(q => Math.abs(b.x - q.x) < b.hx + q.hx + .1 && Math.abs(b.z - q.z) < b.hz + q.hz + .1 && b.y + b.hy > q.y && b.y - b.hy < q.y + 4.2) /* nothing on the stairs, or over the stairwell to drop on them */ && !m.chutes.some(h => Math.hypot(h.x - b.x, h.y - b.y, h.z - b.z) < 2.2); if (ok) near(m, b.x - b.hx, b.y - b.hy + .03, b.z - b.hz, b.x + b.hx, b.y + b.hy, b.z + b.hz, () => ok = false);
     if (ok) S.props.push(b);
   }
-  for (let i = 0; i < 74; i++) spawnLoot(S); for (let i = 0; i < 9; i++) spawnLoot(S, r() * 4 | 0);
+  const stash = []; for (let n = 0; n < 200 && stash.length < 8; n++) { const c = cellPos(m, m.solid[r() * m.solid.length | 0]); if (!stash.some(o => Math.hypot(o[0] - c[0], (o[1] - c[1]) * 2, o[2] - c[2]) < 9)) stash.push(c); } // a few rooms are packed, and never the same ones: the first holds the best of it
+  stash.forEach((c, k) => { for (let i = 0; i < 5; i++) { let q = LEVELS[lvl].loot[r() * L.loot.length | 0]; if (!k) for (let j = 0; j < 4; j++) { const o = L.loot[r() * L.loot.length | 0]; if (ITEMS[o].v > ITEMS[q].v) q = o; } spawnLoot(S, k ? undefined : q, c[0] + (r() - .5) * 3, c[1] + 1, c[2] + (r() - .5) * 3); } });
+  while (S.loot.length < 74) spawnLoot(S); for (let i = 0; i < 9; i++) spawnLoot(S, r() * 4 | 0);
   const pool = ['geese', 'cash', 'dark', 'moon', 'wet', 'quake', 'hot'].sort(() => r() - .5); S.plan = [[27, pool[0]], [54, pool[1]]];
   for (const p of players) spawn(S, p);
   return S;
@@ -198,7 +200,8 @@ function stepBoss(S, dt) {
   if (b.stun <= 0) { const cx = b.x - E.s * 1.5, cy = b.y + E.c * 1.5, ids = []; near(m, cx - .95, cy - 1.3, b.z - .95, cx + .95, cy + 1.25, b.z + .95, w => { if (w.br && w.k !== 'facade') ids.push(w.id); }); if (ids.length) smash(S, ids, 'boss', b.x, b.y + 1, b.z); }
   for (const p of live(S)) if (b.stun <= 0 && Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) < RENT) { const n = p.st.length, v = value(p); if (p.inv > 0 || p.stun > 0 || p.id === b.last) continue; if (p.pu !== 'wrap') { b.got.push(...p.st); p.st = []; p.fuse = 0; } if (knock(S, p, ex / d * 9, 6, ez / d * 9, 'landlord', null, 1)) say(S, 'rent', { id: p.id, n, v }); b.re = 0; b.tgt = ''; b.last = p.id; b.joy = 3.6; break; }
 }
-export function hitBoss(S, by) { const b = S.boss; if (!b || b.stun > .4) return; b.stun = 4.5; b.joy = 0; const n = b.got.length; for (const i of b.got.splice(0)) { const a = S.r() * 6.28, [x, y] = W2L(S, Math.cos(a) * 4, 5), l = spawnLoot(S, i, b.x - S.E.s * 1.6, b.y + S.E.c * 1.6, b.z, [x, y, Math.sin(a) * 4]); l.lk = .5; } if (by) by.s.bonks++; say(S, 'down', { id: by?.id, n }); }
+export const bounce = p => { Object.assign(p, { vy: 9.5, dbl: 0, dcd: 0, hk: null, man: null }); }; // off a head, with everything ready again
+export function hitBoss(S, by) { const b = S.boss; if (!b || b.stun > .4) return false; b.stun = 4.5; b.joy = 0; const n = b.got.length; for (const i of b.got.splice(0)) { const a = S.r() * 6.28, [x, y] = W2L(S, Math.cos(a) * 4, 5), l = spawnLoot(S, i, b.x - S.E.s * 1.6, b.y + S.E.c * 1.6, b.z, [x, y, Math.sin(a) * 4]); l.lk = .5; } if (by) by.s.bonks++; say(S, 'down', { id: by?.id, n }); return true; }
 // ---------- revenge from above: anyone already out can drop a piano on the richest thief still inside ----------
 export function dropPiano(S, p) {
   if (!p.out || S.over || S.t > ROUND - 4 || S.t < (p.nextDrop || 0)) return; const t = live(S).filter(q => q.inv <= 0).sort((a, b) => b.bank + value(b) - a.bank - value(a))[0]; if (!t) return;
@@ -254,6 +257,11 @@ export function stepWorld(S, dt) {
   }
   const bo = S.boss; if (bo && bo.stun <= 0) for (const l of S.loot) if (l.thr > 0 && Math.hypot(l.x - bo.x + E.s * 1.5, l.y - bo.y - E.c * 1.5, l.z - bo.z) < 1.5) { l.thr = 0; l.vx *= -.4; l.vy *= -.4; l.vz *= -.4; hitBoss(S, S.players.find(p => p.id === l.by)); break; }
   for (const a of ps) if (a.dash > 0 && !a.out) for (const b of ps) { if (a === b || b.out || Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 1.55) continue; if (knock(S, b, a.vx * .7, 4.5, a.vz * .7, 'tackle', a)) a.dash = Math.min(a.dash, .05); }
+  for (const a of ps) if (a.vy < -2 && !a.on && a.stun <= 0 && !a.out) { // feet first onto somebody's head: they drop a random handful, you bounce off
+    const top = S.tw === 'tiny' ? 1 : 1.75, over = (b, h, w) => { const d = a.y - b.y; return d > h - .9 && d < h + .4 && Math.hypot(a.x - b.x, a.z - b.z) < w; };
+    for (const b of ps) { if (a === b || b.out || b.inv > 0 || b.stun > 0 || a.vy - b.vy > -2.5 || !over(b, top, .85)) continue; const st = b.st; for (let i = st.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [st[i], st[j]] = [st[j], st[i]]; } if (knock(S, b, a.vx * .25, 1, a.vz * .25, 'stomp', a, .3 + r() * .4)) { a.s.stomps++; if (a.bot) bounce(a); break; } }
+    if (S.boss && over(S.boss, 2.7, 1.4) && hitBoss(S, a)) { say(S, 'bounce', { id: a.id }); if (a.bot) bounce(a); }
+  }
   for (const l of S.loot) if (!l.dead && l.by !== null) for (const h of m.chutes) if (!h.off && Math.hypot(l.x - h.x, l.y - h.y, l.z - h.z) < 1.6) { const p = S.players.find(o => o.id === l.by); if (!p || p.out || ITEMS[l.i].fx.startsWith('p:')) continue; l.dead = 1; say(S, 'bank', { id: p.id, v: bank(S, p, [l.i], 1, h === jackpot(S) ? 2.5 : 1.25), n: 1, x: h.x, y: h.y, z: h.z, far: 1 }); }
   S.loot = S.loot.filter(l => !l.dead);
   if (!live(S).length) S.t = Math.min(ROUND, S.t + dt * 5); // everybody is out: hurry up and fall
@@ -262,7 +270,7 @@ export function stepWorld(S, dt) {
 function finish(S) {
   S.over = 1; for (const p of S.players) if (!p.out) { p.lost = value(p) + Math.round(p.bank / 2); p.bank = Math.round(p.bank / 2); p.splat = 1; } else p.splat = 0;
   const aw = [], give = (t, f, min) => { const p = [...S.players].sort((a, b) => f(b) - f(a))[0]; if (p && f(p) >= min && !aw.some(a => a.id === p.id)) aw.push({ id: p.id, t }); };
-  give('Goose parent of the year', p => p.s.eggs, 3); give('Holds a grudge', p => p.s.even, 2); give('Biggest single haul', p => p.s.best, 12000); give('Human wrecking ball', p => p.s.smash, 6); give('Tackle champion', p => p.s.bonks, 2); give('Never touched the floor', p => p.s.wall, 5); give('Professional victim', p => p.s.bonked, 3); give('Butterfingers', p => p.s.drops, 4); give('Pancake of the match', p => p.splat ? p.lost : 0, 1);
+  give('Goose parent of the year', p => p.s.eggs, 3); give('Holds a grudge', p => p.s.even, 2); give('Biggest single haul', p => p.s.best, 12000); give('Human wrecking ball', p => p.s.smash, 6); give('Tackle champion', p => p.s.bonks, 2); give('Walks all over people', p => p.s.stomps, 2); give('Never touched the floor', p => p.s.wall, 5); give('Professional victim', p => p.s.bonked, 3); give('Butterfingers', p => p.s.drops, 4); give('Pancake of the match', p => p.splat ? p.lost : 0, 1);
   say(S, 'over', { aw, crash: 1, r: [...S.players].sort((a, b) => b.bank - a.bank).map(p => ({ id: p.id, v: p.bank, splat: p.splat, items: p.s.items })) });
 }
 

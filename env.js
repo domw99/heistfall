@@ -6,7 +6,7 @@ const carGeo = () => { const G = { r: .16, m: .2 }, D = '#1a1c22', K = '#7f93a6'
 const C = h => new THREE.Color(h);
 export const TIMES = {
   sunset: { top: '#33408c', mid: '#e0708a', hor: '#ffb066', sun: '#ffb27a', si: 5.2, dir: [.35, .3, .9], amb: .75, fog: '#e79a7c', lamp: '#ffe9c4', li: 7, night: .45, cloud: '#ffb99a', exp: .92 },
-  dusk: { top: '#141b45', mid: '#6a4a92', hor: '#ff8a6b', sun: '#ff9a86', si: 2.6, dir: [-.5, .24, .8], amb: .9, fog: '#77557f', lamp: '#ffe4bd', li: 11, night: .8, cloud: '#c97a98', exp: 1.05 },
+  dusk: { top: '#141b45', mid: '#6a4a92', hor: '#ff8a6b', sun: '#ff9a86', si: 2.6, dir: [-.5, .24, .8], amb: .9, fog: '#77557f', lamp: '#ffe4bd', li: 9, night: .8, cloud: '#c97a98', exp: .92 },
   morning: { top: '#4a97e6', mid: '#a9d5f5', hor: '#fff0cf', sun: '#fff0cc', si: 5.4, dir: [-.6, .55, .7], amb: 1, fog: '#cfe4ee', lamp: '#fff4dc', li: 5, night: .08, cloud: '#ffffff', exp: .84 },
   noon: { top: '#2a78dc', mid: '#7dbcf0', hor: '#dcefff', sun: '#fff6e0', si: 6, dir: [.4, .8, .55], amb: 1, fog: '#bfdcf0', lamp: '#ffe2ae', li: 5, night: .03, cloud: '#ffffff', exp: .8 },
   night: { top: '#04050f', mid: '#141238', hor: '#3a2360', sun: '#9fb6ff', si: 1.5, dir: [-.35, .6, .75], amb: 1.35, fog: '#1b1638', lamp: '#ffc4a8', li: 9, night: 1, cloud: '#3b3566', exp: 1.12 },
@@ -48,7 +48,7 @@ export function buildEnv(scene, renderer, time, tower) {
     q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP,vN,vS;flat varying float vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vP=(position+.5)*vS;vN=normal;vR=fract(instanceMatrix[3].x*.137+instanceMatrix[3].z*.071);');
     q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP,vN,vS;flat varying float vR;uniform float ni;uniform vec3 lc;${NOISE}`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness;float win=0.;vec3 glow=vec3(0.);if(abs(vN.y)<.5){float u=abs(vN.x)>.5?vP.z:vP.x;float wd=abs(vN.x)>.5?vS.z:vS.x;float cw=wd/floor(wd/(2.4+vR*1.6));vec2 c=vec2(u/cw,vP.y/3.3);vec2 id=floor(c),f=fract(c);float e=fwidth(c.x)+.02;float sx=vR>.6?.06:.2,sy=vR>.6?.12:.26;
-      win=smoothstep(sx-e,sx+e,f.x)*smoothstep(sx-e,sx+e,1.-f.x)*smoothstep(sy-e,sy+e,f.y)*smoothstep(.12-e,.12+e,1.-f.y)*step(1.,id.y);float on=step(1.-(.12+ni*.42),h2(id+vR*91.));
+      win=smoothstep(sx-e,sx+e,f.x)*smoothstep(sx-e,sx+e,1.-f.x)*smoothstep(sy-e,sy+e,f.y)*smoothstep(.12-e,.12+e,1.-f.y)*step(1.,id.y);float on=step(1.-(.12+ni*.24),h2(id+vR*91.));
       diffuseColor.rgb*=.82+.25*vn(vP.xy*.3+vP.z*.2);
       // close up: bricks or panels, frames round the windows, bars, blinds, ledges and a cornice. All of it fades out before it can shimmer
       float near=1.-smoothstep(.02,.09,fwidth(vP.y)+fwidth(u)),mid=1.-smoothstep(.12,.4,fwidth(vP.y)+fwidth(u));vec2 bk=vR>.6?vec2(u/cw*2.,vP.y/1.65):vec2(u/.5+.5*step(1.,mod(vP.y/.22,2.)),vP.y/.22);vec2 bf=fract(bk);diffuseColor.rgb*=1.-near*.28*max(step(bf.x,vR>.6?.02:.06),step(bf.y,vR>.6?.02:.12));if(vR<=.6)diffuseColor.rgb*=1.+near*.22*(h2(floor(bk))-.5);

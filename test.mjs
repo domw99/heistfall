@@ -1,10 +1,12 @@
 // node test.mjs [rounds] : full bot rounds on every level, plus one check per parkour move
 import assert from 'node:assert';
-import { TWISTS, twistOf, LEVELS } from './data.js';
+import { TWISTS, twistOf, LEVELS, ITEMS } from './data.js';
 import { cast, genMap, drop, stands, near, stepPlayer, newPlayer, tilt, setTilt, ROUND, R } from './physics.js';
 import { newWorld, stepWorld, makeBot, throwTop, outside, knock, GG } from './world.js';
 
 const N = +(process.argv[2] ?? 3);
+const part = process.argv[3], only = k => !part || part === k; // node test.mjs 1 maps|more|twists|moves, so the four can run side by side
+if (only('maps')) {
 for (let lvl = 0; lvl < LEVELS.length; lvl++) {
   const t = { out: 0, bank: 0, bonk: 0, boom: 0, items: 0, zero: 0, n: 0, ms: 0, resc: 0, worst: 0 }, why = {}, brk = {}; let left = 0, boxes = 0;
   for (let seed = 1; seed <= N; seed++) {
@@ -21,6 +23,8 @@ for (let lvl = 0; lvl < LEVELS.length; lvl++) {
   console.log(LEVELS[lvl].n.padEnd(22), `boxes ${boxes} escaped ${(t.out / t.n * 100) | 0}% avg $${(t.bank / t.n) | 0} items ${(t.items / t.n).toFixed(1)} zero ${t.zero}/${t.n} bonks ${t.bonk / N | 0} booms ${(t.boom / N).toFixed(1)} rent ${((t.rent || 0) / N).toFixed(1)} downed ${((t.down || 0) / N).toFixed(1)} pianos ${((t.slam || 0) / N).toFixed(1)} rescues ${(t.resc / N).toFixed(1)} floor left ${(left / N * 100) | 0}% ${(t.ms / N / 6840).toFixed(2)}ms/step worst ${t.worst | 0}ms`, JSON.stringify(brk), JSON.stringify(why));
 }
 // ---- nobody starts a round staring at a wall
+}
+if (only('more')) {
 { let min = 99, n = 0, sum = 0; for (let i = 0; i < 18; i++) { const S = newWorld(i % LEVELS.length, 500 + i, Array.from({ length: 8 }, (_, j) => makeBot('b' + j))); for (const p of S.players) { const h = cast(S.E, p.x, p.y + 1.2, p.z, -Math.sin(p.yaw), 0, -Math.cos(p.yaw), 40), d = h ? h.t : 40; min = Math.min(min, d); sum += d; n++; } } console.log('view at spawn: shortest', min.toFixed(1), 'm, average', (sum / n).toFixed(1), 'm'); assert(min > 3, 'spawn view is open'); }
 // ---- the building falls apart from the top, evenly in every map, and leaves nothing in the air
 for (let l = 0; l < LEVELS.length; l++) { const ps = []; for (let i = 0; i < 8; i++) ps.push(makeBot('b' + i, ps)); const S = newWorld(l, 5 + l, ps), m = S.m, n = m.nx * m.nz, seen = {}; while (!S.over) { stepWorld(S, 1 / 60); S.ev.length = 0; for (const p of ps) p.fx.length = 0; for (const t of [30, 62, 104]) if (S.t >= t) seen[t] ??= Math.round(m.lost.length / n / m.nf * 100); }
@@ -36,15 +40,19 @@ if (N) { const avg = ease => { let sum = 0; for (let l = 0; l < LEVELS.length; l
 // ---- the jackpot chute pays double
 { const pay = hot => { const S = newWorld(0, 7, [makeBot('x')]), x = S.players[0], h = S.m.chutes[0]; S.t = 5; S.plan = []; S.tw = ''; S.loot = []; S.ambient = hot ? { k: 'hot', t: 9, i: 0 } : null; x.remote = 1; x.st = [5]; x.x = h.x; x.y = h.y - .9; x.z = h.z; stepWorld(S, 1 / 60); return x.bank; }; const a = pay(0), b = pay(1); assert(a > 0 && Math.abs(b - 2 * a) < 2, 'jackpot pays double ' + a + ' ' + b); }
 // ---- one full round of every twist
+}
+if (only('twists')) {
 for (const [i, k] of (N ? Object.keys(TWISTS) : []).entries()) {
   let seed = 1; while (twistOf(seed) !== k) seed++; const ps = Array.from({ length: 8 }, (_, j) => makeBot('b' + j)), S = newWorld(i % LEVELS.length, seed, ps); for (let q = 0; !S.over && q < 60 * 130; q++) { stepWorld(S, 1 / 60); if (!S.over) S.ev.length = 0; for (const p of ps) p.fx.length = 0; }
   assert(S.over && S.tw === k, 'twist round ends'); const got = ps.reduce((a, p) => a + p.bank, 0), out = ps.filter(p => p.out).length; assert(got > 20000 && out >= 3, 'twist ' + k + ' is playable: $' + got + ', ' + out + ' out'); console.log('twist', k.padEnd(7), out + ' of 8 out, avg $' + (got / 8 | 0));
 }
 // ---- every parkour move, in a test gym
+}
+if (only('moves')) {
 const gym = (list, th = 0) => { const boxes = [[0, -.5, 0, 60, .5, 60], ...list].map(([x, y, z, hx, hy, hz, br = 0], id) => ({ id, k: 'wall', x, y, z, hx, hy, hz, br, on: 1 })); const m = { X: 500, Y: 100, Z: 500, zips: [], boxes, stamp: 0, seen: new Uint32Array(99), range: (a, b, c, d, e, f, fn) => fn(boxes) }; const E = { m, props: [], gm: 1, evac: 1 }; setTilt(E, th); return E; };
 const run = (p, E, secs, f, dt = 1 / 60) => { const seen = new Set(); let top = -1e9; for (let t = 0; t < secs; t += dt) { stepPlayer(p, f(t, p), E, dt); for (const e of p.fx) seen.add(e[0]); p.fx.length = 0; seen.add(p.pose); top = Math.max(top, p.y); } return { seen, top }; };
 const at = (x, y, z, yaw = 0) => Object.assign(newPlayer('a', 'a', 0), { x, y, z, yaw }), W = { mz: 1 };
-{ const p = at(0, .05, 0), E = gym([]); run(p, E, 3, () => W); const v = Math.hypot(p.vx, p.vz); assert(v > 9 && v < 9.8, 'sprint ' + v); run(p, E, .35, () => ({})); assert(Math.hypot(p.vx, p.vz) < .3, 'stops'); assert(p.on, 'grounded'); }
+{ const p = at(0, .05, 0), E = gym([]); run(p, E, 3, () => W); const v = Math.hypot(p.vx, p.vz); assert(v > 9 && v < 10, 'sprint ' + v); run(p, E, .35, () => ({})); assert(Math.hypot(p.vx, p.vz) < .3, 'stops'); assert(p.on, 'grounded'); }
 { const a = at(0, .05, 0), b = at(0, .05, 0); run(a, gym([]), 2, () => W); run(b, gym([]), 2, () => W, 1 / 144); assert(Math.abs(a.z - b.z) < .35, `frame-rate independent ${a.z} ${b.z}`); }
 { const p = at(0, .05, 0), q = run(p, gym([]), 1, t => ({ jump: t < .01, hold: true })); assert(q.top > 1.2 && q.top < 1.7, 'jump height ' + q.top); }
 { const p = at(0, .05, 5), q = run(p, gym([[0, .5, 0, 5, .5, .4]]), 1.6, () => W); assert(q.seen.has('vault'), 'vaults a low wall'); assert(p.z < -2, 'and keeps running ' + p.z); }
@@ -58,8 +66,14 @@ const at = (x, y, z, yaw = 0) => Object.assign(newPlayer('a', 'a', 0), { x, y, z
 { const E = gym([[0, 1.5, -4, 3, 1.5, .1, 2]]), p = at(0, .05, 0), q = run(p, E, .7, t => ({ mz: 1, dash: t > .2 && t < .22 })); assert(q.seen.has('smash') && !E.m.boxes[1].on && p.brk.length === 1, 'dash breaks plaster'); assert(p.z < -4, 'and goes through'); }
 { const E = gym([]); E.m.zips = [{ a: [0, 9, 0], b: [0, 3, -20], l: Math.hypot(6, 20) }]; const p = at(0, 7, -.5), q = run(p, E, 1.6, () => ({})); assert(q.seen.has('zip'), 'zipline'); assert(p.z < -8, 'rides it ' + p.z); }
 { const p = at(0, .05, 0), E = gym([]); setTilt(E, .7); run(p, E, 1.2, () => ({ crouch: true, mz: 1 })); assert(p.x > 3, 'tilt slides you downhill ' + p.x); }
-{ const st = []; for (let i = 0; i < 12; i++) st.push([0, (i + 1) / 3 - .1, -2 - i / 3, 1, .1, .19]); st.push([0, 3.9, -8.2, 1, .1, 2.3]); const p = at(0, .05, 0), q = run(p, gym(st), 1.7, () => W); assert(p.y > 3.5, 'runs up stairs ' + p.y); }
+{ const st = []; for (let i = 0; i < 12; i++) st.push([0, (i + 1) / 3 - .1, -2 - i / 3, 1, .1, .19]); st.push([0, 3.9, -8.2, 1, .1, 2.3]); const p = at(0, .05, 0), q = run(p, gym(st), 1.7, () => W); assert(q.top > 3.9, 'runs up stairs ' + q.top); }
 for (let l = 0; l < LEVELS.length; l++) { assert(Math.abs(tilt(l, 0)) < .02); for (let t = 0; t <= ROUND; t++) assert(Math.abs(tilt(l, t)) < .12, 'the building stays upright'); }
 { const a = genMap(0, 1), b = genMap(0, 1), c = genMap(0, 2); assert.deepEqual(a.boxes.map(q => q.x), b.boxes.map(q => q.x), 'same seed, same building'); assert.notDeepEqual(a.boxes.map(q => q.x + q.k), c.boxes.map(q => q.x + q.k), 'new seed, new building'); }
 for (let l = 0; l < LEVELS.length; l++) for (let n = 0; n < 5; n++) { const S = newWorld(l, 60 + n, [newPlayer('a', 'x', 0)], 0); for (const q of S.m.boxes) if (q.k === 'step') assert(!S.props.some(b => Math.abs(b.x - q.x) < b.hx + q.hx && Math.abs(b.z - q.z) < b.hz + q.hz && b.y + b.hy > q.y && b.y - b.hy < q.y + 2), 'no furniture on the stairs'); for (const b of S.props) { const p = S.players[0]; assert(Math.abs(b.x - p.x) > b.hx || Math.abs(b.z - p.z) > b.hz || b.y - b.hy > p.y + 1.8 || b.y + b.hy < p.y, 'nobody starts inside furniture'); } }
-console.log('all checks passed');
+
+for (let l = 0; l < LEVELS.length; l++) { // loot lies somewhere new every round
+  const near = (a, b) => a.filter(p => b.some(q => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 1)).length / a.length, best = S => S.loot.filter(o => ITEMS[o.i].v).sort((a, b) => ITEMS[b.i].v - ITEMS[a.i].v).slice(0, 10), W = [...Array(8).keys()].map(i => newWorld(l, 9e8 / (i + 1) | 0, [newPlayer('a', 'x', 0)])); let s = 0, n = 0; for (let i = 0; i < 8; i++) for (let j = 0; j < i; j++) { s += near(best(W[i]), best(W[j])); n++; } console.log('same spot for the ten best things, map ' + l, (s / n * 100).toFixed(1) + ' %'); assert(s / n < .15, 'loot moves between rounds');
+}
+{ const S = newWorld(0, 5, [newPlayer('a', 'x', 0), newPlayer('b', 'y', 0)]), [a, b] = S.players; S.tw = ''; S.t = 5; S.loot.length = 0; S.E.boing = false; b.st = [0, 0, 0, 0, 0, 0]; b.inv = 0; a.st = []; Object.assign(a, { remote: 1, x: b.x, z: b.z, y: b.y + 1.9, tx: b.x, ty: b.y + 1.9, tz: b.z, vy: -6, on: 0, stun: 0 }); b.remote = 1; b.tx = b.x; b.ty = b.y; b.tz = b.z; S.ev.length = 0; stepWorld(S, 1 / 60); const h = S.ev.find(e => e.k === 'hit'); assert(h?.why === 'stomp' && h.by === 'a' && b.st.length < 6 && b.st.length > 0, 'a stomp shakes some loot loose, not all'); assert(S.loot.length >= 6 - b.st.length, 'and it is there to steal'); }
+}
+console.log((part || 'all') + ' checks passed');

@@ -16,8 +16,10 @@ export function tilt(lvl, t) {
 
 // ---------- building ----------
 // br: 0 never breaks, 1 glass, 2 plaster, 3 concrete floor
+// a building is never quite the shape it was: a bay wider or narrower, a floor more or less, about as many rooms in all
+export const shape = (L, seed) => { const o = [], v = L.nx * L.nz * L.nf; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) for (const c of [-1, 0, 1]) { const nx = L.nx + a, nz = L.nz + b, nf = L.nf + c, k = nx * nz * nf / v; if (nz >= 4 && nx >= 5 && k > .84 && k < 1.09) o.push({ nx, nz, nf }); } return o[(Math.imul(seed ^ 0x3c6ef372, 0x9e3779b1) >>> 8) % o.length]; };
 export function genMap(lvl, seed) {
-  const L = LEVELS[lvl], r = rng(seed), { nx, nz, nf } = L, X = nx * B, Y = nf * B, Z = nz * B, boxes = [];
+  const L = LEVELS[lvl], r = rng(seed), { nx, nz, nf } = shape(L, seed), X = nx * B, Y = nf * B, Z = nz * B, boxes = [];
   const m = { lvl, seed, nx, nz, nf, X, Y, Z, boxes, edges: new Map(), zips: [], chutes: [], atria: [], stairs: [] };
   const add = (k, x, y, z, hx, hy, hz, br = 0, o) => { const b = { id: boxes.length, k, x, y, z, hx, hy, hz, br, on: 1, dmg: 0, ...o }; boxes.push(b); return b.id; };
   const cell = (i, f, k) => i + nx * (k + nz * f);
@@ -142,7 +144,7 @@ export const POSES = ['ground', 'air', 'slide', 'wallrun', 'climb', 'mantle', 'h
 export const newPlayer = (id, n, skin, bot = false) => ({
   id, n, skin, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, on: 0, gx: 0, gy: 1, gz: 0, coy: 0, buf: 0, run: 0, slide: 0, low: 0, air: 0,
   wall: 0, wx: 0, wz: 0, wt: 0, lwx: 0, lwz: 0, lwt: 0, wc: 0, climb: 0, climbed: 0, man: null, mcd: 0, zip: null, zcd: 0, hk: null, hcd: 0, dash: 0, dcd: 0, dbl: 0, stun: 0, inv: 0, roll: 0, trip: 0, ox: 0, oy: 0, oz: 0, lvy: 0, cr: 0,
-  st: [], bank: 0, out: 0, np: 0, pu: '', pt: 0, fuse: 0, tick: 0, pose: 'ground', side: 0, flow: 0, nem: null, brk: [], fx: [], s: { bonks: 0, bonked: 0, items: 0, best: 0, drops: 0, wall: 0, smash: 0, eggs: 0, even: 0 },
+  st: [], bank: 0, out: 0, np: 0, pu: '', pt: 0, fuse: 0, tick: 0, pose: 'ground', side: 0, flow: 0, nem: null, brk: [], fx: [], s: { bonks: 0, bonked: 0, items: 0, best: 0, drops: 0, wall: 0, smash: 0, eggs: 0, even: 0, stomps: 0 },
 });
 export const weight = p => p.st.reduce((a, i) => a + ITEMS[i].w, 0);
 export const value = p => p.st.reduce((a, i) => a + ITEMS[i].v, 0);
@@ -190,7 +192,7 @@ function move(p, inp, E, dt) {
   let mx = (inp.mx || 0) * ctl, mz = (inp.mz || 0) * ctl; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   const wx = rx * mx + fx * mz, wz = rz * mx + fz * mz, hsp = Math.hypot(p.vx, p.vz);
   // momentum: a clean line builds speed, stopping loses it
-  if (!p.man || p.man.w) p.run = clamp(p.run + (mz > .5 && hsp > 4 ? dt * .55 : -dt * 1.6), 0, 1);
+  if (!p.man) p.run = clamp(p.run + (mz > .5 && hsp > 4 ? dt * 1.1 : -dt * 1.6), 0, 1); // climbing over something keeps it
   p.flow = Math.max(0, p.flow - dt * .22);
 
   if (p.man) { // vaulting or climbing over a ledge
@@ -243,7 +245,7 @@ function move(p, inp, E, dt) {
       const v = Math.hypot(p.vx, p.vy, p.vz) || 1, f = (E.wet ? .6 : 2.6) * (1 - clamp(slope / .5, 0, 1)); p.vx -= p.vx / v * Math.min(v, f * dt); p.vz -= p.vz / v * Math.min(v, f * dt);
       p.vx += (dnx * g * .95 + wx * 7) * dt; p.vz += (dnz * g * .95 + wz * 7) * dt; p.vy += dny * g * .95 * dt; const n = Math.hypot(p.vx, p.vy, p.vz); if (n > 19) { p.vx *= 19 / n; p.vy *= 19 / n; p.vz *= 19 / n; } p.flow = Math.min(1, p.flow + dt * .3 * (n > 8));
     } else if (p.dash <= 0) {
-      const back = mz < -.1 ? .72 : 1, top = (crouch ? 2.8 : 6 + 3.4 * p.run) * wm * coffee * back * (p.trip > 0 ? .45 : 1) * (p.sk || 1);
+      const back = mz < -.1 ? .72 : 1, top = (crouch ? 2.8 : 6.6 + 3.2 * p.run) * wm * coffee * back * (p.trip > 0 ? .45 : 1) * (p.sk || 1);
       const gl = hsp > 3.5 && mz > .3 && !crouch && !inp.hold ? glance(E, p, wx, wz) : 0, gc = Math.cos(gl), gs = Math.sin(gl);
       let tx = (wx * gc - wz * gs) * top, tz = (wz * gc + wx * gs) * top, ty = -(tx * p.gx + tz * p.gz) / Math.max(.3, p.gy); const tl = Math.hypot(tx, ty, tz); if (tl > top) { tx *= top / tl; ty *= top / tl; tz *= top / tl; }
       const dx = tx - p.vx, dy = ty - p.vy, dz = tz - p.vz, d = Math.hypot(dx, dy, dz), over = hsp > top + .5 && ml > .3, mv = Math.min(d, (over ? 16 : ml > .1 ? 62 : 46) * grip * dt * (p.stun > 0 ? .15 : 1));
@@ -283,7 +285,7 @@ function move(p, inp, E, dt) {
   // jumping
   if (p.buf > 0 && ctl) {
     const j = 7.6 * (wm * .6 + .4);
-    if (p.wall || p.wc > 0 && !p.on) { const k = 5.6; p.vx = p.vx * .82 + p.wx * k + fx * 2; p.vz = p.vz * .82 + p.wz * k + fz * 2; p.vy = 7.4; p.lwx = p.wx; p.lwz = p.wz; p.lwt = .5; p.wall = 0; p.wc = 0; p.buf = 0; p.dbl = Math.max(p.dbl, 0); p.flow = Math.min(1, p.flow + .25); say(p, 'walljump'); }
+    if (p.wall || p.wc > 0 && !p.on) { const k = 5; p.vx = p.vx * .75 + p.wx * k + fx * 3.4; p.vz = p.vz * .75 + p.wz * k + fz * 3.4; /* mostly off the wall, partly where you look */ p.vy = 7.4; p.lwx = p.wx; p.lwz = p.wz; p.lwt = .5; p.wall = 0; p.wc = 0; p.buf = 0; p.dbl = Math.max(p.dbl, 0); p.flow = Math.min(1, p.flow + .25); say(p, 'walljump'); }
     else if (p.coy > 0) { p.vy = j + Math.max(0, p.vy * .3); if (p.slide) { p.vx *= 1.08; p.vz *= 1.08; } p.vx += p.gx * 3 * (slope > .5); p.on = 0; p.coy = 0; p.buf = 0; p.slide = 0; say(p, 'jump'); }
     else if (p.climb > 0 && p.climb < .45) { const b = 6; p.vx = -fx * b; p.vz = -fz * b; p.vy = 7; p.climb = 0; p.buf = 0; say(p, 'walljump'); }
     else if (p.dbl > 0) { p.dbl--; p.vy = 7.2; p.vx += wx * 2; p.vz += wz * 2; p.buf = 0; say(p, 'double'); }
@@ -293,7 +295,7 @@ function move(p, inp, E, dt) {
     let dx = fx, dz = fz; if (p.on && ml > 0) { const l = Math.hypot(wx, wz) || 1; dx = wx / l; dz = wz / l; }
     const a = p.on ? (hsp > 1.5 || p.block > 0) ? ledge(p, E, dx, dz, .5, 1.45) : null : ledge(p, E, dx, dz, p.vy > 3 ? 1 : .35, 2.3);
     if (a && !(p.on && a.b.k === 'step')) {
-      const low = a.h < 1.46, v = Math.min(11, Math.max(5.2, hsp * (low ? 1 : .8))), d = low ? .24 - Math.min(.06, hsp * .006) : .3 + (a.h - 1.35) * .2, w = low ? 0 : .28;
+      const low = a.h < 1.46, v = Math.min(11, Math.max(5.2, hsp * (low ? 1 : .9))), d = low ? .24 - Math.min(.06, hsp * .006) : .3 + (a.h - 1.35) * .2, w = low ? 0 : .28;
       const pace = d * (1 - w) / Math.max(.1, Math.hypot((a.x - p.x) * c + (a.y - p.y) * s, a.z - p.z)); // m0, m1: enter a vault and leave any ledge at running speed (above 3 the curve would back up)
       p.man = { a: { x: p.x, y: p.y, z: p.z }, b: a, t: 0, d, w, m0: low ? Math.min(3, Math.max(0, p.vx * dx + p.vz * dz) * pace) : 0, m1: Math.min(3, v * pace), h: a.h, v, fx: dx, fz: dz };
       p.vx = p.vy = p.vz = 0; p.climb = 0; p.hk = null; p.slide = 0; p.flow = Math.min(1, p.flow + .2); say(p, low ? 'vault' : 'mantle', a.h); return move(p, inp, E, dt); // start moving this frame, not the next
