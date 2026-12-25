@@ -1,11 +1,10 @@
 // Sky, sun, city and traffic. World space: y = 0 is the street.
 import * as THREE from 'three';
-import { box, cyl, merge, kitMaterial } from './kit.js';
-// a street car, 4.4 m long, facing +z; the paint is white so every instance can tint it. Glossy parts (r < .17) skip the surface painting, which cannot follow instances.
-const carGeo = () => { const G = { r: .16, m: .2 }, D = '#1a1c22', K = '#7f93a6', L = { ...G, flat: 1 }, S = [-1, 1]; return merge([box(1.86, .42, 4.4, '#fff', 0, .62, 0, G), box(1.74, .2, 1.25, '#fff', 0, .87, 1.4, L), box(1.74, .2, .95, '#fff', 0, .87, -1.62, L), box(1.6, .46, 2.15, K, 0, 1.12, -.18, L), box(1.5, .1, 1.55, '#fff', 0, 1.38, -.22, L), ...S.map(i => box(.1, .46, .1, '#fff', i * .76, 1.12, -.2, L)), ...S.map(i => box(1.9, .2, .16, D, 0, .48, i * 2.2, L)), box(1.1, .16, .06, D, 0, .68, 2.2, L), ...S.flatMap(i => S.flatMap(j => [cyl(.36, .36, .24, D, i * .86, .36, j * 1.38, { ...G, rz: Math.PI / 2, n: 12 }), cyl(.19, .19, .26, '#b9c0c8', i * .87, .36, j * 1.38, { ...G, rz: Math.PI / 2, n: 6 })])), ...S.map(i => box(.2, .14, .1, '#fff', i * 1, .98, .72, L))]); };
+import { kitMaterial } from './kit.js';
+import { buildTown, vehicles, policeCar } from './town.js';
 const C = h => new THREE.Color(h);
 export const TIMES = {
-  sunset: { top: '#33408c', mid: '#e0708a', hor: '#ffb066', sun: '#ffb27a', si: 5.2, dir: [.35, .3, .9], amb: .75, fog: '#e79a7c', lamp: '#ffe9c4', li: 7, night: .45, cloud: '#ffb99a', exp: .92 },
+  sunset: { top: '#33408c', mid: '#e0708a', hor: '#ffb27a', sun: '#ffc59c', si: 5, dir: [.35, .3, .9], amb: .75, fog: '#e893a0', lamp: '#ffe9c4', li: 7, night: .45, cloud: '#ffb99a', exp: .92 },
   dusk: { top: '#141b45', mid: '#6a4a92', hor: '#ff8a6b', sun: '#ff9a86', si: 2.6, dir: [-.5, .24, .8], amb: .9, fog: '#77557f', lamp: '#ffe4bd', li: 9, night: .8, cloud: '#c97a98', exp: .92 },
   morning: { top: '#4a97e6', mid: '#a9d5f5', hor: '#fff0cf', sun: '#fff0cc', si: 5.4, dir: [-.6, .55, .7], amb: 1, fog: '#cfe4ee', lamp: '#fff4dc', li: 5, night: .08, cloud: '#ffffff', exp: .84 },
   noon: { top: '#2a78dc', mid: '#7dbcf0', hor: '#dcefff', sun: '#fff6e0', si: 6, dir: [.4, .8, .55], amb: 1, fog: '#bfdcf0', lamp: '#ffe2ae', li: 5, night: .03, cloud: '#ffffff', exp: .8 },
@@ -32,32 +31,35 @@ export function buildEnv(scene, renderer, time, tower) {
   const sun = new THREE.DirectionalLight(T.sun, T.si); sun.castShadow = true; const sc = sun.shadow; sc.mapSize.set(2048, 2048); sc.camera.near = 1; sc.camera.far = 150; Object.assign(sc.camera, { left: -26, right: 26, top: 26, bottom: -26 }); sc.bias = -.0004; sc.normalBias = .035; g.add(sun, sun.target, new THREE.HemisphereLight('#000', T.lamp, T.night * .55)); // street light from below, so the falling building never goes black
 
   // ---- city blocks on a 52 m grid; the tower stands in the middle block and falls towards +x
-  const P = 52, cx = tower.X / 2, cz = tower.Z / 2, list = [], roof = []; let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  const pal = (T.night > .7 ? T.night > .9 ? ['#3d3f86', '#6a3a80', '#256a86', '#7d3560', '#2f5a78'] : ['#4a55a8', '#a8476e', '#2f8088', '#7a4a9c', '#b8623f'] : ['#f0cf94', '#d9714e', '#8fbfd9', '#f3e6cf', '#7fa3c4', '#e39a55']).map(C);
+  const P = 52, cx = tower.X / 2, cz = tower.Z / 2, list = [], near = [], roof = []; let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  const pal = (T.night > .7 ? T.night > .9 ? ['#3d3f86', '#6a3a80', '#256a86', '#7d3560', '#2f5a78'] : ['#4a55a8', '#a8476e', '#2f8088', '#7a4a9c', '#b8623f'] : ['#ffcf7a', '#ef6f5a', '#6fc0e0', '#f6ead2', '#5f9fd8', '#f09a50', '#62c0a4', '#f0a0b8']).map(C);
   for (let i = -6; i <= 6; i++) for (let k = -6; k <= 6; k++) {
     if (!i && !k) continue; const d = Math.hypot(i, k), path = k === 0 && i > 0 && i < 3;
     for (const [a, b] of r() < .35 ? [[0, 0]] : r() < .5 ? [[-.5, 0], [.5, 0]] : [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]]) {
       if (path && i === 1) continue; const w = (a ? 17 : 36) * (.8 + r() * .2), z = (b ? 17 : 36) * (.8 + r() * .2), h = path ? 5 + r() * 5 : Math.max(9, (d < 1.6 ? 9 + r() * 9 : 16 + r() ** 2 * 70 + (d > 4 ? r() * 30 : 0))), x = cx + i * P + a * 20, y = cz + k * P + b * 20;
-      list.push([x, h / 2, y, w, h, z, pal[r() * pal.length | 0]]); if (h > 26 && r() < .5) list.push([x, h + 3, y, w * .6, 6, z * .6, pal[r() * pal.length | 0]]);
-      if (d < 3.5) for (let q = 0; q < 3; q++) roof.push([x + (r() - .5) * w * .7, h + .8, y + (r() - .5) * z * .7, 1.5 + r() * 3, 1.6 + r() * 1.5, 1.5 + r() * 3]);
+      list.push([x, h / 2, y, w, h, z, pal[r() * pal.length | 0]]); const c = list.at(-1)[6], pale = c.clone().lerp(C(T.night > .7 ? '#8a86c8' : '#fff4e0'), .45), top = (Y, W, Z) => list.push([x, Y + .2, y, W + .7, .7, Z + .7, pale]);
+      if (d < 3.5) { near.push([x, y, w, h, z]); top(h, w, z); list.push([x, 3.3, y, w + .35, .4, z + .35, pale]); for (const p of [-1, 1]) for (const q of [-1, 1]) list.push([x + p * w / 2, h / 2, y + q * z / 2, .9, h, .9, pale]); } // ledges and corner stones that really stick out
+      if (h > 26 && r() < .8) { const e = h > 45 ? 9 + r() * 9 : 6; list.push([x, h + e / 2, y, w * .68, e, z * .68, c]); top(h + e, w * .68, z * .68); if (h > 45) { list.push([x, h + e + 3.5, y, w * .36, 7, z * .36, c]); top(h + e + 7, w * .36, z * .36); list.push([x, h + e + 13, y, .5, 12, .5, pale]); } }
+      if (d >= 3.5 && d < 5) for (let q = 0; q < 3; q++) roof.push([x + (r() - .5) * w * .7, h + .8, y + (r() - .5) * z * .7, 1.5 + r() * 3, 1.6 + r() * 1.5, 1.5 + r() * 3]);
     }
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), unit = new THREE.BoxGeometry(1, 1, 1);
   const bm = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0 }); bm.onBeforeCompile = q => {
     q.uniforms.ni = { value: T.night }; q.uniforms.lc = { value: C(T.lamp) };
-    q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP,vN,vS;flat varying float vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vP=(position+.5)*vS;vN=normal;vR=fract(instanceMatrix[3].x*.137+instanceMatrix[3].z*.071);');
-    q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP,vN,vS;flat varying float vR;uniform float ni;uniform vec3 lc;${NOISE}`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness;float win=0.;vec3 glow=vec3(0.);if(abs(vN.y)<.5){float u=abs(vN.x)>.5?vP.z:vP.x;float wd=abs(vN.x)>.5?vS.z:vS.x;float cw=wd/floor(wd/(2.4+vR*1.6));vec2 c=vec2(u/cw,vP.y/3.3);vec2 id=floor(c),f=fract(c);float e=fwidth(c.x)+.02;float sx=vR>.6?.06:.2,sy=vR>.6?.12:.26;
-      win=smoothstep(sx-e,sx+e,f.x)*smoothstep(sx-e,sx+e,1.-f.x)*smoothstep(sy-e,sy+e,f.y)*smoothstep(.12-e,.12+e,1.-f.y)*step(1.,id.y);float on=step(1.-(.12+ni*.24),h2(id+vR*91.));
+    q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP,vN,vS;flat varying float vR,vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vP=(position+.5)*vS;vN=normal;vR=fract(instanceMatrix[3].x*.137+instanceMatrix[3].z*.071);vB=instanceMatrix[3].y-.5*vS.y;');
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP,vN,vS;flat varying float vR,vB;uniform float ni;uniform vec3 lc;${NOISE}`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness;float win=0.;vec3 glow=vec3(0.);if(abs(vN.y)<.5){float u=abs(vN.x)>.5?vP.z:vP.x;float wd=abs(vN.x)>.5?vS.z:vS.x;float cw=wd/max(1.,floor(wd/(2.4+vR*1.6))),wall=step(4.,wd)*step(4.,vS.y);vec2 c=vec2(u/cw,vP.y/3.3);vec2 id=floor(c),f=fract(c);float e=fwidth(c.x)+.02;float sx=vR>.6?.06:.2,sy=vR>.6?.12:.26;
+      win=smoothstep(sx-e,sx+e,f.x)*smoothstep(sx-e,sx+e,1.-f.x)*smoothstep(sy-e,sy+e,f.y)*smoothstep(.12-e,.12+e,1.-f.y)*step(1.,id.y)*wall;float on=step(1.-(.12+ni*.24),h2(id+vR*91.));
       diffuseColor.rgb*=.82+.25*vn(vP.xy*.3+vP.z*.2);
       // close up: bricks or panels, frames round the windows, bars, blinds, ledges and a cornice. All of it fades out before it can shimmer
       float near=1.-smoothstep(.02,.09,fwidth(vP.y)+fwidth(u)),mid=1.-smoothstep(.12,.4,fwidth(vP.y)+fwidth(u));vec2 bk=vR>.6?vec2(u/cw*2.,vP.y/1.65):vec2(u/.5+.5*step(1.,mod(vP.y/.22,2.)),vP.y/.22);vec2 bf=fract(bk);diffuseColor.rgb*=1.-near*.28*max(step(bf.x,vR>.6?.02:.06),step(bf.y,vR>.6?.02:.12));if(vR<=.6)diffuseColor.rgb*=1.+near*.22*(h2(floor(bk))-.5);
-      float fr=step(sx-.045,f.x)*step(sx-.045,1.-f.x)*step(sy-.05,f.y)*step(.09,1.-f.y)*step(1.,id.y)*(1.-win);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.45+.03,fr*mid);
-      float lg=max(step(mod(vP.y,13.2),.4)*step(3.,vP.y),step(vS.y-.7,vP.y));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.35+.02,lg);diffuseColor.rgb*=1.-.35*mid*step(mod(vP.y+.35,13.2),.35)*step(3.,vP.y);
+      float fr=step(sx-.045,f.x)*step(sx-.045,1.-f.x)*step(sy-.05,f.y)*step(.09,1.-f.y)*step(1.,id.y)*(1.-win)*wall;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.45+.03,fr*mid);
+      float lg=wall*max(step(mod(vP.y,13.2),.4)*step(3.,vP.y),step(vS.y-.7,vP.y));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.35+.02,lg);diffuseColor.rgb*=1.-.35*wall*mid*step(mod(vP.y+.35,13.2),.35)*step(3.,vP.y);
       float bar=max(step(abs(f.x-.5),.018),step(abs(f.y-.62),.014)*step(vR,.6))*mid;win*=1.-bar*.85;float bd=step(1.-.12-.62*h2(id+vR*37.)*step(.45,h2(id*3.1+vR)),f.y)*win;
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(vec3(.1,.24,.38),vec3(.3,.55,.72),clamp(vP.y/vS.y*.7+.35*h2(id+7.),0.,1.))*(1.-ni*.8),vec3(.62,.56,.46)*(1.-ni*.5),bd*.7),win*.9);roughnessFactor=mix(.85,.12,win);float hc=h2(vec2(vR*17.,3.));vec3 wc=hc<.4?lc:hc<.6?vec3(1.,.62,.22):hc<.8?vec3(1.,.5,.62):vec3(.42,.85,1.);glow=win*on*mix(wc,vec3(.6,.8,1.),step(.86,h2(id.yx+vR*13.)))*(.12+ni*1.15)*(.5+.5*h2(id*1.7+3.));
-      if(id.y<1.&&abs(vS.y-6.)>.01){ // shops along the street: striped awning, lit window, door
-      float sw=wd/max(1.,floor(wd/6.)),si=floor(u/sw),x=fract(u/sw)*sw,h=h2(vec2(si,vR*57.+abs(vN.x)*3.)),y=vP.y;vec3 sc=h<.25?vec3(.55,.08,.07):h<.5?vec3(.06,.26,.2):h<.75?vec3(.08,.17,.42):vec3(.6,.36,.06);
+      diffuseColor.rgb*=mix(1.,.72+.28*smoothstep(0.,7.,vP.y),step(vB,1.)); // darker towards the street
+      if(id.y<1.&&vB<1.&&wall>.5){ // shops along the street: striped awning, lit window, door
+      float sw=wd/max(1.,floor(wd/6.)),si=floor(u/sw),x=fract(u/sw)*sw,h=h2(vec2(si,vR*57.+abs(vN.x)*3.)),y=vP.y;vec3 sc=h<.25?vec3(.7,.1,.09):h<.5?vec3(.06,.36,.27):h<.75?vec3(.09,.2,.55):vec3(.75,.42,.06);
       float gl=step(.55,y)*step(y,2.25)*step(.35,x)*step(x,sw-.35)*step(.05,abs(fract((x-.35)/((sw-.7)/3.))-.5)*-1.+.5),dr=step(.35+(sw-.7)*.667,x)*step(x,sw-.4)*step(y,2.25);gl=max(gl,dr*step(.12,y)*step(.05,abs(fract((x-.35)/((sw-.7)/3.))-.5)*-1.+.5));
       diffuseColor.rgb=mix(diffuseColor.rgb*.6,vec3(.06,.08,.1),gl);roughnessFactor=mix(.85,.12,gl);float aw=step(2.3,y)*step(y,2.95);diffuseColor.rgb=mix(diffuseColor.rgb,mix(sc,vec3(.8,.77,.7),step(.5,fract(x/.8))*mid)*(.65+.55*(y-2.3)),aw);
       glow+=gl*mix(lc,vec3(1.,.85,.6),.5)*(.1+ni*.8)*step(.25,h2(vec2(si,vR*11.)))*(.55+.45*vn(vec2(u*1.7,y*2.)))+aw*sc*ni*.25;}}else diffuseColor.rgb*=.55;`)
@@ -73,9 +75,9 @@ export function buildEnv(scene, renderer, time, tower) {
       vec2 q=vG-o+26.;vec2 b=mod(q,52.)-26.;vec2 a=abs(b);float road=step(20.,max(a.x,a.y));float walk=step(17.6,max(a.x,a.y))*(1.-road);
       vec3 col=mix(vec3(.3,.31,.3),vec3(.17,.33,.12),step(.55,vn(floor(q/52.)*7.3)));
       // squares: checked stone paving, a ring of darker slabs round a planted middle; it blurs to a flat colour far away
-      {float px=max(fwidth(vG.x),fwidth(vG.y)),pn=1.-smoothstep(.15,.7,px);vec2 pt=b/1.6,pc=floor(pt),pf=fract(pt);float ck=mod(pc.x+pc.y,2.),jt=max(step(pf.x,.05),step(pf.y,.05)),rg=max(a.x,a.y);vec3 pv=vec3(.36,.345,.32)*(1.+pn*(.16*ck-.08+.16*(h2(pc)-.5)))*(1.-.4*jt*pn);pv=mix(pv,vec3(.24,.17,.14)*(1.+pn*.25*(h2(pc+3.)-.5)),step(11.2,rg)*step(rg,12.8));
-      float gs=step(rg,6.4);pv=mix(pv,vec3(.42,.4,.37),step(rg,6.9)*(1.-gs));pv=mix(pv,vec3(.12,.27,.08)*(.7+.6*vn(vG*1.3))*(.85+.3*vn(vG*9.)),gs);col=pv;}
-      col=mix(col,vec3(.5,.49,.46)*(.9+.1*step(.06,fract(q.x*.5))*step(.06,fract(q.y*.5))),walk);col=mix(col,vec3(.09,.092,.1)*(.8+.4*vn(vG*2.)),road);
+      {float px=max(fwidth(vG.x),fwidth(vG.y)),pn=1.-smoothstep(.15,.7,px);vec2 pt=b/1.6,pc=floor(pt),pf=fract(pt);float ck=mod(pc.x+pc.y,2.),jt=max(step(pf.x,.05),step(pf.y,.05)),rg=max(a.x,a.y);vec3 pv=vec3(.36,.36,.39)*(1.+pn*(.16*ck-.08+.16*(h2(pc)-.5)))*(1.-.4*jt*pn);pv=mix(pv,vec3(.24,.17,.14)*(1.+pn*.25*(h2(pc+3.)-.5)),step(11.2,rg)*step(rg,12.8));
+      float gs=step(rg,6.4);pv=mix(pv,vec3(.42,.4,.37),step(rg,6.9)*(1.-gs));pv=mix(pv,vec3(.1,.36,.1)*(.7+.6*vn(vG*1.3))*(.85+.3*vn(vG*9.)),gs);col=pv;}
+      col=mix(col,vec3(.48,.49,.54)*(.9+.1*step(.06,fract(q.x*.5))*step(.06,fract(q.y*.5))),walk);col=mix(col,vec3(.075,.085,.125)*(.8+.4*vn(vG*2.)),road);
       vec2 l=26.-a;float ew=step(l.y,.14)*step(.45,fract(q.x/6.))*step(a.x,19.),ns=step(l.x,.14)*step(.45,fract(q.y/6.))*step(a.y,19.);col=mix(col,vec3(.85,.75,.35),max(ew,ns));
       float cr=step(abs(a.x-18.8),1.1)*step(20.4,a.y)*step(.5,fract(q.y/1.3))+step(abs(a.y-18.8),1.1)*step(20.4,a.x)*step(.5,fract(q.x/1.3));col=mix(col,vec3(.75),min(cr,1.)*road);diffuseColor.rgb=col;
       vec2 lp=vec2(19.,mod(b.y+6.5,13.)-6.5);float pool=exp(-dot(vec2(a.x,mod(b.y,13.)-6.5)-vec2(20.,0.),vec2(a.x,mod(b.y,13.)-6.5)-vec2(20.,0.))*.05)+exp(-dot(vec2(a.y,mod(b.x,13.)-6.5)-vec2(20.,0.),vec2(a.y,mod(b.x,13.)-6.5)-vec2(20.,0.))*.05);`)
@@ -83,20 +85,21 @@ export function buildEnv(scene, renderer, time, tower) {
   };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), gm); ground.rotation.x = -Math.PI / 2; ground.position.set(cx, -.05, cz); ground.receiveShadow = true; g.add(ground);
   // ---- traffic and police
-  const nC = 90, cars = new THREE.InstancedMesh(carGeo(), kitMaterial, nC + 8), lights = new THREE.InstancedMesh(unit, new THREE.MeshBasicMaterial({ fog: true }), nC * 2 + 16), cc = ['#d8d8d8', '#222', '#b3202c', '#2456a8', '#f0c419', '#5b6770'].map(C), car = [];
-  for (let i = 0; i < nC; i++) { car.push({ ax: r() < .5, lane: Math.round((r() - .5) * 7) * P + P / 2 + (r() < .5 ? 1 : -1) * 3, o: r() * 700, v: 7 + r() * 9 }); const c = cc[r() * cc.length | 0]; cars.setColorAt(i, c); lights.setColorAt(i * 2, C('#fff3cf')); lights.setColorAt(i * 2 + 1, C('#ff2a1a')); }
-  for (let i = 0; i < 16; i++) { lights.setColorAt(nC * 2 + i, C('#fff')); if (i < 8) cars.setColorAt(nC + i, C('#f4f7fb')); } cars.frustumCulled = lights.frustumCulled = false; g.add(cars, lights);
+  const nC = 90, VH = vehicles(), cars = VH.map(v => new THREE.InstancedMesh(v[0], kitMaterial, nC)), cops = new THREE.InstancedMesh(policeCar(), kitMaterial, 8), n4 = [0, 0, 0, 0], lights = new THREE.InstancedMesh(unit, new THREE.MeshBasicMaterial({ fog: true }), nC * 2 + 16), cc = ['#f2f2ee', '#3a3f52', '#e8404a', '#3f7fe0', '#38b08a', '#ff8fb8', '#f08a3a'].map(C), car = [];
+  for (let i = 0; i < nC; i++) { car.push({ ax: r() < .5, lane: Math.round((r() - .5) * 7) * P + P / 2 + (r() < .5 ? 1 : -1) * 3, o: r() * 700, v: 7 + r() * 9 }); const q = r(), k = q < .6 ? 0 : q < .78 ? 1 : q < .88 ? 2 : 3, c = car[i]; c.k = k; c.j = n4[k]++; cars[k].setColorAt(c.j, k ? C(['', '#ffc928', '#fff4ec', '#e23b3b'][k]) : cc[r() * cc.length | 0]); lights.setColorAt(i * 2, C('#fff3cf')); lights.setColorAt(i * 2 + 1, C('#ff2a1a')); }
+  for (let i = 0; i < 16; i++) { lights.setColorAt(nC * 2 + i, C('#fff')); } cars.forEach((c, k) => { c.count = n4[k]; }); for (const o of [...cars, cops, lights]) { o.frustumCulled = false; g.add(o); }
+  const town = buildTown({ cx, cz, P, near }); g.add(town.g);
   const PQ = new THREE.Quaternion(), PO = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), red = C('#ff1a22').multiplyScalar(4), blue = C('#2050ff').multiplyScalar(4), dark = C('#111');
-  return { city: list,
-    T, sun, dir, dispose() { scene.remove(g); env.dispose(); sun.dispose(); g.traverse(o => { o.geometry?.dispose(); if (o.material !== kitMaterial) o.material?.dispose(); }); },
+  return { city: list, town: town.g,
+    T, sun, dir, dispose() { scene.remove(g); g.remove(town.g); town.dispose(); env.dispose(); sun.dispose(); g.traverse(o => { o.geometry?.dispose(); if (o.material !== kitMaterial) o.material?.dispose(); }); },
     update(t, cam, focus) {
-      U.t.value = t; sky.position.copy(cam.position);
+      U.t.value = t; if (town.g.visible) town.update(t); sky.position.copy(cam.position);
       const s = 1.7; sun.target.position.set(Math.round(focus.x / s) * s, Math.round(focus.y / s) * s, Math.round(focus.z / s) * s); sun.position.copy(sun.target.position).addScaledVector(dir, 75);
-      car.forEach((c, i) => { const side = Math.sign(((c.lane - P / 2) % P + P) % P > P / 2 ? -1 : 1), u = (((c.o + t * c.v) % 700) - 350) * side, x = c.ax ? u : c.lane, z = c.ax ? c.lane : u; cars.setMatrixAt(i, M.compose(V.set(cx + x, 0, cz + z), PQ.setFromAxisAngle(UP, c.ax ? side * Math.PI / 2 : side > 0 ? 0 : Math.PI), S.set(1, 1, 1))); const f = 2.2 * side; lights.setMatrixAt(i * 2, M.compose(V.set(cx + x + (c.ax ? f : 0), .7, cz + z + (c.ax ? 0 : f)), Q, S.set(c.ax ? .1 : 1.6, .18, c.ax ? 1.6 : .1))); lights.setMatrixAt(i * 2 + 1, M.compose(V.set(cx + x - (c.ax ? f : 0), .75, cz + z - (c.ax ? 0 : f)), Q, S.set(c.ax ? .1 : 1.6, .15, c.ax ? 1.6 : .1))); });
+      car.forEach((c, i) => { const side = Math.sign(((c.lane - P / 2) % P + P) % P > P / 2 ? -1 : 1), u = (((c.o + t * c.v) % 700) - 350) * side, x = c.ax ? u : c.lane, z = c.ax ? c.lane : u; cars[c.k].setMatrixAt(c.j, M.compose(V.set(cx + x, 0, cz + z), PQ.setFromAxisAngle(UP, c.ax ? side * Math.PI / 2 : side > 0 ? 0 : Math.PI), S.set(1, 1, 1))); const f = (VH[c.k][1] + .06) * side; lights.setMatrixAt(i * 2, M.compose(V.set(cx + x + (c.ax ? f : 0), .7, cz + z + (c.ax ? 0 : f)), Q, S.set(c.ax ? .1 : 1.6, .18, c.ax ? 1.6 : .1))); lights.setMatrixAt(i * 2 + 1, M.compose(V.set(cx + x - (c.ax ? f : 0), .75, cz + z - (c.ax ? 0 : f)), Q, S.set(c.ax ? .1 : 1.6, .15, c.ax ? 1.6 : .1))); });
       for (let i = 0; i < 16; i++) { // eight police cars round the building, each with a red and a blue light on the roof
-        const j = i >> 1, k = i % 2, a = j / 8 * 6.28 + .4, x = cx - 6 + Math.cos(a) * (tower.X / 2 + 9), z = cz + Math.sin(a) * 19; PQ.setFromAxisAngle(UP, j * 2.1); if (!k) cars.setMatrixAt(nC + j, M.compose(V.set(x, 0, z), PQ, S.set(1, 1, 1)));
-        PO.set(k ? .42 : -.42, 1.5, -.2).applyQuaternion(PQ); lights.setMatrixAt(nC * 2 + i, M.compose(V.set(x + PO.x, PO.y, z + PO.z), PQ, S.set(.7, .18, .34))); lights.setColorAt(nC * 2 + i, Math.sin(t * 14 + i * 2) > 0 ? (i % 2 ? red : blue) : dark); }
-      cars.instanceMatrix.needsUpdate = lights.instanceMatrix.needsUpdate = lights.instanceColor.needsUpdate = true;
+        const j = i >> 1, k = i % 2, a = j / 8 * 6.28 + .4, x = cx - 6 + Math.cos(a) * (tower.X / 2 + 9), z = cz + Math.sin(a) * 19; PQ.setFromAxisAngle(UP, j * 2.1); if (!k) cops.setMatrixAt(j, M.compose(V.set(x, 0, z), PQ, S.set(1, 1, 1)));
+        PO.set(k ? .3 : -.3, 1.76, -.2).applyQuaternion(PQ); lights.setMatrixAt(nC * 2 + i, M.compose(V.set(x + PO.x, PO.y, z + PO.z), PQ, S.set(.56, .2, .3))); lights.setColorAt(nC * 2 + i, Math.sin(t * 14 + i * 2) > 0 ? (i % 2 ? red : blue) : dark); }
+      for (const c of cars) c.instanceMatrix.needsUpdate = true; cops.instanceMatrix.needsUpdate = lights.instanceMatrix.needsUpdate = lights.instanceColor.needsUpdate = true;
     },
   };
 }
