@@ -18,7 +18,7 @@ export function newWorld(lvl, seed, players, ease = 0) {
     if (ok) S.props.push(b);
   }
   for (let i = 0; i < 74; i++) spawnLoot(S); for (let i = 0; i < 9; i++) spawnLoot(S, r() * 4 | 0);
-  const pool = ['geese', 'cash', 'dark', 'moon', 'wet', 'quake'].sort(() => r() - .5); S.plan = [[27, pool[0]], [54, pool[1]]];
+  const pool = ['geese', 'cash', 'dark', 'moon', 'wet', 'quake', 'hot'].sort(() => r() - .5); S.plan = [[27, pool[0]], [54, pool[1]]];
   for (const p of players) spawn(S, p);
   return S;
 }
@@ -30,6 +30,7 @@ function stepGoose(S, dt) {
   if (!q) { if (S.ggUp) { S.ggUp = 0; S.gg = S.t + 12; } if (S.t > S.gg && S.t < ROUND - 20) { const l = spawnLoot(S, GG); S.ggUp = 1; S.egg = 2.5; say(S, 'golden', { x: r1(l.x), y: r1(l.y), z: r1(l.z) }); } return; }
   if (q.st && q.stun <= 0 && (S.egg -= dt) <= 0) { S.egg = 2.5; const v = Math.round(EGG * (S.tw === 'gold' ? 2 : 1) * (q.bot ? 1 - .55 * S.ease : 1)); q.bank += v; say(S, 'egg', { id: q.id, v }); }
 }
+export const jackpot = S => S.ambient?.k === 'hot' ? S.m.chutes[S.ambient.i] : null; // one chute pays double for a while
 const rooms = S => S.ok || S.m.solid; // still standing
 const hits = (a, b, g = 0) => Math.abs(a.x - b.x) < a.hx + b.hx + g && Math.abs(a.y - b.y) < a.hy + b.hy + g && Math.abs(a.z - b.z) < a.hz + b.hz + g;
 export function spawn(S, p) {
@@ -212,7 +213,7 @@ export function stepWorld(S, dt) {
   if (S.over) return; S.t += dt; const { E, r, m } = S; setTilt(E, tilt(S.lvl, S.t), clamp(S.t / ROUND, 0, 1) * 1.5);
   if (S.t < 0) { for (const p of S.players) if (p.bot) stepPlayer(p, {}, E, dt); stepProps(S, dt); stepLoot(S, dt); return; }
   while (S.plan.length && S.t > S.plan[0][0]) {
-    const [, k] = S.plan.shift(); S.ambient = { k, t: 13 }; say(S, 'chaos', { c: k });
+    const [, k] = S.plan.shift(); const up = m.chutes.map((h, i) => i).filter(i => !m.chutes[i].off); S.ambient = { k, t: 13, i: up[r() * up.length | 0] ?? 0 }; say(S, 'chaos', { c: k, i: S.ambient.i });
     if (k === 'geese') for (let i = 0; i < 9; i++) spawnLoot(S, ID.goose); if (k === 'cash') for (let i = 0; i < 34; i++) spawnLoot(S, r() < .2 ? ID.moneybag : ID.cash);
     if (k === 'quake') for (let i = 0; i < 6; i++) { const ok = rooms(S), c = cellPos(m, ok[r() * ok.length | 0]); fracture(S, c[0], c[1], c[2], 2.5 + r() * 2, .8 + r() * 3); }
   }
@@ -239,7 +240,7 @@ export function stepWorld(S, dt) {
       if (it.fx.startsWith('p:')) { l.dead = 1; p.pu = it.fx.slice(2); p.pt = 11; say(S, 'pup', { id: p.id, i: l.i }); continue; }
       if (p.st.length >= CAP) continue; l.dead = 1; p.st.push(l.i); p.np = .06; if (it.fx === 'bomb') p.fuse = Math.min(p.fuse > 0 ? p.fuse : 99, l.fuse || 13); say(S, 'get', { id: p.id, i: l.i });
     }
-    for (const h of m.chutes) if (!h.off && p.st.length && Math.hypot(cx - h.x, cy - h.y, p.z - h.z) < 1.75) { const n = p.st.length, got = bank(S, p, p.st, n); p.st = []; p.fuse = 0; say(S, 'bank', { id: p.id, v: got, n, x: h.x, y: h.y, z: h.z }); }
+    for (const h of m.chutes) if (!h.off && p.st.length && Math.hypot(cx - h.x, cy - h.y, p.z - h.z) < 1.75) { const n = p.st.length, hot = h === jackpot(S) ? 1 : 0, got = bank(S, p, p.st, n, 1 + hot); p.st = []; p.fuse = 0; say(S, 'bank', { id: p.id, v: got, n, x: h.x, y: h.y, z: h.z, hot }); }
     for (const b of S.props) {
       if (!b.on || Math.abs(b.x - cx) > b.hx + 1.1 || Math.abs(b.y - cy) > b.hy + 1.1 || Math.abs(b.z - p.z) > b.hz + .45) continue; const dx = clamp(cx, b.x - b.hx, b.x + b.hx) - cx, dy = clamp(cy, b.y - b.hy, b.y + b.hy) - cy, dz = clamp(p.z, b.z - b.hz, b.z + b.hz) - p.z, d = Math.hypot(dx, dy, dz) || .01; if (d > .75) continue;
       const nx = -dx / d, ny = -dy / d, nz = -dz / d, vn = b.vx * nx + b.vy * ny + b.vz * nz;
@@ -249,7 +250,7 @@ export function stepWorld(S, dt) {
   }
   const bo = S.boss; if (bo && bo.stun <= 0) for (const l of S.loot) if (l.thr > 0 && Math.hypot(l.x - bo.x + E.s * 1.5, l.y - bo.y - E.c * 1.5, l.z - bo.z) < 1.5) { l.thr = 0; l.vx *= -.4; l.vy *= -.4; l.vz *= -.4; hitBoss(S, S.players.find(p => p.id === l.by)); break; }
   for (const a of ps) if (a.dash > 0 && !a.out) for (const b of ps) { if (a === b || b.out || Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 1.55) continue; if (knock(S, b, a.vx * .7, 4.5, a.vz * .7, 'tackle', a)) a.dash = Math.min(a.dash, .05); }
-  for (const l of S.loot) if (!l.dead && l.by !== null) for (const h of m.chutes) if (!h.off && Math.hypot(l.x - h.x, l.y - h.y, l.z - h.z) < 1.6) { const p = S.players.find(o => o.id === l.by); if (!p || p.out || ITEMS[l.i].fx.startsWith('p:')) continue; l.dead = 1; say(S, 'bank', { id: p.id, v: bank(S, p, [l.i], 1, 1.25), n: 1, x: h.x, y: h.y, z: h.z, far: 1 }); }
+  for (const l of S.loot) if (!l.dead && l.by !== null) for (const h of m.chutes) if (!h.off && Math.hypot(l.x - h.x, l.y - h.y, l.z - h.z) < 1.6) { const p = S.players.find(o => o.id === l.by); if (!p || p.out || ITEMS[l.i].fx.startsWith('p:')) continue; l.dead = 1; say(S, 'bank', { id: p.id, v: bank(S, p, [l.i], 1, h === jackpot(S) ? 2.5 : 1.25), n: 1, x: h.x, y: h.y, z: h.z, far: 1 }); }
   S.loot = S.loot.filter(l => !l.dead);
   if (!live(S).length) S.t = Math.min(ROUND, S.t + dt * 5); // everybody is out: hurry up and fall
   if (S.t >= ROUND) finish(S);
@@ -280,7 +281,7 @@ export function botThink(S, p, dt) {
   if (a.re <= 0 || (a.lid && !S.loot.some(l => l.id === a.lid))) {
     a.re = .8 + r() * .7; a.lid = 0; const F = flood(S, here); let g = null; a.exit = 0;
     if (S.t > EVAC + a.nerve) { let bd = 1e9; for (let c = 0; c < F.d.length; c++) { const i = c % m.nx, k = (c / m.nx | 0) % m.nz, q = cellPos(m, c); for (const [ok, x, z] of [[i === 0, -4, q[2]], [i === m.nx - 1, m.X + 4, q[2]], [k === 0, q[0], -4], [k === m.nz - 1, q[0], m.Z + 4]]) if (ok && F.d[c] < bd) { bd = F.d[c]; g = { x, y: q[1] + 1.2, z, c }; } } a.exit = 1; }
-    else if (p.st.length >= a.greed || value(p) > 22000 - 14000 * S.ease || (p.fuse > 0 && p.fuse < 6)) { let bd = 1e9; for (const h of m.chutes) if (!h.off && F.d[h.c] < bd) { bd = F.d[h.c]; g = h; } }
+    else if (p.st.length >= a.greed || value(p) > 22000 - 14000 * S.ease || (p.fuse > 0 && p.fuse < 6)) { let bd = 1e9; for (const h of m.chutes) { const d = F.d[h.c] - (h === jackpot(S) ? 6 : 0); if (!h.off && d < bd) { bd = d; g = h; } } }
     else if (p.ai.mean > .45 && (g = golden(S))?.st && g !== p && g.inv <= 0 && F.d[cellAt(m, g.x, g.y + 1, g.z)] < 9) a.goal = g; // after the goose thief
     else { g = null; let bs = -1; for (const l of S.loot) { const c = cellAt(m, l.x, l.y, l.z); if (F.d[c] > 1e8) continue; const sc = ((ITEMS[l.i].v || 3000) + 400) / (F.d[c] * 4 + Math.hypot(l.x - p.x, l.z - p.z) * .4 + 3) * (.6 + r() * .8); if (sc > bs) { bs = sc; g = l; a.lid = l.id; } } }
     a.goal = g; a.path = null; if (g) { let c = g.c ?? cellAt(m, g.x, g.y, g.z), n = 0; const path = []; while (c !== here && c >= 0 && n++ < 99) { path.push(c); c = F.prev[c]; } if (c === here) a.path = path; }
