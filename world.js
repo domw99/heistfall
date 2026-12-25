@@ -36,11 +36,12 @@ const rooms = S => S.ok || S.m.solid; // still standing
 const hits = (a, b, g = 0) => Math.abs(a.x - b.x) < a.hx + b.hx + g && Math.abs(a.y - b.y) < a.hy + b.hy + g && Math.abs(a.z - b.z) < a.hz + b.hz + g;
 export function spawn(S, p) {
   const { m, r } = S, keep = p.remote; let c, yaw = 0, far = 0;
-  for (let k = 0; k < 12 && far < 8; k++) { // start clear of furniture, facing the longest view, never a wall
+  for (let k = 0; k < 24 && far < 8; k++) { // start clear of furniture, facing the longest view, never a wall
     const ok = rooms(S), q = cellPos(m, ok[r() * ok.length | 0]), a0 = r() * 6.28; c ||= q;
+    const body = { x: q[0], y: q[1] + 1, z: q[2], hx: .4, hy: .9, hz: .4 }; if (S.props.some(b => hits(body, b)) || S.players.some(o => o !== p && !o.out && Math.hypot(o.x - q[0], o.y - q[1], o.z - q[2]) < 1.2)) continue; // not in a sofa, not in a colleague
     for (let i = 0; i < 16; i++) { const a = a0 + i * Math.PI / 8; let d = 0, mid = 0; for (const w of [-.6, -.3, 0, .3, .6]) { const ux = -Math.sin(a + w), uz = -Math.cos(a + w), edge = Math.min(14, (ux > 0 ? m.X - q[0] : q[0]) / Math.abs(ux || 1e-9), (uz > 0 ? m.Z - q[2] : q[2]) / Math.abs(uz || 1e-9)), l = cast(S.E, q[0], q[1] + 1.3, q[2], ux, 0, uz, edge)?.t ?? edge; d += l / 5; if (!w) mid = l; } if (mid < 6) d = Math.min(d, mid); /* a wide view into the building, not a gap beside a wall or a window to run out of */ if (d > far + .5) { far = d; yaw = a; c = q; } }
   }
-  Object.assign(p, newPlayer(p.id, p.n, p.skin, p.bot), { x: c[0], y: c[1] + .1, z: c[2], yaw });
+  Object.assign(p, newPlayer(p.id, p.n, p.skin, p.bot), { x: c[0], y: c[1] + .1, z: c[2], yaw, zcd: .6 }); // no zipline takes you before you have landed
   p.remote = keep; p.h_ = null; p.nextDrop = 0; if (keep) { p.tx = p.x; p.ty = p.y; p.tz = p.z; p.tyaw = p.yaw; } if (p.bot) { p.sk = .8 + r() * .16 - S.ease * .24; p.ai = { greed: 2 - S.ease + r() * (6 - 3 * S.ease) | 0, nerve: 3 + r() * 36, mean: r() * (1 - S.ease * .6), re: 0, still: 0 }; }
 }
 export function spawnLoot(S, i, x, y, z, v) {
