@@ -33,6 +33,8 @@ export const ITEMS = [
   // zoo
   I('flamingo', '🦩', 'Lawn Flamingo (Real)', 3200, 1, .36, 'live'), I('tortoise', '🐢', 'Getaway Tortoise', 5500, 5, .36, 'live'), I('croc', '🐊', 'Emotional Support Crocodile', 13000, 9, .52, 'live'), I('monkey', '🐒', 'Monkey With Your Wallet', 6800, 2, .32, 'live'),
   I('panda', '🐼', 'Unpaid Panda', 14000, 10, .5, 'live'), I('snake', '🐍', 'Fancy Scarf (Snake)', 4200, 2, .32, 'live'), I('keys', '🗝️', "Zookeeper's Keys", 2600, .3, .22), I('fish', '🐟', 'Bucket of Fish', 350, 1, .28), I('giraffe', '🦒', 'Travel Size Giraffe', 10500, 7, .55, 'live'), I('peanuts', '🥜', 'Peanuts', 5, 0, .2),
+  // one at a time, never in the ordinary loot
+  I('golden', '🪿', 'The Golden Goose', 10000, 2, .42, 'gold'),
 ];
 const id = {}; ITEMS.forEach((it, i) => { it.i = i; id[it.k] = i; });
 export const ID = id;

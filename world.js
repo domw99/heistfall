@@ -22,6 +22,14 @@ export function newWorld(lvl, seed, players, ease = 0) {
   for (const p of players) spawn(S, p);
   return S;
 }
+// ---------- the Golden Goose: one bird everybody wants. It lays cash for whoever carries it, shows them to everyone, and any hit makes them drop it ----------
+export const GG = ID.golden, EGG = 500;
+export const golden = S => S.players.find(p => !p.out && p.st.includes(GG)) || S.loot.find(l => l.i === GG && !l.dead);
+function stepGoose(S, dt) {
+  const q = golden(S); S.gg ??= 16; if (S.boss?.got.includes(GG)) return;
+  if (!q) { if (S.ggUp) { S.ggUp = 0; S.gg = S.t + 12; } if (S.t > S.gg && S.t < ROUND - 20) { const l = spawnLoot(S, GG); S.ggUp = 1; S.egg = 2.5; say(S, 'golden', { x: r1(l.x), y: r1(l.y), z: r1(l.z) }); } return; }
+  if (q.st && q.stun <= 0 && (S.egg -= dt) <= 0) { S.egg = 2.5; const v = Math.round(EGG * (S.tw === 'gold' ? 2 : 1) * (q.bot ? 1 - .55 * S.ease : 1)); q.bank += v; say(S, 'egg', { id: q.id, v }); }
+}
 const rooms = S => S.ok || S.m.solid; // still standing
 const hits = (a, b, g = 0) => Math.abs(a.x - b.x) < a.hx + b.hx + g && Math.abs(a.y - b.y) < a.hy + b.hy + g && Math.abs(a.z - b.z) < a.hz + b.hz + g;
 export function spawn(S, p) {
@@ -81,6 +89,7 @@ function fracture(S, x, y, z, rad, t) {
 
 // ---------- knockdowns, bombs, scoring ----------
 function spill(S, p, n) {
+  const g = n ? p.st.indexOf(GG) : -1; if (g >= 0) p.st.push(p.st.splice(g, 1)[0]); // the goose always gets away first
   n = Math.min(n, p.st.length); p.s.drops += n;
   for (let k = 0; k < n; k++) { const i = p.st.pop(), a = S.r() * 6.28, [x, y] = W2L(S, Math.cos(a) * 4, 4 + S.r() * 2), l = spawnLoot(S, i, p.x - S.E.s, p.y + S.E.c, p.z, [x, y, Math.sin(a) * 4]); l.lk = .8; if (ITEMS[i].fx === 'bomb') { l.fuse = p.fuse; p.fuse = 0; } }
 }
@@ -143,7 +152,7 @@ function stepLoot(S, dt) {
   for (const l of S.loot) {
     const it = ITEMS[l.i], rad = it.r * .8; l.lk = Math.max(0, l.lk - dt); l.thr = Math.max(0, l.thr - dt);
     if (l.fuse > 0 && (l.fuse -= dt) <= 0) { l.dead = 1; boom(S, l.x, l.y, l.z); continue; }
-    const alive = it.fx === 'live' || it.fx === 'goose';
+    const alive = it.fx === 'live' || it.fx === 'goose' || it.fx === 'gold';
     if (alive) {
       if ((l.ai -= dt) < 0) {
         l.ai = .5 + S.r() * 1.3; l.a += (S.r() - .5) * 2.5; let q = null, bd = 6; for (const p of near2) { const d = Math.hypot(p.x - l.x, p.y - l.y, p.z - l.z); if (d < bd) { bd = d; q = p; } }
@@ -210,7 +219,7 @@ export function stepWorld(S, dt) {
   if (S.ambient && (S.ambient.t -= dt) <= 0) S.ambient = null; E.gm = S.ambient?.k === 'moon' || S.tw === 'moon' ? .42 : 1; E.wet = S.ambient?.k === 'wet' || S.tw === 'wet' ? 1 : 0;
   if (!E.evac && S.t > EVAC) { E.evac = 1; say(S, 'evac'); }
   if ((S.drip -= dt) < 0) { S.drip = 1.3; if (S.loot.length < 95) spawnLoot(S, r() < .14 ? r() * 4 | 0 : undefined); }
-  collapse(S, dt); shed(S, dt); stepBoss(S, dt); stepDrops(S);
+  collapse(S, dt); shed(S, dt); stepGoose(S, dt); stepBoss(S, dt); stepDrops(S);
   for (const p of S.players) if (p.bot && !p.out) { stepPlayer(p, botThink(S, p, dt), E, dt); }
   for (const p of S.players) if (p.brk.length) { const n = smash(S, p.brk.splice(0), 'player', p.x, p.y + 1, p.z); if (p.remote) p.s.smash += n; }
   stepProps(S, dt); stepLoot(S, dt);
@@ -272,7 +281,8 @@ export function botThink(S, p, dt) {
     a.re = .8 + r() * .7; a.lid = 0; const F = flood(S, here); let g = null; a.exit = 0;
     if (S.t > EVAC + a.nerve) { let bd = 1e9; for (let c = 0; c < F.d.length; c++) { const i = c % m.nx, k = (c / m.nx | 0) % m.nz, q = cellPos(m, c); for (const [ok, x, z] of [[i === 0, -4, q[2]], [i === m.nx - 1, m.X + 4, q[2]], [k === 0, q[0], -4], [k === m.nz - 1, q[0], m.Z + 4]]) if (ok && F.d[c] < bd) { bd = F.d[c]; g = { x, y: q[1] + 1.2, z, c }; } } a.exit = 1; }
     else if (p.st.length >= a.greed || value(p) > 22000 - 14000 * S.ease || (p.fuse > 0 && p.fuse < 6)) { let bd = 1e9; for (const h of m.chutes) if (!h.off && F.d[h.c] < bd) { bd = F.d[h.c]; g = h; } }
-    else { let bs = -1; for (const l of S.loot) { const c = cellAt(m, l.x, l.y, l.z); if (F.d[c] > 1e8) continue; const sc = ((ITEMS[l.i].v || 3000) + 400) / (F.d[c] * 4 + Math.hypot(l.x - p.x, l.z - p.z) * .4 + 3) * (.6 + r() * .8); if (sc > bs) { bs = sc; g = l; a.lid = l.id; } } }
+    else if (p.ai.mean > .45 && (g = golden(S))?.st && g !== p && g.inv <= 0 && F.d[cellAt(m, g.x, g.y + 1, g.z)] < 9) a.goal = g; // after the goose thief
+    else { g = null; let bs = -1; for (const l of S.loot) { const c = cellAt(m, l.x, l.y, l.z); if (F.d[c] > 1e8) continue; const sc = ((ITEMS[l.i].v || 3000) + 400) / (F.d[c] * 4 + Math.hypot(l.x - p.x, l.z - p.z) * .4 + 3) * (.6 + r() * .8); if (sc > bs) { bs = sc; g = l; a.lid = l.id; } } }
     a.goal = g; a.path = null; if (g) { let c = g.c ?? cellAt(m, g.x, g.y, g.z), n = 0; const path = []; while (c !== here && c >= 0 && n++ < 99) { path.push(c); c = F.prev[c]; } if (c === here) a.path = path; }
   }
   if (!a.goal) return inp;
@@ -288,7 +298,7 @@ export function botThink(S, p, dt) {
   if (Math.hypot(p.x - (a.lx || 0), p.y - (a.ly || 0), p.z - (a.lz || 0)) > 1.4) { a.lx = p.x; a.ly = p.y; a.lz = p.z; a.still = 0; }
   if (a.still > 1.3) { a.still = 0; a.pan = .5; a.pd = r() * 6.28; inp.jump = true; if (r() < .6) inp.dash = true; if (r() < .5) a.re = 0; }
   if (a.pan > 0) { p.yaw = a.pd; inp.mz = 1; if (inp.dash) p.yaw = a.pd; }
-  if (p.dcd <= 0 && S.t > 4 && r() < a.mean * dt * 2.2) for (const o of S.players) { if (o === p || o.out || o.inv > 0 || !o.st.length) continue; const [ex, ey] = L2W(S, o.x - p.x, o.y - p.y), ez = o.z - p.z, d = Math.hypot(ex, ez); if (d < 5 && Math.abs(ey) < 1.2) { if (r() < .4 && p.st.length > 1) throwTop(S, p, ex, ey + d * .06, ez); else if (d < 3.4) { p.yaw = Math.atan2(-ex, -ez); inp.dash = true; inp.mz = 1; } break; } }
+  if (p.dcd <= 0 && S.t > 4 && r() < a.mean * dt * (a.goal?.st ? 9 : 2.2)) for (const o of a.goal?.st ? [a.goal] : S.players) { if (o === p || o.out || o.inv > 0 || !o.st.length) continue; const [ex, ey] = L2W(S, o.x - p.x, o.y - p.y), ez = o.z - p.z, d = Math.hypot(ex, ez); if (d < 5 && Math.abs(ey) < 1.2) { if (r() < .4 && p.st.length > 1) throwTop(S, p, ex, ey + d * .06, ez); else if (d < 3.4) { p.yaw = Math.atan2(-ex, -ez); inp.dash = true; inp.mz = 1; } break; } }
   if (p.on && p.run > .7 && r() < dt * .25) a.cr = .5; if ((a.cr = (a.cr || 0) - dt) > 0) inp.crouch = true;
   return inp;
 }

@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import { TWISTS, twistOf, LEVELS } from './data.js';
 import { cast, genMap, drop, stands, near, stepPlayer, newPlayer, tilt, setTilt, ROUND, R } from './physics.js';
-import { newWorld, stepWorld, makeBot, throwTop, outside } from './world.js';
+import { newWorld, stepWorld, makeBot, throwTop, outside, knock, GG } from './world.js';
 
 const N = +(process.argv[2] ?? 3);
 for (let lvl = 0; lvl < LEVELS.length; lvl++) {
@@ -27,6 +27,10 @@ for (let l = 0; l < LEVELS.length; l++) { const ps = []; for (let i = 0; i < 8; 
   console.log(LEVELS[l].n, 'gone at 30/62/104 s:', Object.values(seen).join(' '), '%'); assert(seen[62] > 15 && seen[62] < 50 && seen[104] > 40, 'falls apart steadily'); for (const b of m.boxes) if (b.on && b.k !== 'base') { const f = Math.max(0, (b.y - (b.k === 'floor' ? 1 : 0)) / 4 | 0), a = Math.min(m.nx - 1, Math.max(0, b.x / 4 | 0)), c = Math.min(m.nz - 1, Math.max(0, b.z / 4 | 0)); let ok = b.k === 'parapet' ? m.ht.some(h => h === m.nf) : false; for (const [i, k] of [[0, 0], [-1, 0], [0, -1], [-1, -1], [1, 0], [0, 1]]) if (m.ht[a + i + m.nx * (c + k)] > f) ok = true; assert(ok, 'floating ' + b.k + ' at floor ' + f); } }
 // ---- bots go easy on new players
 if (N) { const avg = ease => { let sum = 0; for (let l = 0; l < LEVELS.length; l++) { const ps = []; for (let i = 0; i < 8; i++) ps.push(makeBot('b' + i, ps)); const S = newWorld(l, 77 + l, ps, ease); while (!S.over) { stepWorld(S, 1 / 60); if (!S.over) S.ev.length = 0; for (const p of ps) p.fx.length = 0; } sum += Math.max(...ps.map(p => p.bank)); } return sum / LEVELS.length | 0; }, hard = avg(0), easy = avg(1); console.log('winning bot, level 5+: $' + hard + ', level 1: $' + easy); assert(easy < hard * .8 && easy > 8000, 'easy bots are easier but still play'); }
+// ---- the Golden Goose
+{ const ps = Array.from({ length: 8 }, (_, j) => makeBot('b' + j)), S = newWorld(1, 42, ps), a = ps[0]; let most = 0, eggs = 0, spawned = 0, held = new Set(); while (!S.over) { stepWorld(S, 1 / 60); most = Math.max(most, ps.filter(p => p.st.includes(GG)).length + S.loot.filter(l => l.i === GG).length); for (const e of S.ev) { if (e.k === 'egg') { eggs++; held.add(e.id); } if (e.k === 'golden') spawned++; } S.ev.length = 0; for (const p of ps) p.fx.length = 0; }
+  assert(most === 1, 'never two golden geese: ' + most); assert(spawned >= 1 && eggs > 0, 'bots play with it'); console.log('golden goose:', spawned, 'visits,', eggs, 'eggs,', held.size, 'owners');
+  const T = newWorld(1, 7, [makeBot('x'), makeBot('y')]), [x, y] = T.players; x.st = [GG, 5, 5, 5, 5]; x.inv = x.stun = 0; knock(T, x, 1, 1, 1, 'tackle', y); assert(!x.st.includes(GG) && T.loot.some(l => l.i === GG), 'any hit frees the goose'); }
 // ---- one full round of every twist
 for (const [i, k] of (N ? Object.keys(TWISTS) : []).entries()) {
   let seed = 1; while (twistOf(seed) !== k) seed++; const ps = Array.from({ length: 8 }, (_, j) => makeBot('b' + j)), S = newWorld(i % LEVELS.length, seed, ps); for (let q = 0; !S.over && q < 60 * 130; q++) { stepWorld(S, 1 / 60); if (!S.over) S.ev.length = 0; for (const p of ps) p.fx.length = 0; }
