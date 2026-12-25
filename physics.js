@@ -143,7 +143,7 @@ export const setTilt = (E, th, ruin = 0) => { E.th = th; E.ruin = ruin; E.c = Ma
 export const POSES = ['ground', 'air', 'slide', 'wallrun', 'climb', 'mantle', 'hang', 'dash', 'stun', 'para', 'cheer'];
 export const newPlayer = (id, n, skin, bot = false) => ({
   id, n, skin, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, on: 0, gx: 0, gy: 1, gz: 0, coy: 0, buf: 0, run: 0, slide: 0, low: 0, air: 0,
-  wall: 0, wx: 0, wz: 0, wt: 0, lwx: 0, lwz: 0, lwt: 0, wc: 0, climb: 0, climbed: 0, man: null, mcd: 0, zip: null, zcd: 0, hk: null, hcd: 0, dash: 0, dcd: 0, dbl: 0, stun: 0, inv: 0, roll: 0, trip: 0, ox: 0, oy: 0, oz: 0, lvy: 0, cr: 0,
+  wall: 0, wx: 0, wz: 0, wt: 0, lwx: 0, lwz: 0, lwt: 0, wc: 0, climb: 0, climbed: 0, man: null, mcd: 0, zip: null, zcd: 0, hk: null, hcd: 0, dash: 0, dcd: 0, dbu: 0, dec: 0, tk: .45, dbl: 0, stun: 0, inv: 0, roll: 0, trip: 0, ox: 0, oy: 0, oz: 0, lvy: 0, cr: 0,
   st: [], bank: 0, out: 0, np: 0, pu: '', pt: 0, fuse: 0, tick: 0, pose: 'ground', side: 0, flow: 0, nem: null, brk: [], fx: [], s: { bonks: 0, bonked: 0, items: 0, best: 0, drops: 0, wall: 0, smash: 0, eggs: 0, even: 0, stomps: 0 },
 });
 export const weight = p => p.st.reduce((a, i) => a + ITEMS[i].w, 0);
@@ -185,8 +185,8 @@ export function stepPlayer(p, inp, E, dt) {
 }
 function move(p, inp, E, dt) {
   const { c, s } = E, W = Math.max(0, weight(p)), wm = Math.max(.72, 1 - W * .013), coffee = p.pu === 'coffee' || E.fast ? 1.22 : 1, g = G * (E.gm || 1);
-  for (const k of ['buf', 'coy', 'mcd', 'zcd', 'hcd', 'dcd', 'stun', 'inv', 'roll', 'trip', 'lwt', 'wc']) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
-  if (inp.jump) p.buf = .15;
+  const near = p.man && (1 - p.man.t) * p.man.d < .25, keep = near ? [p.buf, p.dbu] : null; for (const k of ['buf', 'dbu', 'coy', 'mcd', 'zcd', 'hcd', 'dcd', 'stun', 'inv', 'roll', 'trip', 'lwt', 'wc']) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
+  if (keep) [p.buf, p.dbu] = keep; /* a press near the end of a climb waits for the feet */ if (inp.jump) p.buf = .15; if (inp.dash) p.dbu = .2;
   p.cr = inp.crouch ? (p.cr || 0) + dt : 0;
   const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), fx = -sy, fz = -cy, rx = cy, rz = -sy, ctl = p.stun > 0 ? 0 : 1;
   let mx = (inp.mx || 0) * ctl, mz = (inp.mz || 0) * ctl; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
@@ -215,11 +215,12 @@ function move(p, inp, E, dt) {
 
   const crouch = inp.crouch && ctl && p.wall === 0, slope = Math.acos(clamp(p.gy, -1, 1));
   // dash: shoulder charge, goes through plaster
-  if (inp.dash && ctl && p.dcd <= 0) {
+  if (p.dbu > 0 && ctl && p.dcd <= 0) { p.dbu = 0;
     let dx = wx, dz = wz; const l = Math.hypot(dx, dz); if (l < .2) { dx = fx; dz = fz; } else { dx /= l; dz /= l; }
     const up = p.on ? 0 : clamp(Math.sin(p.pitch), -.5, .75), v = Math.max(16, hsp + 5) * (wm * .5 + .5); p.vx = dx * v * Math.sqrt(1 - up * up); p.vz = dz * v * Math.sqrt(1 - up * up); p.vy = p.on ? p.vy : up * v + 1.5; p.dash = .2; p.dcd = 1.05; p.wall = 0; p.hk = null; say(p, 'dash');
   }
-  if (p.dash > 0) { p.dash -= dt; if (p.dash <= 0) { const v = Math.hypot(p.vx, p.vz), k = Math.min(1, 10.5 / v); p.vx *= k; p.vz *= k; } }
+  if (p.dash > 0) { p.dash -= dt; if (p.dash <= 0) p.dec = .25; }
+  if (p.dec > 0) { p.dec -= dt; const v = Math.hypot(p.vx, p.vz); if (v > 10.5) { const k = (10.5 + (v - 10.5) * Math.exp(-dt * 16)) / v; p.vx *= k; p.vz *= k; } } // the charge runs out, it does not hit a wall
 
   // grappling hook
   if (inp.hook && ctl && p.hcd <= 0 && !p.hk) {
@@ -245,7 +246,7 @@ function move(p, inp, E, dt) {
       const v = Math.hypot(p.vx, p.vy, p.vz) || 1, f = (E.wet ? .6 : 2.6) * (1 - clamp(slope / .5, 0, 1)); p.vx -= p.vx / v * Math.min(v, f * dt); p.vz -= p.vz / v * Math.min(v, f * dt);
       p.vx += (dnx * g * .95 + wx * 7) * dt; p.vz += (dnz * g * .95 + wz * 7) * dt; p.vy += dny * g * .95 * dt; const n = Math.hypot(p.vx, p.vy, p.vz); if (n > 19) { p.vx *= 19 / n; p.vy *= 19 / n; p.vz *= 19 / n; } p.flow = Math.min(1, p.flow + dt * .3 * (n > 8));
     } else if (p.dash <= 0) {
-      const back = mz < -.1 ? .72 : 1, top = (crouch ? 2.8 : 6.6 + 3.2 * p.run) * wm * coffee * back * (p.trip > 0 ? .45 : 1) * (p.sk || 1);
+      const back = mz < -.1 ? .72 : 1, top = (crouch ? 2.8 : 6.6 + 3.2 * p.run) * wm * coffee * back * (p.trip > 0 ? p.tk : 1) * (p.sk || 1);
       const gl = hsp > 3.5 && mz > .3 && !crouch && !inp.hold ? glance(E, p, wx, wz) : 0, gc = Math.cos(gl), gs = Math.sin(gl);
       let tx = (wx * gc - wz * gs) * top, tz = (wz * gc + wx * gs) * top, ty = -(tx * p.gx + tz * p.gz) / Math.max(.3, p.gy); const tl = Math.hypot(tx, ty, tz); if (tl > top) { tx *= top / tl; ty *= top / tl; tz *= top / tl; }
       const dx = tx - p.vx, dy = ty - p.vy, dz = tz - p.vz, d = Math.hypot(dx, dy, dz), over = hsp > top + .5 && ml > .3, mv = Math.min(d, (over ? 16 : ml > .1 ? 62 : 46) * grip * dt * (p.stun > 0 ? .15 : 1));
@@ -257,9 +258,9 @@ function move(p, inp, E, dt) {
     p.air += dt; p.slide = 0;
     if (p.wall) {
       const tx = -p.wz * p.wall, tz = p.wx * p.wall; // along the wall
-      const sp = Math.max(8.6 * wm, Math.min(12.5, Math.abs(p.vx * tx + p.vz * tz))), sgn = Math.sign(p.vx * tx + p.vz * tz) || 1, feel = a => wcast(E, p.x - s * 1 + tx * sgn * a, p.y + c * 1, p.z + tz * sgn * a, -p.wx, 0, -p.wz, 1.15); p.wt += dt;
+      const al = Math.abs(p.vx * tx + p.vz * tz), sp = al < 8.6 * wm ? Math.min(8.6 * wm, al + 30 * dt) : Math.min(12.5, al), sgn = Math.sign(p.vx * tx + p.vz * tz) || 1, feel = a => wcast(E, p.x - s * 1 + tx * sgn * a, p.y + c * 1, p.z + tz * sgn * a, -p.wx, 0, -p.wz, 1.15); p.wt += dt;
       let h = feel(0); if (!h || h.inside) { const f = feel(1.2) || feel(2.2); h = f && !f.inside && Math.abs(f.wy) < .5 && f.wx * p.wx + f.wz * p.wz > .9 ? f : null; } // a doorway does not end the run when the wall goes on behind it
-      if (!h || Math.abs(h.wy) > .5 || p.wt > 1.75 || p.wt > .06 && Math.abs(p.vx * tx + p.vz * tz) < 2.5 /* ran into something */ || mz < .1 || crouch || p.stun > 0 || (tx * sgn * fx + tz * sgn * fz) < -.1) { p.wall = 0; p.lwx = p.wx; p.lwz = p.wz; p.lwt = .45; p.wc = .13; }
+      if (!h || Math.abs(h.wy) > .5 || p.wt > 1.75 || p.wt > .06 && Math.abs(p.vx * tx + p.vz * tz) < 2.5 /* ran into something */ || mz < .1 || crouch || p.stun > 0 || (tx * sgn * fx + tz * sgn * fz) < -.1) { p.wall = 0; p.lwx = p.wx; p.lwz = p.wz; p.lwt = .45; p.wc = .2; }
       else {
         p.wx = h.wx; p.wz = h.wz; const pull = (h.t - (h.b.k === 'col' ? .5 : .68)) * 9; /* far enough out to clear the pillars */ p.vx = tx * sgn * sp - p.wx * pull; p.vz = tz * sgn * sp - p.wz * pull; p.vy = Math.max(Math.min(p.vy, -1.6), p.vy - 4 * dt); if (p.vy > -1.5) for (const a of [.3, 1.1]) if (wcast(E, p.x - s * 1 + tx * sgn * a, p.y + c * 1, p.z + tz * sgn * a, 0, 1, 0, 1.15)) { p.vy = Math.max(-1.5, Math.min(p.vy, 0) - 14 * dt); break; } /* duck under a beam */ p.side = (p.wx * rx + p.wz * rz) > 0 ? -1 : 1; p.flow = Math.min(1, p.flow + dt * .7);
         if (h.b.k === 'glass' && p.wt > .5) { crack(p, h.b); p.wall = 0; }
@@ -267,8 +268,8 @@ function move(p, inp, E, dt) {
     } else {
       const acc = 24, top = Math.max(6.5 * wm * coffee, hsp), nx = p.vx + wx * acc * dt, nz = p.vz + wz * acc * dt, n = Math.hypot(nx, nz), k = n > top ? top / n : 1; if (p.dash <= 0) { p.vx = nx * k; p.vz = nz * k; }
       const floaty = p.st.some(i => ITEMS[i].fx === 'balloon') ? .7 : 1;
-      p.vy -= g * floaty * (p.dash > 0 ? .25 : p.vy > 0 && !inp.hold && p.climb <= 0 ? 1.55 : 1) * dt; if (p.vy < -28) p.vy = -28;
-      if (p.climb > 0) { p.climb -= dt; p.vy = Math.max(p.vy, 5.4 * wm); p.vx *= .9; p.vz *= .9; }
+      p.vy -= g * floaty * (p.dash > 0 ? .25 : p.vy > 0 && !inp.hold && p.climb <= 0 ? 1.55 : p.vy < 0 ? 1.15 : 1) * dt; if (p.vy < -28) p.vy = -28;
+      if (p.climb > 0) { p.climb -= dt; p.vy = Math.max(p.vy, 5.4 * wm); const k = Math.exp(-dt * 6.3); p.vx *= k; p.vz *= k; }
     }
   } else { p.air += dt; p.slide = 0; }
 
@@ -317,8 +318,8 @@ function move(p, inp, E, dt) {
   if (p.on) {
     if (!wasOn && wasAir > .12) {
       const v = -vyIn; p.lvy = v;
-      if (v > 9.5 && inp.crouch && p.cr < .5) { p.roll = .5; p.run = 1; const k = Math.max(1, 9.5 / Math.max(3, hsp)); if (ml > .3) { p.vx *= k; p.vz *= k; } p.flow = Math.min(1, p.flow + .3); say(p, 'roll'); }
-      else if (v > 15) { p.trip = .8; p.run = 0; say(p, 'ouch', v); } else if (v > 4) say(p, 'land', v);
+      if (v > 10 && inp.crouch && p.cr < .5) { p.roll = .5; p.run = 1; const k = Math.max(1, 9.5 / Math.max(3, hsp)); if (ml > .3) { p.vx *= k; p.vz *= k; } p.flow = Math.min(1, p.flow + .3); say(p, 'roll'); }
+      else if (v > 16) { const k = clamp((v - 16) / 7, 0, 1); p.trip = .3 + k * .5; p.tk = .7 - k * .25; p.run = .5 - k * .5; /* one floor too many is a stumble, three is a disaster */ say(p, 'ouch', v); } else if (v > 4) say(p, 'land', v);
     }
     p.coy = .13;
   }

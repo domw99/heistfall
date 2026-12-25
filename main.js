@@ -153,7 +153,7 @@ function selfFx(p) { // things my own body just did
   for (const [k, v] of p.fx.splice(0)) {
     if (k === 'glass' || k === 'smash') { play(k, 1); view.shake(k === 'glass' ? .22 : .4); done('dash'); if (k === 'smash') view.c.dv -= 1.5; ahead(k === 'glass' ? 'SMASH!' : 'CRUNCH!', .95, k === 'glass' ? '#8fe6ff' : '#ffd24a', k === 'glass' ? '#2a7fc9' : '#ff5a3c'); }
     else if (k === 'land') { view.land(v, p); play('land', clamp(v / 11, .3, 1)); } else if (k === 'ouch') { view.land(v, p); view.hurt(.5); play('thump', 1); if (p === me) tip(`Hold ${TOUCH ? 'SLIDE' : PAD ? 'B' : 'SHIFT'} just before you land to roll and keep your speed`, 4); }
-    else if (k === 'boing') { play('boing', 1); ahead('BOING!', .7, '#ff9ad0', '#c92a7a', -.9); if (p.gb) p.gb.sq = 1; } else play({ jump: 'jump', walljump: 'wall', double: 'flip', mantle: 'grab', vault: 'vault', wallrun: 'wallrun', climb: 'grab', roll: 'roll', zip: 'zip', hook: 'hook', unhook: 'unhook', dash: 'dash', slide: 'slide', nohook: 'tick' }[k] || k, 1);
+    else if (k === 'jump' || k === 'walljump' || k === 'double') { view.c.dv -= k === 'jump' ? .9 : 1.3; play({ jump: 'jump', walljump: 'wall', double: 'flip' }[k], 1); } else if (k === 'boing') { play('boing', 1); ahead('BOING!', .7, '#ff9ad0', '#c92a7a', -.9); if (p.gb) p.gb.sq = 1; } else play({ mantle: 'grab', vault: 'vault', wallrun: 'wallrun', climb: 'grab', roll: 'roll', zip: 'zip', hook: 'hook', unhook: 'unhook', dash: 'dash', slide: 'slide', nohook: 'tick' }[k] || k, 1);
     if (p === me) move(k); done({ jump: 'jump', vault: 'jump', mantle: 'climb', climb: 'climb', wallrun: 'wall', slide: 'slide', hook: 'hook', dash: 'dash' }[k]);
   }
 }
