@@ -24,14 +24,24 @@ export class Post {
       c=linearToOutputTexel(vec4(toneMapping(c),1.)).rgb;
       if(sp>.35){float a=atan(d.y,d.x*asp)*11.,i=floor(a),n=h2(vec2(i,floor(t*12.)*7.3)),w=abs(fract(a)-.5)*2.;float q=smoothstep(0.,.03,(r-(.5+.42*n))*.9-w*.55)*step(.45,n*1.6);c=mix(c,vec3(1.,.97,.88),q*min(.75,(sp-.35)*1.3));} // drawn wedges, like a comic: they grow with speed and redraw 12 times a second
       float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.16);c=mix(c,c*c*(3.-2.*c),.18);if(ink>0.)c=mix(c,vec3(.075,.045,.11),line()*ink);c*=tint;c*=1.-vig*smoothstep(.45,1.15,r);c=mix(c,vec3(.75,.05,.04),hurt*.55*smoothstep(.25,.95,r));gl_FragColor=vec4(c+(h2(u+fract(t))-.5)*.012,1.);}`, { toneMapped: true });
+    // smooths stair-stepped edges in the finished picture (the ink lines are drawn after the 3D was smoothed): walks along each edge to both its ends and blends by how far along it is (after FXAA by T. Lottes)
+    this.aa = mat({ s: { value: null }, px: { value: new V2() } }, `varying vec2 u;uniform sampler2D s;uniform vec2 px;float L(vec2 p){return dot(textureLod(s,p,0.).rgb,vec3(.299,.587,.114));}
+      void main(){vec3 c=textureLod(s,u,0.).rgb;float M=dot(c,vec3(.299,.587,.114)),N=L(u+vec2(0.,px.y)),S=L(u-vec2(0.,px.y)),E=L(u+vec2(px.x,0.)),W=L(u-vec2(px.x,0.)),hi=max(M,max(max(N,S),max(E,W))),R=hi-min(M,min(min(N,S),min(E,W)));
+      if(R<max(.05,hi*.12)){gl_FragColor=vec4(c,1.);return;}
+      float ne=L(u+px),sw=L(u-px),nw=L(u+px*vec2(-1.,1.)),se=L(u+px*vec2(1.,-1.));bool h=abs(nw+sw-2.*W)+2.*abs(N+S-2.*M)+abs(ne+se-2.*E)>=abs(nw+ne-2.*N)+2.*abs(W+E-2.*M)+abs(sw+se-2.*S);
+      float a=h?S:W,b=h?N:E,ga=abs(a-M),gb=abs(b-M),st=h?px.y:px.x,mid=.5*(b+M),g=.25*max(ga,gb);if(ga>=gb){st=-st;mid=.5*(a+M);}
+      vec2 p=u+(h?vec2(0.,st*.5):vec2(st*.5,0.)),o=h?vec2(px.x,0.):vec2(0.,px.y),q=p-o,r=p+o;float eq=L(q)-mid,er=L(r)-mid;bool dq=abs(eq)>=g,dr=abs(er)>=g;
+      for(int i=1;i<13;i++){if(dq&&dr)break;float k=i<5?1.:i<9?2.:4.;if(!dq){q-=o*k;eq=L(q)-mid;dq=abs(eq)>=g;}if(!dr){r+=o*k;er=L(r)-mid;dr=abs(er)>=g;}}
+      float x=h?u.x-q.x:u.y-q.y,y=h?r.x-u.x:r.y-u.y,f=((x<y?eq:er)<0.)!=(M<mid)?.5-min(x,y)/(x+y):0.,t=clamp(abs((2.*(N+S+E+W)+ne+nw+se+sw)/12.-M)/R,0.,1.);t=t*t*(3.-2.*t);f=max(f,t*t*.5);
+      gl_FragColor=vec4(textureLod(s,u+(h?vec2(0.,f*st):vec2(f*st,0.)),0.).rgb,1.);}`);
     this.uniforms = this.fin.uniforms; const gl = this.g = r.getContext(); this.tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.wait = []; this.hist = []; this.hold = 0;
     r.domElement.addEventListener('webglcontextrestored', () => { this.tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.wait = []; this.hist = []; }); // after a driver reset the old timers are gone
   }
   size(w, h, samples, bloom) { // w and h in real pixels
-    this.free(); this.w = w; this.h = h; this.rt = new THREE.WebGLRenderTarget(w, h, { ...small, depthBuffer: true, samples }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType); this.mips = []; if (bloom) for (let i = 0, a = w, b = h; i < MIPS; i++) this.mips.push(new THREE.WebGLRenderTarget(a = Math.max(2, a >> (i ? 1 : 2)), b = Math.max(2, b >> (i ? 1 : 2)), small)); this.uniforms.asp.value = w / h; this.area();
+    this.free(); this.w = w; this.h = h; this.rt = new THREE.WebGLRenderTarget(w, h, { ...small, depthBuffer: true, samples }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType); this.mips = []; if (bloom) for (let i = 0, a = w, b = h; i < MIPS; i++) this.mips.push(new THREE.WebGLRenderTarget(a = Math.max(2, a >> (i ? 1 : 2)), b = Math.max(2, b >> (i ? 1 : 2)), small)); this.uniforms.asp.value = w / h; if (samples) { this.shot = new THREE.FramebufferTexture(w, h); this.shot.minFilter = this.shot.magFilter = THREE.LinearFilter; this.aa.uniforms.s.value = this.shot; this.aa.uniforms.px.value.set(1 / w, 1 / h); } this.area();
   }
   area() { const w = Math.max(2, Math.round(this.w * this.scale)), h = Math.max(2, Math.round(this.h * this.scale)); this.rt.viewport.set(0, 0, w, h); this.rt.scissor.set(0, 0, w, h); this.rt.scissorTest = true; this.kx = w / this.w; }
-  free() { this.rt?.depthTexture.dispose(); this.rt?.dispose(); this.mips?.forEach(m => m.dispose()); }
+  free() { this.shot?.dispose(); this.shot = null; this.rt?.depthTexture.dispose(); this.rt?.dispose(); this.mips?.forEach(m => m.dispose()); }
   pass(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.qs, this.oc); }
   render() {
     const { r, g, tq, mips, rt } = this, q = tq && this.wait.length < 6 && g.createQuery(); if (q) g.beginQuery(tq.TIME_ELAPSED_EXT, q);
@@ -41,7 +51,7 @@ export class Post {
       for (let i = 1; i < mips.length; i++) { const a = mips[i - 1]; this.down.uniforms.s.value = a.texture; this.down.uniforms.px.value.set(1 / a.width, 1 / a.height); this.pass(this.down, mips[i]); }
       for (let i = mips.length - 1; i > 0; i--) { const a = mips[i]; this.up.uniforms.s.value = a.texture; this.up.uniforms.px.value.set(1.4 / a.width, 1.4 / a.height); this.pass(this.up, mips[i - 1]); }
     }
-    const u = this.uniforms; u.z.value = rt.depthTexture; u.ang.value = this.h * k / 1000; u.pa.value = 2 * Math.tan(this.cam.fov * Math.PI / 360) / (this.h * k); u.s.value = rt.texture; u.b.value = mips[0]?.texture || null; u.gl.value = mips.length ? .3 : 0; u.ao.value = this.soft ? .5 / Math.tan(this.cam.fov * Math.PI / 360) : 0; if (!mips.length) u.sun.value.z = 0; u.k.value = k; u.px.value.set(px[0], px[1]); this.pass(this.fin, null); r.autoClear = true;
+    const u = this.uniforms; u.z.value = rt.depthTexture; u.ang.value = this.h * k / 1000; u.pa.value = 2 * Math.tan(this.cam.fov * Math.PI / 360) / (this.h * k); u.s.value = rt.texture; u.b.value = mips[0]?.texture || null; u.gl.value = mips.length ? .3 : 0; u.ao.value = this.soft ? .5 / Math.tan(this.cam.fov * Math.PI / 360) : 0; if (!mips.length) u.sun.value.z = 0; u.k.value = k; u.px.value.set(px[0], px[1]); this.pass(this.fin, null); if (this.shot) { r.copyFramebufferToTexture(this.shot); this.pass(this.aa, null); } r.autoClear = true;
     if (q) { g.endQuery(tq.TIME_ELAPSED_EXT); this.wait.push(q); }
   }
   // Follows the graphics card: sharper when there is time to spare, softer before a frame would be late. Returns true when even the softest picture is too slow.
