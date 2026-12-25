@@ -89,6 +89,7 @@ function fracture(S, x, y, z, rad, t) {
 }
 
 // ---------- knockdowns, bombs, scoring ----------
+const PAYBACK = 1000; // for flattening whoever flattened you last. That settles it: the other side gets no claim back
 function spill(S, p, n) {
   const g = n ? p.st.indexOf(GG) : -1; if (g >= 0) p.st.push(p.st.splice(g, 1)[0]); // the goose always gets away first
   n = Math.min(n, p.st.length); p.s.drops += n;
@@ -97,8 +98,8 @@ function spill(S, p, n) {
 export function knock(S, p, vx, vy, vz, why, by, frac = .5) { // world velocity
   if (p.inv > 0 || p.stun > 0 || p.out) return false;
   if (p.pu === 'wrap') { p.pu = ''; p.pt = 0; p.inv = 1; say(S, 'pop', { id: p.id }); return false; }
-  vx = clamp(vx, -30, 30); vy = clamp(vy, -30, 30); vz = clamp(vz, -30, 30); const n = Math.ceil(p.st.length * (S.tw === 'butter' ? 1 : frac)); Object.assign(p, { vx, vy, vz, stun: .85, inv: 2.2, dash: 0, np: 1, man: null, zip: null, hk: null, wall: 0, slide: 0, run: 0 }); p.s.bonked++; if (by) by.s.bonks++;
-  say(S, 'hit', { id: p.id, by: by?.id, why, vx: r1(vx), vy: r1(vy), vz: r1(vz), n }); spill(S, p, n); return true;
+  vx = clamp(vx, -30, 30); vy = clamp(vy, -30, 30); vz = clamp(vz, -30, 30); const n = Math.ceil(p.st.length * (S.tw === 'butter' ? 1 : frac)); Object.assign(p, { vx, vy, vz, stun: .85, inv: 2.2, dash: 0, np: 1, man: null, zip: null, hk: null, wall: 0, slide: 0, run: 0 }); p.s.bonked++; if (by) { by.s.bonks++; if (by.nem !== p.id) p.nem = by.id; }
+  say(S, 'hit', { id: p.id, by: by?.id, why, vx: r1(vx), vy: r1(vy), vz: r1(vz), n }); spill(S, p, n); if (by && by.nem === p.id) { by.nem = null; by.bank += PAYBACK; say(S, 'revenge', { id: by.id, on: p.id, v: PAYBACK }); } return true;
 }
 function boom(S, x, y, z, by) {
   say(S, 'boom', { x: r1(x), y: r1(y), z: r1(z) });
