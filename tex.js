@@ -4,13 +4,14 @@ const N = 512, M = N / 4; // pixels, pixels per metre
 let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const cv = (w = N, h = N) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', { willReadFrequently: true }); };
 // draws colour, height and (glow, roughness, metal) at the same time. Units are metres, y up.
+let SC = 1; // walls and floors get their colours at twice the size: you run with your nose against them
 class Paint {
-  constructor(base, rough = .8, h = .5) { this.c = cv(); this.h = cv(); this.o = cv(); this.r(0, 0, 4, 4, base, { h, r: rough }); }
+  constructor(base, rough = .8, h = .5) { this.c = cv(N * SC, N * SC); this.c.scale(SC, SC); this.h = cv(); this.o = cv(); this.r(0, 0, 4, 4, base, { h, r: rough }); }
   set(k, { h, r = .8, m = 0, e = 0 }, col) { this.c.fillStyle = this.c.strokeStyle = col; const g = v => `rgb(${v * 255 | 0},${v * 255 | 0},${v * 255 | 0})`; if (h !== undefined) this.h.fillStyle = this.h.strokeStyle = g(h); this.o.fillStyle = this.o.strokeStyle = `rgb(${e * 255 | 0},${r * 255 | 0},${m * 255 | 0})`; return h !== undefined; }
   r(x, y, w, h, col, o = {}) { const H = this.set(0, o, col), a = [x * M, N - (y + h) * M, w * M, h * M]; this.c.fillRect(...a); if (H) this.h.fillRect(...a); this.o.fillRect(...a); return this; }
   p(pts, col, o = {}) { const H = this.set(0, o, col); for (const g of H ? [this.c, this.h, this.o] : [this.c, this.o]) { g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * M, N - y * M)); g.closePath(); o.line ? (g.lineWidth = o.line * M, g.stroke()) : g.fill(); } return this; }
   a(x, y, r, col, o = {}) { const H = this.set(0, o, col); for (const g of H ? [this.c, this.h, this.o] : [this.c, this.o]) { g.beginPath(); g.arc(x * M, N - y * M, r * M, 0, 7); o.line ? (g.lineWidth = o.line * M, g.stroke()) : g.fill(); } return this; }
-  noise(k, sz = 1, hk = 0) { for (const [g, a] of [[this.c, k], [this.h, hk]]) { if (!a) continue; const d = g.getImageData(0, 0, N, N), q = d.data; for (let y = 0; y < N; y += sz) for (let x = 0; x < N; x += sz) { const v = (rnd() - .5) * a * 255; for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) { const p = ((y + j) * N + x + i) * 4; q[p] += v; q[p + 1] += v; q[p + 2] += v; } } g.putImageData(d, 0, 0); } return this; }
+  noise(k, sz = 1, hk = 0) { for (const [g, a] of [[this.c, k], [this.h, hk]]) { if (!a) continue; const W = g.canvas.width, d = g.getImageData(0, 0, W, W), q = d.data; for (let y = 0; y < W; y += sz) for (let x = 0; x < W; x += sz) { const v = (rnd() - .5) * a * 255; for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) { const p = ((y + j) * W + x + i) * 4; q[p] += v; q[p + 1] += v; q[p + 2] += v; } } g.putImageData(d, 0, 0); } return this; }
   stains(n, col, max = .6) { for (let i = 0; i < n; i++) { const x = rnd() * N, y = rnd() * N, r = (.1 + rnd() * max) * M; for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { const g = this.c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); this.c.fillStyle = g; this.c.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); } } return this; }
   out(bump = 2) {
     const src = this.h.getImageData(0, 0, N, N).data, d = this.h.createImageData(N, N), q = d.data, at = (x, y) => src[(((y + N) % N) * N + (x + N) % N) * 4] / 255;
@@ -47,12 +48,13 @@ const CEIL = {
   coffer(a, b) { const p = new Paint(a, .7, .8); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) p.r(i + .1, j + .1, .8, .8, b, { h: .5, r: .7 }).r(i + .2, j + .2, .6, .6, a, { h: .3, r: .7 }); return p.noise(.03, 1, .04).out(3); },
 };
 const cache = {};
-export function surfaces(style) {
-  return cache[style] ||= (seed = 7, {
-    floor: FLOOR[style](), wall: WALL[style](), ceil: style === 'bank' ? CEIL.office() : style === 'site' ? CEIL.raw() : style === 'hotel' ? CEIL.coffer('#efe4cb', '#d8bf90') : style === 'zoo' ? CEIL.coffer('#e9dcc0', '#b99a68') : style === 'museum' ? CEIL.coffer('#efeade', '#cdc4b1') : CEIL.coffer('#2b1144', '#8f6a2c'),
-    conc: (() => { const p = new Paint('#a09c93', .9); p.stains(9, 'rgba(50,46,40,.1)', .9); for (let i = 0; i < 26; i++) p.a(rnd() * 4, rnd() * 4, .01 + rnd() * .02, '#7d7a72', { h: .3, r: .95 }); return p.noise(.03, 1, .1).out(1); })(),
-  });
-}
+const PART = {
+  floor: style => FLOOR[style](), wall: style => WALL[style](), ceil: style => style === 'bank' ? CEIL.office() : style === 'site' ? CEIL.raw() : style === 'hotel' ? CEIL.coffer('#efe4cb', '#d8bf90') : style === 'zoo' ? CEIL.coffer('#e9dcc0', '#b99a68') : style === 'museum' ? CEIL.coffer('#efeade', '#cdc4b1') : CEIL.coffer('#2b1144', '#8f6a2c'),
+  conc: () => { const p = new Paint('#a09c93', .9); p.stains(9, 'rgba(50,46,40,.1)', .9); for (let i = 0; i < 26; i++) p.a(rnd() * 4, rnd() * 4, .01 + rnd() * .02, '#7d7a72', { h: .3, r: .95 }); return p.noise(.03, 1, .1).out(1); },
+};
+function part(style, k) { const c = cache[style] ||= {}; if (!c[k]) { seed = 7 + k.charCodeAt(0); SC = k === 'floor' || k === 'wall' ? 2 : 1; c[k] = PART[k](style); SC = 1; } return c; }
+export function surfaces(style) { for (const k in PART) part(style, k); return cache[style]; }
+export function* paintAhead() { for (const style in FLOOR) for (const k in PART) yield part(style, k); } // one small piece at a time, for a menu with nothing better to do
 // draws lettering now, and again once the web fonts have arrived
 export const lettered = (t, draw) => { draw(); Promise.all([document.fonts.load('40px Bangers'), document.fonts.load('40px "Lilita One"')]).then(() => { draw(); t.needsUpdate = true; }, () => { }); return t; };
 // funny posters, 4 x 4 atlas

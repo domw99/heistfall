@@ -2,6 +2,7 @@ import { TWISTS, ITEMS, LEVELS, SKINS, EMOTES } from './data.js';
 import { drop, ROUND, EVAC, CAP, EYE, POSES, clamp, stepPlayer, newPlayer, tilt, setTilt, cast, value, comboOf } from './physics.js';
 import { newWorld, stepWorld, spawn, dropPiano, throwTop, leap, leapMult, makeBot, outside, MAXP } from './world.js';
 import { View, portrait } from './render.js';
+import { paintAhead } from './tex.js';
 import { net, host, join, leave, to, toHost, all, PUBLIC, newCode } from './net.js';
 import { play, music, wake, setMute, setVol, snd, loops } from './audio.js';
 
@@ -259,7 +260,8 @@ setVol(opt.vol, opt.mus); const mute = () => { wake(); setMute(!snd.mute); store
 for (const [i, k] of [['oVol', 'vol'], ['oMus', 'mus'], ['oSens', 'sens'], ['oFov', 'fov'], ['oQ', 'q'], ['oCalm', 'calm'], ['oFps', 'fps']]) { const e = $(i); if (e.type === 'checkbox') e.checked = opt[k]; else e.value = opt[k]; e.oninput = () => { opt[k] = e.type === 'checkbox' ? e.checked : +e.value; store.set('opt', opt); if (k === 'q') { autoQ = view.weak ? 0 : 2; view.quality(opt.q < 0 ? autoQ : opt.q); quietT = 0; } if (k === 'sens') setSens(opt.sens); if (k === 'vol' || k === 'mus') { setVol(opt.vol, opt.mus); play('get'); } if (k === 'fps') $('fps').hidden = !opt.fps; }; } if (opt.q >= 0) view.quality(opt.q); else if (TOUCH || view.weak) view.quality(autoQ = 0);
 function drawLevel() { const l = lvlOf(prof.xp); $('lv').textContent = 'Level ' + l; $('lvbar').style.width = (prof.xp - xpFor(l)) / (xpFor(l + 1) - xpFor(l)) * 100 + '%';[...$('skins').children].forEach((b, i) => { const no = SKINS[i].l > l; b.disabled = no; b.lastChild.textContent = no ? 'Level ' + SKINS[i].l : SKINS[i].n; b.setAttribute('aria-pressed', prof.skin === i); }); }
 SKINS.forEach((s, i) => { const b = el('button'); b.type = 'button'; b.append(el('i', 'ph'), el('span', '', s.n)); b.onclick = () => { prof.skin = i; store.set('prof', prof); drawLevel(); play('pop', .6); }; $('skins').append(b); });
-let pi = 0; const paint = () => { if (pi >= SKINS.length) return; const b = $('skins').children[pi]; b.firstChild.replaceWith(portrait(pi)); pi++; setTimeout(paint, 60); }; 
+const todo = paintAhead(), idle = () => setTimeout(() => { if (playing || !todo.next().done) idle(); }, playing ? 3000 : 120); // paints the other buildings while you read the menu
+let pi = 0; const paint = () => { if (pi >= SKINS.length) { if (!TOUCH) idle(); return; } const b = $('skins').children[pi]; b.firstChild.replaceWith(portrait(pi)); pi++; setTimeout(paint, 60); }; 
 $('name').value = prof.name; if (SKINS[prof.skin]?.l > lvlOf(prof.xp)) prof.skin = 0; drawLevel(); attract(); setTimeout(paint, 700);
 EMOTES.forEach((e, i) => { const b = el('button', '', e); b.type = 'button'; b.setAttribute('aria-label', 'Emote ' + (i + 1)); b.onclick = () => sendEmote(i); $('emotes').append(b); });
 const code = new URLSearchParams(location.search).get('r'); if (code) { $('code').value = code.slice(0, 4).toUpperCase(); state(`You are invited to room ${$('code').value}. Press Join room.`); }
