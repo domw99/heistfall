@@ -11,10 +11,11 @@ export function newWorld(lvl, seed, players, ease = 0) {
   const m = genMap(lvl, seed), r = rng(seed ^ 0x5bd1), L = LEVELS[lvl];
   const S = { ease, lvl, seed, m, t: -4, over: 0, players, props: [], loot: [], nid: 1, ev: [], r, ambient: null, cracks: [], nextC: 6, broken: [], drip: 0, boss: null, drops: [], tw: twistOf(seed), bossAt: twistOf(seed) === 'early' ? 5 : 24 + r() * 8, E: { m, props: [], gm: 1, wet: 0, evac: 0, boing: twistOf(seed) === 'boing', fast: twistOf(seed) === 'fast' } };
   setTilt(S.E, 0); S.E.props = S.props; for (const b of m.boxes) if (b.cut) { b.log = 1; S.broken.push(b.id); }
+  const steps = m.boxes.filter(b => b.k === 'step');
   for (let tries = 0; S.props.length < Math.min(120, m.solid.length * .8) && tries < 1200; tries++) {
     const k = L.props[r() * L.props.length | 0], P = PROPS[k], c = cellPos(m, m.solid[r() * m.solid.length | 0]), turn = r() < .5 && P.w !== P.d;
     const b = { on: 1, k, turn: turn ? 1 : 0, hx: (turn ? P.d : P.w) / 2, hy: P.h / 2, hz: (turn ? P.w : P.d) / 2, mu: P.mu, m: P.m, b: P.b || 0, vx: 0, vy: 0, vz: 0, fx: 0, fy: 0, fz: 0, x: c[0] + (r() - .5) * 2, y: c[1] + P.h / 2 + .02, z: c[2] + (r() - .5) * 2 };
-    let ok = !S.props.some(o => hits(b, o, .15)) && !m.chutes.some(h => Math.hypot(h.x - b.x, h.y - b.y, h.z - b.z) < 2.2); if (ok) near(m, b.x - b.hx, b.y - b.hy + .03, b.z - b.hz, b.x + b.hx, b.y + b.hy, b.z + b.hz, () => ok = false);
+    let ok = !S.props.some(o => hits(b, o, .15)) && !steps.some(q => Math.abs(b.x - q.x) < b.hx + q.hx + .1 && Math.abs(b.z - q.z) < b.hz + q.hz + .1 && b.y + b.hy > q.y && b.y - b.hy < q.y + 4.2) /* nothing on the stairs, or over the stairwell to drop on them */ && !m.chutes.some(h => Math.hypot(h.x - b.x, h.y - b.y, h.z - b.z) < 2.2); if (ok) near(m, b.x - b.hx, b.y - b.hy + .03, b.z - b.hz, b.x + b.hx, b.y + b.hy, b.z + b.hz, () => ok = false);
     if (ok) S.props.push(b);
   }
   for (let i = 0; i < 74; i++) spawnLoot(S); for (let i = 0; i < 9; i++) spawnLoot(S, r() * 4 | 0);

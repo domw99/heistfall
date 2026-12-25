@@ -61,4 +61,5 @@ const at = (x, y, z, yaw = 0) => Object.assign(newPlayer('a', 'a', 0), { x, y, z
 { const st = []; for (let i = 0; i < 12; i++) st.push([0, (i + 1) / 3 - .1, -2 - i / 3, 1, .1, .19]); st.push([0, 3.9, -8.2, 1, .1, 2.3]); const p = at(0, .05, 0), q = run(p, gym(st), 1.7, () => W); assert(p.y > 3.5, 'runs up stairs ' + p.y); }
 for (let l = 0; l < LEVELS.length; l++) { assert(Math.abs(tilt(l, 0)) < .02); for (let t = 0; t <= ROUND; t++) assert(Math.abs(tilt(l, t)) < .12, 'the building stays upright'); }
 { const a = genMap(0, 1), b = genMap(0, 1), c = genMap(0, 2); assert.deepEqual(a.boxes.map(q => q.x), b.boxes.map(q => q.x), 'same seed, same building'); assert.notDeepEqual(a.boxes.map(q => q.x + q.k), c.boxes.map(q => q.x + q.k), 'new seed, new building'); }
+for (let l = 0; l < LEVELS.length; l++) for (let n = 0; n < 5; n++) { const S = newWorld(l, 60 + n, [newPlayer('a', 'x', 0)], 0); for (const q of S.m.boxes) if (q.k === 'step') assert(!S.props.some(b => Math.abs(b.x - q.x) < b.hx + q.hx && Math.abs(b.z - q.z) < b.hz + q.hz && b.y + b.hy > q.y && b.y - b.hy < q.y + 2), 'no furniture on the stairs'); }
 console.log('all checks passed');

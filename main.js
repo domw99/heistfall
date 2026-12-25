@@ -64,7 +64,7 @@ function glide(p, dt) { // move other people by their own speed between network 
 }
 
 // ---------- network ----------
-const num = v => typeof v === 'number' && isFinite(v), V = 9;
+const num = v => typeof v === 'number' && isFinite(v), V = 10;
 net.onJoin = (id, d) => {
   if (d.v !== V) { to(id, { t: 'old' }); return false; } const bot = S.players.findIndex(p => p.bot); if (bot < 0) { to(id, { t: 'full' }); return false; }
   const p = newPlayer(id, clean(d.n), clamp(d.skin | 0, 0, SKINS.length - 1)); p.remote = 1; const old = S.players[bot]; spawn(S, p); p.tx = p.x; p.ty = p.y; p.tz = p.z; p.tyaw = p.yaw; p.inv = 2; S.players[bot] = p; if (S.over) p.out = 1; all({ t: 'who', old: old.id, i: [p.id, p.n, p.skin, 0], p: pk(p) }); sendRound(id); feed(`${p.n} joined the heist`); play('pup', .5);
