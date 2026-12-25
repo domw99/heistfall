@@ -295,11 +295,11 @@ const W = {
       p.tail = [ringg(.125, .015, '#d5dbe4', 0, -.09, 0, { m: 1, r: .25, n: 26 }), [-1.1, -.75, -.4, -.05, .3, .65, 1].map(key)];
       const sk = flute(rev([[.3, .12], [.36, .02], [.4, -.14], [.43, -.32], [.41, -.33], [.3, 0]].reverse(), ['#d8a13a', '#5a1a38', '#5a1a38', '#5a1a38', '#5a1a38', '#5a1a38', '#5a1a38', '#5a1a38'], 0, 0, 0, { n: 60, r: .92 }), 11, y => max(0, -y) * .1); each(sk, (q, n, k) => { const x = q.getX(k), z = q.getZ(k); if (z < -.05) { const open = 1 - ease((abs(x) - .1) / .1); q.setZ(k, mix(z, -.05 + (z + .05) * -.4, open)); } }); p.skirt.push(sk);
       const fan = [-.6, -.3, 0, .3, .6]; p.extra = fan.map((a, i) => { const g = [box(.13, .3, .008, i % 2 ? '#5fbf6a' : '#48a556', 0, .2, i * .012, { flat: 1 }), ball(.035, '#d8f0c8', 0, .22, i * .012, { sz: .25 })]; return place(g, 0, 0, 0, { rz: a }); }); },
-    grip(s, D) { if (s < 0) return; // the notice: curled at both ends, readable from either face
-      const y = -D.fa - .19, out = [box(.42, .36, .012, '#fff3cf', 0, y - .12, 0, { flat: 1, r: .9 }), [.01, -.31].map(q => cyl(.032, .032, .44, '#f1dfae', 0, y + .05 + q, 0, { rz: PI / 2, n: 10, r: .9 }))];
+    note() { // the notice hangs from the roll in his fist, readable from either face
+      const y = -.145, out = [box(.4, .42, .01, '#fff3cf', 0, -.21, 0, { flat: 1, r: .9 }), [0, -.42].map(q => cyl(.027, .027, .43, '#f1dfae', 0, q, 0, { rz: PI / 2, n: 14, r: .9 })), [1, -1].map(q => [0, -.42].map(v => ball(.034, '#d8a13a', q * .222, v, 0, { n: 10, r: .5 })))];
       const font = { R: 'e99ea99', E: 'f88e88f', N: '9ddbb99', T: 'f666666', D: 'e99999e', U: '9999996' }; // 4-bit rows
       ['RENT', 'DUE'].forEach((word, row) => [...word].forEach((ch, i) => [...font[ch]].forEach((bits, j) => { for (let b = 0; b < 4; b++) if (parseInt(bits, 16) & 8 >> b) for (const z of [-1, 1]) out.push(kitBox(.0175, .0142, .004, '#c4141f', z * ((i - (word.length - 1) / 2) * .093 + (b - 1.5) * .0175), y + .003 - row * .115 - j * .0142, z * .008, { flat: 1 })); })));
-      return place(out.flat(9), 0, 0, -.1, { rx: .25 }); } },
+      return out; } },
 };
 const egg3 = (a, b, c, col, r, x = 0, y = 0, z = 0) => ball(.1, col, x, y, z, { sx: a * 10, sy: b * 10, sz: c * 10, n: 24, r });
 const brick2 = (c, x, y, C) => box(.075, .06, .014, c, x, y, front(C, x, y) - .002, { b: .006, ry: -x * 3, r: .92 });
@@ -363,11 +363,10 @@ function bodyParts(i) {
     up.skin(bare || hand, a + 4, curl, { flip: s, k: K }); if (w.claw) up.kit(a + 5, FNG.map(([z, r, l]) => limb(.0085 * K, .001, .026 * K, w.claw, s * (-.018 + .008) * K, (-.1 - l + .088) * K, z * 1.22 * K, { rz: s * -.35, r: .3, n: 8 })));
     if (w.cuff) up.kit(a + 3, cuff(w.cuff, ar[2] * 1.1 + .004, .05 * big, w.fin ? {} : { r: .85 }).map(h => h.translate(0, -D.fa - .006, 0)), w.spikecuff && [0, 1, 2, 3, 4, 5].map(j => cyl(0, .012, .035, '#dfe3ea', sin(j * TAU / 6) * (ar[2] * 1.2 + .02), -D.fa + .022, cos(j * TAU / 6) * (ar[2] * 1.2 + .02), { rx: PI / 2 * cos(j * TAU / 6), rz: -PI / 2 * sin(j * TAU / 6), m: 1, r: .25, n: 6 })));
     if (w.spike) { up.kit(a + 1, [0, 1, 2, 3, 4].map(j => spine(j * 2.4, -D.ua * (.2 + j * .15), ar[1] * 1.02, .042))); up.kit(a + 3, [0, 1, 2, 3].map(j => spine(j * 2.4, -D.fa * (.2 + j * .18), ar[2] * .98, .04))); low.kit(g + 1, [0, 1, 2, 3, 4].map(j => spine(j * 2.4 + 1, -th * (.3 + j * .13), lr[1] * 1.05, .042))); low.kit(g + 3, [0, 1, 2].map(j => spine(j * 2.4, -sh * (.2 + j * .2), lr[2] * 1.05, .04))); }
-    if (w.grip) up.kit(a + 3, w.grip(s, D));
     if (w.peg && s < 0) { low.kit(g + 3, cyl(.052, .032, sh - .0, '#a8713c', 0, -sh / 2 - .03, 0, { r: .7, n: 14 }), ringg(.056, .014, GOLD, 0, -.06, 0, { rx: PI / 2, m: 1, r: .3 }), ringg(.04, .01, '#7a4d24', 0, -sh + .02, 0, { rx: PI / 2, r: .7 }), ball(.04, '#5c3a1c', 0, -sh - .055, 0, { sy: .62 })); continue; }
     low.skin(shoes, g + 4, () => [g + 4, 1], { flip: s }); if (foot === 'shoe' || foot === 'boot') low.kit(g + 4, foot === 'boot' ? ringg(.074, .013, w.puff ? '#c9d2e0' : '#4a3020', 0, .108, .006, { rx: PI / 2, r: .7 }) : [0, 1, 2].map(j => tube([[-.024, .0 - j * .013, -.052 - j * .023 * k], [0, .007 - j * .013, -.058 - j * .023 * k], [.024, .0 - j * .013, -.052 - j * .023 * k]], .0062, sole === '#f4f4f7' ? '#ffffff' : sole, .8)));
     if (w.slip) low.kit(g + 4, [0, 1, 2, 3, 4].map(j => ball(.022 * k, w.own ? '#e8b64a' : '#fff0f3', sin(j * 2.4) * .02 * k, -.0 + (k - 1) * .02, -.075 * k + cos(j * 2.4) * .02 * k, { r: .95, n: 8 }))); }
-  const merged = v => prune(merge(v.flat(9).filter(Boolean))), out = { w, D, inv: bones.map(b => b.matrixWorld.clone().invert()), up: up.done(), low: low.done(), skirt: p.skirt.length ? shade(merged(p.skirt), (x, y) => mix(1, .85, ease((y + .05) / .12))) : null, extra: p.extra && merged(p.extra) };
+  const merged = v => prune(merge(v.flat(9).filter(Boolean))), out = { w, D, inv: bones.map(b => b.matrixWorld.clone().invert()), up: up.done(), low: low.done(), skirt: p.skirt.length ? shade(merged(p.skirt), (x, y) => mix(1, .85, ease((y + .05) / .12))) : null, extra: p.extra && merged(p.extra), note: w.note && merged(w.note()) };
   det = old; return bodyCache[i] = out;
 }
 
@@ -408,20 +407,29 @@ export class Character {
   stride(v) { return strideLen(v) * this.parts.D.L; } // short legs, quick steps
   update(dt, s) {
     dt = min(dt, .1); const v = s.speed || 0, vy = s.vy || 0, pose = s.pose || 'ground', side = s.side || 1; this.time += dt; this.poseT += dt; const jolt = clamp(vy - this.vy, -9, 9);
+    // lean into turns, forward when setting off, back when braking
+    const yw = this.root.rotation.y, ry = dt > 0 ? clamp(atan2(sin(yw - (this.yw ?? yw)), cos(yw - (this.yw ?? yw))) / dt, -5, 5) : 0, ac = dt > 0 ? clamp((v - (this.v0 ?? v)) / dt, -30, 30) : 0, lk = s.own ? 0 : 1, on = pose === 'ground' ? 1 : .3; this.yw = yw; this.v0 = v;
+    this.bank = mix(this.bank || 0, clamp(ry * v * .011, -.38, .38) * lk * on, min(1, dt * 9)); this.surge = mix(this.surge || 0, clamp(ac * .016, -.32, .24) * lk * on, min(1, dt * 9));
+    if (pose === 'air' && this.was === 'air' && jolt > 4 && vy > 4.5 && !s.own) this.flip = .001; else if (pose !== 'air') this.flip = 0; if (this.flip && (this.flip += dt / .52) >= 1) this.flip = 0;
     if (pose !== this.was || pose === 'wallrun' && side !== this.wall) { if (this.was) { this.from.set(this.cur); this.mixT = 0; } this.wall = side; if (pose === 'ground' && this.was === 'air') this.dipV -= clamp(-this.vy * .22, .3, 2.6); this.was = pose; this.poseT = 0; }
     this.vy = vy; this.phase = (this.phase + dt * v / this.stride(v)) % 1; this.cyc = (this.cyc + dt * (.35 + abs(vy) * .5)) % 1;
     this.dipV += (-this.dip * 190 - this.dipV * 17) * dt; this.dip = clamp(this.dip + this.dipV * dt, -.26, .08);
     const o = this.to.fill(0), t = this.time + this.seed, T = this.poseT; this[pose] ? this[pose](o, v, vy, side, t, T) : this.ground(o, v, vy, side, t, T);
+    if (this.flip) { const k = sin(this.flip * PI) ** .5; for (const q of [1, -1]) { const l = B.leg + (q > 0 ? 0 : 4), a = B.arm + (q > 0 ? 0 : 4); o[l] = mix(o[l], 2.05, k); o[l + 2] = mix(o[l + 2], -2.2, k); o[a] = mix(o[a], 1.05, k); o[a + 1] = mix(o[a + 1], .1, k); o[a + 3] = mix(o[a + 3], 1.5, k); } o[B.cp] -= .35 * k; o[B.hp] -= .3 * k; } // a second jump in the air is a somersault
     this.mixT = min(1, this.mixT + dt / (pose === 'stun' || pose === 'dash' ? .09 : .17)); const k = ease(this.mixT), c = this.cur;
     for (let i = 0; i < B.n; i++) c[i] = mix(this.from[i], o[i], k); if (this.mixT === 1) c.set(o);
     const b = this.body, { D, w } = this.parts, rigid = w.shell ? 0 : 1, y = (c[B.y] - .08) * D.L + .08, sq = clamp(this.dip * .55 + (pose === 'air' ? clamp(vy * .008, -.05, .06) : 0), -.12, .07);
-    b.position.set(-sin(c[B.r]) * y * .8, y, 0); b.rotation.set(c[B.p], c[B.w], c[B.r], 'YZX');
+    const rl = c[B.r] + this.bank; b.position.set(-sin(rl) * -y * .8, y, -sin(this.surge) * y * .8); b.rotation.set(c[B.p] - this.surge - (this.flip ? TAU * ease(this.flip) : 0), c[B.w], rl, 'YZX');
+    if (this.flip) { const a = TAU * ease(this.flip); b.position.y += .3 * (1 - cos(a)); b.position.z += .3 * sin(a); } // turn about the belly, not the hips
+    if (this.flat > 0) { this.flat = max(0, this.flat - dt / .55); const f = this.flat, q = exp(-(1 - f) * 4) * cos((1 - f) * 15) * .6 * min(1, f * 5); this.root.scale.y *= 1 - q; this.root.scale.x *= 1 + q * .5; this.root.scale.z *= 1 + q * .5; } // squashed by a pair of shoes
     this.chest.rotation.set(c[B.cp] - (w.hunch || 0), c[B.cw], c[B.cr], 'YXZ'); this.chest.scale.set(1 - sq * .5, 1 + sq, 1 - sq * .5); this.head.rotation.set((c[B.hp] + (w.hunch || 0)) * rigid, c[B.hw] * rigid, c[B.hr] * rigid, 'YXZ');
     const gr = pose === 'ground' ? mix(.35, .95, ease((v - 2) / 4)) : this.clutch ?? GRIP[pose] ?? .3; this.grip += (gr - this.grip) * min(1, dt * 14);
     for (let i = 0; i < 2; i++) { const q = i ? -1 : 1, a = B.arm + i * 4, l = B.leg + i * 4, [ua, fa, hd, fi] = this.arm[i], [th, sh, ft] = this.leg[i];
       ua.rotation.set(c[a], q * c[a + 2], q * c[a + 1]); const up = ease((c[a] - 1.7) / 1.1), st = 1 + up * D.reach; ua.position.y = D.shy + up * D.reach * .22; ua.scale.y = st; hd.scale.y = 1 / st; // short arms stretch to clear a big head
       fa.rotation.x = c[a + 3]; hd.rotation.set(-c[a + 3] * .12, q * mix(.35, 1.5, ease((c[a] - 1.2) / 1.1)), 0); fi.rotation.z = -q * (.12 + this.grip * 1.5);
       th.rotation.set(c[l], 0, q * c[l + 1]); sh.rotation.x = c[l + 2]; ft.rotation.x = clamp(c[l + 3], -1.1, 1.3); }
+    if ((pose === 'stun' || pose === 'slide') && !s.own) { // lying down: nothing goes through the floor
+      b.updateMatrix(); b.updateWorldMatrix(true, true); const y0 = this.root.matrixWorld.elements[13], k = b.parent.matrixWorld.elements[5] || 1, low = (o, r) => (o.matrixWorld.elements[13] - y0) / k - r; let m = min(low(b, w.own ? .33 : .17), low(this.chest, w.own ? .3 : .17), low(this.head, -.02)); for (let i = 0; i < 2; i++) m = min(m, low(this.arm[i][1], w.own ? .15 : .06), low(this.arm[i][3], .05 * D.fist), low(this.leg[i][1], w.own ? .12 : .08), low(this.leg[i][2], w.own ? .1 : .09)); if (m < 0) b.position.y -= m; }
     if (this.skirt && (this.dr = (this.dr ?? 1) + dt) > .009) { this.dr = 0; this.drape(c); } // at 240 fps every other frame or so is plenty
     if (w.cape || w.tail !== 0) { const cape = w.cape, want = cape ? clamp(.06 + v * .085 + max(0, -vy) * .07, 0, 1.5) : clamp(v * .035 + vy * -.05, -.6, .9); this.lag += (want - this.lag) * min(1, dt * 8);
       this.tail.rotation.set(cape ? -this.lag * 1 + sin(t * 9) * .03 * min(1, v) - c[B.p] * .6 : -this.lag * .4 + sin(this.phase * TAU * 2) * .12 * min(1, v / 4), sin(v > 1 ? this.phase * TAU : t * 2.2) * (cape ? .06 : .32), 0); }
@@ -456,6 +464,13 @@ export class Character {
     o[B.hp] = .33 * r + bob * .035 * r + idle * sin(t * .8) * .04 - this.dip; o[B.hw] = sw * .34 * r * m + idle * sin(t * .55 + 1) * .28; o[B.hr] = sin(ph) * .03 * m;
     for (const q of [1, -1]) { stepLeg(o, q, this.phase + (q > 0 ? 0 : .5), max(v, .6), m, r, y - .02, pitch, mix(.07, -.03, r));
       const a = -sw * q; setArm(o, q, m * (a * mix(.45, 1.12, r) + mix(.05, -.02, r)) + idle * (.04 + br * .02) + r * .3, mix(.15, .13, m) + (this.parts.w.shell ? .08 : 0) + idle * br * .025, r * -.3 * max(0, a), mix(.28, .5, m) + r * (1.25 + a * .32) + idle * br * .03 - this.dip); }
+    if (idle < .9) this.still = null; else if (!this.parts.w.own) this.fidget(o, t - (this.still ??= t) + this.seed % 2);
+  }
+  fidget(o, t) { // nobody waits quietly: every few seconds a scratch, a lookout or a stretch
+    const n = t * .19 - .5, i = Math.floor(n + 3) % 3, f = n - Math.floor(n), k = ease(f / .1) * (1 - ease((f - .42) / .12)); if (k <= 0 || n < 0) return; const arm = (q, F, O, E) => { const a = B.arm + (q > 0 ? 0 : 4); o[a] = mix(o[a], F, k); o[a + 1] = mix(o[a + 1], O, k); o[a + 3] = mix(o[a + 3], E, k); };
+    if (i === 0) { const w = sin(t * 17) * .09; arm(1, 2.35 + w, .5, 1.75 - w); o[B.hr] += .22 * k; o[B.hp] -= .1 * k; o[B.cr] -= .08 * k; }
+    else if (i === 1) { const s = sin((f - .05) * 15); arm(-1, 1.75, .25, 1.9); o[B.cw] = mix(o[B.cw], s * .45, k); o[B.hw] = mix(o[B.hw], s * .5, k); o[B.cp] -= .12 * k; }
+    else { const u = sin(clamp(f / .42) * PI); arm(1, 2.9 * u, .5, .2); arm(-1, 2.9 * u, .5, .2); o[B.cp] += .22 * u; o[B.hp] += .2 * u; o[B.cr] += sin(f * 14) * .12 * u; }
   }
   air(o, v, vy, side, t, T) {
     const up = ease(.5 + vy / 9), fall = ease((-vy - 7) / 11), lead = this.phase < .5 ? 1 : -1, w = t * 9;
@@ -507,28 +522,32 @@ export class Character {
 }
 
 // ---------------------------------------------------------------- the Landlord: 2.7 m of unpaid rent
-const BIG = 1.4;
+const BIG = 1.4, nq = new THREE.Quaternion(), nd = new THREE.Vector3(), YUP = new THREE.Vector3(0, 1, 0);
 export class Landlord extends Character {
   constructor() {
     super('landlord'); const rig = new THREE.Group(); rig.scale.setScalar(BIG); rig.add(this.body); this.root.add(rig);
     this.money = new THREE.Mesh(this.parts.extra, kitMaterial); this.money.position.set(.02, -this.parts.D.fa - .16, -.15); this.money.rotation.x = -1.9; this.money.visible = false; this.arm[1][1].add(this.money);
+    this.note = new THREE.Mesh(this.parts.note, kitMaterial); this.note.position.set(-.105, -.15, 0); this.note.rotation.order = 'YXZ'; this.note.rotation.y = -PI / 2; this.arm[0][2].add(this.note); this.sw = this.sv = 0;
   }
   stride(v) { return super.stride(v) * 1.45; } // long, slow, heavy steps
-  update(dt, s) { this.money.visible = s.pose === 'cheer'; this.clutch = s.pose === 'dash' ? this.snap || 0 : s.pose === 'cheer' ? .75 : s.pose === 'stun' ? .1 : undefined; super.update(dt, { ...s, speed: (s.speed || 0) / BIG, vy: (s.vy || 0) / BIG }); }
+  update(dt, s) { this.money.visible = s.pose === 'cheer'; this.clutch = s.pose === 'dash' ? this.snap || 0 : s.pose === 'cheer' ? .75 : s.pose === 'stun' ? .1 : undefined; super.update(dt, { ...s, speed: (s.speed || 0) / BIG, vy: (s.vy || 0) / BIG });
+    // the notice stays in a shut fist, knuckles forward, and the paper swings from it by its own weight
+    const [, , hd, fi] = this.arm[0], n = this.note; hd.rotation.y = 1.5; fi.rotation.z = -1.5; hd.updateWorldMatrix(true, false); hd.getWorldQuaternion(nq); nd.set(0, -1, 0).applyQuaternion(nq.invert()).applyAxisAngle(YUP, PI / 2);
+    const want = clamp(atan2(-nd.z, -nd.y), -2.3, 2.3), h = min(dt, .03); if (abs(want - this.sw) > 2.5) this.sw = want; this.sv += ((want - this.sw) * 420 - this.sv * 30) * h; this.sw += this.sv * h; n.rotation.x = this.sw; }
   ground(o, v, vy, side, t) { // a hunched prowl: the whole weight falls on every step, shoulders roll over it, the head stays on you
     o.len = this.stride(max(v, .6)) / this.parts.D.L; super.ground(o, v, vy, side, t); const m = ease(v / 1.4), r = ease((v - 1.5) / 4), ph = this.phase * TAU, sw = cos(ph + 1.25), idle = 1 - m, br = sin(t * 1.6), thud = max(0, cos(ph * 2 - .6)) ** 6;
-    o[B.y] -= thud * .035 * m + r * .02; o[B.r] = sin(ph + .3) * .13 * m; o[B.cp] = -.2 - .16 * r - thud * .07 * m + br * .025 * idle; o[B.cr] = -sin(ph + .3) * .19 * m; o[B.cw] = -sw * .36 * m; o[B.hp] = .16 + .18 * r + thud * .05 * m; o[B.hw] = sw * .3 * m + idle * sin(t * .7) * .4; o[B.hr] = sin(ph) * .08 * m + idle * sin(t * .43) * .12;
-    for (const q of [1, -1]) { const a = -sw * q; setArm(o, q, m * a * mix(.6, 1, r) + .22, .3 + .1 * m + idle * br * .03, -.25, .42 + r * (.45 + a * .3) + idle * br * .05); }
+    o[B.y] += .008 * m + r * .02 - thud * .03 * m; o[B.r] = sin(ph + .3) * .13 * m; o[B.cp] = -.2 - .16 * r - thud * .07 * m + br * .025 * idle; o[B.cr] = -sin(ph + .3) * .19 * m; o[B.cw] = -sw * .36 * m; o[B.hp] = .16 + .18 * r + thud * .05 * m; o[B.hw] = sw * .3 * m + idle * sin(t * .7) * .4; o[B.hr] = sin(ph) * .08 * m + idle * sin(t * .43) * .12;
+    for (const q of [1, -1]) { const a = -sw * q; setArm(o, q, m * a * mix(.6, .8, r) + .22, .3 + .1 * m + idle * br * .03, -.25, .42 + r * (.45 + a * .3) + idle * br * .05); }
   }
   dash(o, v, vy, side, t, T) { // both hands go up like a bear, come down together and shut on whoever is there; then again
     this.ground(o, max(v, 3.2), vy, side, t); const c = (T + .02) % .95, up = ease(c / .2) * (1 - ease((c - .36) / .13)), hit = ease((c - .36) / .13) * (1 - ease((c - .68) / .27)), sh = sin(t * 38) * .025 * up; this.snap = hit > .55 ? .95 : .12;
-    o[B.cp] = -.2 + up * .34 - hit * .42; o[B.p] = -.05 - hit * .16; o[B.hp] = .1 - up * .12 + hit * .4; o[B.cw] *= .3; o[B.y] += up * .03 - hit * .07;
+    o[B.cp] = -.2 + up * .34 - hit * .42; o[B.p] = -.05 - hit * .16; o[B.hp] = .1 - up * .12 + hit * .4; o[B.cw] *= .3; o[B.y] += up * .03 - hit * .035;
     for (const q of [1, -1]) setArm(o, q, mix(mix(1.0, 2.55, up), 1.42, hit) + sh * q, mix(mix(.4, .62, up), -.2, hit), 0, mix(mix(.7, .75, up), .3, hit));
   }
   air(o, v, vy, side, t, T) { super.air(o, v, vy, side, t, T); for (const q of [1, -1]) setArm(o, q, 2.1 + sin(t * 8 + q) * .15, .62, 0, .5); }
   stun(o, v, vy, side, t, T) { // sat down hard, head going round
     const f = ease(T / .3), w = t * 3.4, hop = abs(sin(T * 9)) * .16 * exp(-T * 3.5); o[B.y] = mix(.72, .3, f) + hop; o[B.p] = .14 * f; o[B.cp] = .1 + sin(w) * .1; o[B.cr] = cos(w) * .13; o[B.hp] = .05 + sin(w + .6) * .26; o[B.hr] = cos(w + .6) * .34; o[B.hw] = sin(w * .5) * .3;
-    for (const q of [1, -1]) { setLeg(o, q, 1.38, .32, -.06 - max(0, sin(w * 1.7 + q)) * .16, .12); setArm(o, q, -.12 + sin(w + q) * .1, .52, 0, .22); }
+    for (const q of [1, -1]) { setLeg(o, q, 1.38, .32, -.06 - max(0, sin(w * 1.7 + q)) * .16, .12); setArm(o, q, -.12 + sin(w + q) * .1, .52, 0, .22); } setArm(o, 1, 2.45 * f + sin(w * 2.6) * .28 * f, .45, 0, .35); // waves the notice like a white flag
   }
   cheer(o, v, vy, side, t) { // counts it again, shaking with laughter
     const h = abs(sin(t * 7.5)), n = (t * 2.6) % 1, flick = sin(min(1, n * 1.6) * PI); o[B.y] = .735 + h * .025; o[B.cp] = .06 + h * .08; o[B.hp] = .1 + h * .18 + sin(t * .9) * .08; o[B.hr] = sin(t * 2.1) * .12; o[B.cr] = sin(t * 1.9) * .06;
