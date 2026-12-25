@@ -168,6 +168,13 @@ const say = (p, k, v = 1) => p.fx.push([k, v]);
 
 // The one movement function, shared by the local player and the bots.
 // inp: mx (right), mz (forward), jump/dash/hook/use = pressed this frame, hold/crouch/hookHold = held
+// about to clip a pillar or a door frame with a shoulder: the angle to bend the run by, 0 if the way is clear or there is no room beside it
+function glance(E, p, wx, wz) {
+  const l = Math.hypot(wx, wz) || 1, dx = wx / l, dz = wz / l, s = E.s, c = E.c, at = (o, max) => wcast(E, p.x - s * 1.45 - dz * o, p.y + c * 1.45, p.z + dx * o, dx, 0, dz, max), w = R + .05;
+  const a = at(-w, 2.8), b = at(w, 2.8); if (a && b) return 0; const m = a || b ? null : at(0, 2.8), h = a || b || m; if (!h || h.inside || dx * h.wx + dz * h.wz > -.6) return 0;
+  const k = a ? 1 : b ? -1 : (h.b.x - p.x) * -dz + (h.b.z - p.z) * dx > 0 ? -1 : 1, o = k * (w + .36); if (at(o, h.t + .5)) return 0;
+  const f = wcast(E, p.x - s - dz * o + dx * .5, p.y + c, p.z + dx * o + dz * .5, 0, -1, 0, 1.7); return f ? k * clamp(1.5 - h.t * .45, .35, 1.1) : 0; // never off a ledge
+}
 export function stepPlayer(p, inp, E, dt) {
   const { c, s } = E, x = p.x, y = p.y, z = p.z, vx = p.vx, vy = p.vy, vz = p.vz, was = p.man; move(p, inp, E, dt);
   // the body may be shoved out of a wall or up a step in one go; the eyes catch up smoothly (ox, oy, oz)
@@ -236,7 +243,8 @@ function move(p, inp, E, dt) {
       p.vx += (dnx * g * .95 + wx * 7) * dt; p.vz += (dnz * g * .95 + wz * 7) * dt; p.vy += dny * g * .95 * dt; const n = Math.hypot(p.vx, p.vy, p.vz); if (n > 19) { p.vx *= 19 / n; p.vy *= 19 / n; p.vz *= 19 / n; } p.flow = Math.min(1, p.flow + dt * .3 * (n > 8));
     } else if (p.dash <= 0) {
       const back = mz < -.1 ? .72 : 1, top = (crouch ? 2.8 : 6 + 3.4 * p.run) * wm * coffee * back * (p.trip > 0 ? .45 : 1) * (p.sk || 1);
-      let tx = wx * top, tz = wz * top, ty = -(tx * p.gx + tz * p.gz) / Math.max(.3, p.gy); const tl = Math.hypot(tx, ty, tz); if (tl > top) { tx *= top / tl; ty *= top / tl; tz *= top / tl; }
+      const gl = hsp > 3.5 && mz > .3 && !crouch && !inp.hold ? glance(E, p, wx, wz) : 0, gc = Math.cos(gl), gs = Math.sin(gl);
+      let tx = (wx * gc - wz * gs) * top, tz = (wz * gc + wx * gs) * top, ty = -(tx * p.gx + tz * p.gz) / Math.max(.3, p.gy); const tl = Math.hypot(tx, ty, tz); if (tl > top) { tx *= top / tl; ty *= top / tl; tz *= top / tl; }
       const dx = tx - p.vx, dy = ty - p.vy, dz = tz - p.vz, d = Math.hypot(dx, dy, dz), over = hsp > top + .5 && ml > .3, mv = Math.min(d, (over ? 16 : ml > .1 ? 62 : 46) * grip * dt * (p.stun > 0 ? .15 : 1));
       if (d > 1e-5) { p.vx += dx / d * mv; p.vy += dy / d * mv; p.vz += dz / d * mv; }
       const k = (1 - grip) * .6; p.vx += dnx * g * k * dt; p.vy += dny * g * k * dt; p.vz += dnz * g * k * dt;
