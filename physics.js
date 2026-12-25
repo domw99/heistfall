@@ -229,7 +229,8 @@ function move(p, inp, E, dt) {
     const pull = 52 * wm; p.vx += dx / d * pull * dt; p.vy += (dy / d * pull + g * .7) * dt; p.vz += dz / d * pull * dt;
     const along = (p.vx * dx + p.vy * dy + p.vz * dz) / d, k = 1 - Math.min(1, dt * 1.7), ex = p.vx - dx / d * along, ey = p.vy - dy / d * along, ez = p.vz - dz / d * along, al = Math.min(along, 19); // swing dies down, pull does not
     p.vx = dx / d * al + ex * k; p.vy = dy / d * al + ey * k; p.vz = dz / d * al + ez * k; p.on = 0; p.flow = Math.min(1, p.flow + dt * .5);
-    if (!inp.hookHold || d < 1.5 || h.t > 2.4 || (h.b && !h.b.on) || p.stun > 0) { p.hk = null; p.hcd = 1.6; if (d < 2.4 && p.vy < 6) p.vy = Math.max(p.vy, 5.5); p.dbl = 1; p.climbed = 0; say(p, 'unhook'); }
+    h.s = Math.hypot(p.vx, p.vy, p.vz) < 1.6 && h.t > .15 ? (h.s || 0) + dt : 0; // stuck under something: let go instead of dangling
+    if (!inp.hookHold || d < 1.5 || h.t > 2.4 || h.s > .25 || (h.b && !h.b.on) || p.stun > 0) { p.hk = null; p.hcd = h.s > .25 ? .3 : 1.6; p.zcd = Math.max(p.zcd, .7); if (d < 2.4 && p.vy < 6) p.vy = Math.max(p.vy, 5.5); p.dbl = 1; p.climbed = 0; say(p, 'unhook'); }
   }
 
   const wasAir = p.air;
@@ -302,7 +303,7 @@ function move(p, inp, E, dt) {
   if (ctl && p.zcd <= 0 && (!p.on || inp.use) && !p.hk) for (let i = 0; i < E.m.zips.length; i++) {
     const q = E.m.zips[i]; if (q.off) continue; const X = p.x - s * 1.7, Y = p.y + c * 1.7, dx = (q.b[0] - q.a[0]) / q.l, dy = (q.b[1] - q.a[1]) / q.l, dz = (q.b[2] - q.a[2]) / q.l, t = clamp(((X - q.a[0]) * dx + (Y - q.a[1]) * dy + (p.z - q.a[2]) * dz) / q.l, 0, 1);
     if (Math.hypot(X - q.a[0] - (q.b[0] - q.a[0]) * t, Y - q.a[1] - (q.b[1] - q.a[1]) * t, p.z - q.a[2] - (q.b[2] - q.a[2]) * t) > (inp.use ? 1.9 : 1.15)) continue;
-    const down = (q.b[0] - q.a[0]) * s - (q.b[1] - q.a[1]) * c > 0 ? 1 : -1; if (down > 0 ? t > .88 : t < .12) continue;
+    const down = (q.b[0] - q.a[0]) * s - (q.b[1] - q.a[1]) * c > 0 ? 1 : -1; if ((down > 0 ? t > .88 : t < .12) || !inp.use && (dx * fx + dz * fz) * down < -.15) continue; // by itself only a line that goes your way grabs you
     const v = clamp(hsp, 5, 14), k = v * down, ux = p.vx * c - p.vy * s, uy = p.vx * s + p.vy * c; p.x += ux * dt; p.y += uy * dt; p.z += p.vz * dt; const T = t + k * dt / q.l;
     p.zip = { i, t: T, v, dir: down, o: [p.x - q.a[0] - (q.b[0] - q.a[0]) * T - s * 2.12, p.y - q.a[1] - (q.b[1] - q.a[1]) * T + c * 2.12, p.z - q.a[2] - (q.b[2] - q.a[2]) * T], u: [ux - dx * k, uy - dy * k, p.vz - dz * k] }; p.wall = 0; p.buf = 0; say(p, 'zip'); return after(p, E);
   }
