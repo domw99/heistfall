@@ -6,7 +6,7 @@ const GG = ID.golden;
 import { B, G, clamp, EYE } from './physics.js';
 import { surfaces, burst, lettered, posters, softDot, smokePuff, tex } from './tex.js';
 import { buildEnv, TIMES } from './env.js';
-import { uFill, kitMaterial, merge, box as kbox, cyl, ringg, pill } from './kit.js';
+import { uFill, kitMaterial, merge, put, box as kbox, cyl, ringg, pill } from './kit.js';
 import * as PH from './physics.js';
 import { Decor, BONES } from './decor.js';
 import * as OBJ from './objects.js';
@@ -45,7 +45,7 @@ function dress(ch, own) { const k = own + ch.sk; if (ch.own === k) return; ch.ow
 const ATTR = 'attribute vec4 aE;attribute float aD;attribute float aR;varying vec4 vE;varying float vD,vR;varying vec3 vT,vH,vNl;uniform float uTime;';
 function towerMat(o, kind, U = {}) {
   const m = new THREE.MeshStandardMaterial(o), lift = o.transparent ? '' : `totalEmissiveRadiance+=diffuseColor.rgb*${kind === 'steel' ? '.2' : kind === 'floor' ? '.22' : '.13'};`; m.forceSinglePass = true; m.userData.key = [kind, o.transparent, U.uMull?.value, U.uCeil ? 1 : 0].join(); // same recipe, same shader: the next building starts without compiling anything
-   m.normalScale.setScalar(.35); m.onBeforeCompile = s => {
+   m.normalScale.setScalar(kind==='wall'?.75:.45); m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + ATTR.replace('uniform float uTime;', 'uniform float uTime2;')).replace('#include <uv_vertex>', `#include <uv_vertex>
       vE=aE;vD=aD;vR=aR;vNl=normal;vH=.5*vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vT=position*2.*vH;vec3 lp=(instanceMatrix*vec4(position,1.)).xyz;
@@ -59,17 +59,19 @@ function towerMat(o, kind, U = {}) {
     if (kind === 'wall') f = f.replace('#include <map_fragment>', `
       {float u=vH.x>vH.z?vT.x:vT.z,hu=max(vH.x,vH.z);float j=.06+.3*vn(vec2(vT.y,vR*50.)*2.7)+.12*vn(vec2(vT.y*8.,vR*9.));if((vE.x>.5&&u+hu<j)||(vE.y>.5&&hu-u<j)||(vE.z>.5&&vT.y+vH.y<.05+.3*vn(vec2(u*3.,vR*33.)))||(vE.w>.5&&vH.y-vT.y<.05+.3*vn(vec2(u*3.,vR*21.))))discard;}
       float big=vH.x>vH.z?abs(vNl.z):abs(vNl.x);diffuseColor.rgb*=big>.5?texture2D(map,vMapUv).rgb:uCap;if(!gl_FrontFacing)diffuseColor.rgb=vec3(.55,.5,.42)*(.6+.5*vn(vT.xy*9.+vT.z*9.));`);
+    if (kind === 'step') f = f.replace('#include <map_fragment>', `#include <map_fragment>
+      {float e=min(vH.x-abs(vT.x),vH.z-abs(vT.z)),up=vH.y-vT.y;vec2 w=vH.x>vH.z?vT.xz:vT.zx;float gr=vn(vec2(w.x*2.,w.y*26.+vR*30.+vT.y*9.));diffuseColor.rgb*=.78+.4*gr;if(vNl.y>.5?e<.07:abs(vNl.y)<.5&&up<.055)diffuseColor.rgb=uCap*(.85+.2*gr);else if(abs(vNl.y)<.5)diffuseColor.rgb*=mix(.6,1.,smoothstep(.0,.05,up-.055));if(vNl.y>.5&&e>.1&&e<.13)diffuseColor.rgb*=.6;if(vNl.y<-.5)diffuseColor.rgb*=.6;}`); // plank grain and a metal nosing on every tread
     // columns are dressed from foot to head: 1 fluted stone with brass rings, 2 painted steel with a hazard band, 3 gold with a neon line, 4 bamboo. Beams stay plain
     if (kind === 'steel') f = f.replace('#include <map_fragment>', `#include <map_fragment>
       diffuseColor.rgb=mix(vec3(1.),diffuseColor.rgb*vec3(2.84,3.,3.42),.55);float neon=0.;if(vH.y<1.)diffuseColor.rgb*=uBeam;else{float y=vT.y+vH.y,u=abs(vNl.x)>.5?vT.z:vT.x,nr=1.-smoothstep(.01,.04,fwidth(u)+fwidth(y)*.5),foot=1.-step(.34,y),ring=step(.34,y)*step(y,.4)+step(3.02,y)*step(y,3.12);vec3 k=uCol;
-      if(uKind<1.5){k*=1.-.2*nr*smoothstep(.55,1.,abs(sin(u*31.4)))*step(.4,y)*step(y,3.02);k=mix(k,k*.86,foot);k=mix(k,uTrim,ring);}
+      if(uKind<1.5){k*=1.-.36*nr*smoothstep(.35,1.,abs(sin(u*31.4)))*step(.4,y)*step(y,3.02);k=mix(k,k*.86,foot);k=mix(k,uTrim,ring);}
       else if(uKind<2.5){float s=step(.5,fract((u+y)*2.6));k=mix(k,mix(uTrim,vec3(.05),s),step(.55,y)*step(y,1.));k*=1.-.16*step(abs(u),.13)*step(1.,y);}
       else if(uKind<3.5){k=mix(k,vec3(.72,.42,.08),max(ring,step(.15,abs(u))));k=mix(k,vec3(.02,.016,.1),foot);neon=step(abs(u),.02)*step(.4,y)*step(y,3.02);k=mix(k,uTrim,neon);}
       else{float j=abs(fract(y/.62)-.5)*2.;k*=.86+.2*smoothstep(1.,.3,abs(u)*5.);k=mix(k,uTrim,smoothstep(.93,.97,j)*.85);k*=.9+.16*fract(floor(y/.62+.5)*.37+vR);}
       diffuseColor.rgb*=k;}`);
     if (kind === 'glass') { f = f.replace('#include <map_fragment>', `
       float u=vH.x>vH.z?vT.x:vT.z,hu=max(vH.x,vH.z);float ed=min(hu-abs(u),vH.y-abs(vT.y));float fr=step(ed,FRAMEW);if(MULL>.5)fr=max(fr,max(step(abs(vT.y+vH.y-1.05),.035),step(abs(u),.025)));if(PART)discard;float smear=vn(vec2(u*1.3+vR*30.,vT.y*.9));diffuseColor=mix(vec4(diffuse*(.8+.3*smear),opacity+smear*.05),vec4(uFr,1.),fr);SOLID`).replace('#include <common>', '#include <common>\nuniform vec3 uFr,uEx;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.04+.1*smear,.45,fr);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=uEx*fr*(.55+.45*sin(uTime*7.));').replaceAll('FRAMEW', U.uMull.value ? '.06' : '.045').replaceAll('MULL', U.uMull.value ? '1.' : '0.').replace('PART', o.transparent ? 'fr>.5' : U.uMull.value ? 'fr<.5&&vR>=uOut' : 'fr<.5')
-      .replace('SOLID', !o.transparent && U.uMull.value ? 'if(fr<.5)diffuseColor=vec4(uPane*(.75+.5*smear),1.);' : ''); if (kind === 'glass' && !o.transparent && U.uMull.value) f = f.replace('totalEmissiveRadiance+=uEx*fr', 'if(fr<.5)totalEmissiveRadiance+=uPane*(.3+.45*smoothstep(-1.6,1.8,vT.y+(u-.4)*.6))+uGlow*step(.62,fract(vR*7.31))*(.7+.5*smear)*smoothstep(-1.2,1.2,vT.y+.6);totalEmissiveRadiance+=uEx*fr').replace('uniform vec3 uFr,uEx;', 'uniform vec3 uFr,uEx,uPane,uGlow;uniform float uOut;'); }
+      .replace('SOLID', !o.transparent && U.uMull.value ? 'if(fr<.5)diffuseColor=vec4(uPane*(.75+.5*smear),1.);' : ''); if (kind === 'glass' && !o.transparent && U.uMull.value) f = f.replace('totalEmissiveRadiance+=uEx*fr', 'if(fr<.5){float li=step(.62,fract(vR*7.31)),rk=fract(vR*31.7+step(0.,u)*.37),y=vT.y/vH.y,su=abs(abs(u)/hu-.5)*2.;float cur=smoothstep(.62,.7,su+.05*sin(vT.y*2.+vR*9.)),fold=.72+.28*sin(u*46.),bl=step(rk,.4)*step(.9-rk*2.1,y),slat=.6+.4*step(.3,fract(vT.y*7.)),lamp=step(.7,rk)*(1.-smoothstep(.1,.34,length(vec2(su*hu*.5-.05,vT.y+.35))));vec3 g=uGlow*(.62+.5*smear)*smoothstep(-1.5,.9,vT.y+.6);g=mix(g,g*vec3(.95,.62,.5)*fold,cur*step(.25,rk));g=mix(g,g*.8*slat,bl);g+=uGlow*lamp*1.3;float sk=smoothstep(.0,.06,sin((u*.55+vT.y)*1.15+vR*1.4)-.25)*(1.-smoothstep(.0,.06,sin((u*.55+vT.y)*1.15+vR*1.4)-.86));totalEmissiveRadiance+=uPane*(.26+.4*smoothstep(-1.6,1.8,vT.y+(u-.4)*.6))*(1.-li*.7)+uPane*sk*.5*(1.-li)+g*li;}totalEmissiveRadiance+=uEx*fr').replace('uniform vec3 uFr,uEx;', 'uniform vec3 uFr,uEx,uPane,uGlow;uniform float uOut;'); }
     else f = f.replace('#include <color_fragment>', `#include <color_fragment>
       if(vD>0.){vec2 cp=abs(vNl.y)>.5?vT.xz:vec2(vT.x+vT.z,vT.y);cp+=vR*20.;float w1=vn(cp*1.4)*.7+vn(cp*4.)*.3;float w2=vn(cp*2.1+31.)*.7+vn(cp*5.+7.)*.3;float ln=max(smoothstep(.026,.0,abs(w1-.5)),smoothstep(.017,.0,abs(w2-.5)));float rim=max(smoothstep(.055,.02,abs(w1-.5)),smoothstep(.04,.012,abs(w2-.5)))-ln*.6;diffuseColor.rgb*=1.-.92*ln*min(1.,vD*1.4);totalEmissiveRadiance+=vec3(1.,.27,.04)*rim*rim*vD*(1.1+.7*sin(uTime*13.+vR*6.));}`) /* about to go: the cracks glow, so they show on any floor */
       .replace('#include <roughnessmap_fragment>', U.uCeil ? 'vec4 orm=vNl.y<-.5?texture2D(uCeilO,vRoughnessMapUv):texture2D(roughnessMap,vRoughnessMapUv);if(abs(vNl.y)<.5||!gl_FrontFacing)orm=vec4(0.,.95,0.,1.);float roughnessFactor=orm.g;' : 'vec4 orm=texture2D(roughnessMap,vRoughnessMapUv);float roughnessFactor=orm.g;')
@@ -80,13 +82,24 @@ function towerMat(o, kind, U = {}) {
   return lit(m, kind === 'floor' ? `if(lnn.y>.6&&material.roughness<.6){vec3 vv=normalize(mat3(uInv)*(inverseTransformDirection(-geometryViewDir,viewMatrix)));vec3 rr=reflect(vv,normalize(mix(vec3(0.,1.,0.),lnn,.5)));if(rr.y>.02){vec2 hp=vWp.xz+rr.xz*(3.62/rr.y);vec2 cb=floor(hp/4.);if(cb.x>=0.&&cb.y>=0.&&cb.x<uDim.x&&cb.y<uDim.z){float L=texelFetch(uLamp,ivec2(int(cb.x),int(cb.y+floor((vWp.y+.1)/4.)*uDim.z)),0).r;vec2 dd=abs(hp-(cb+.5)*4.);float sf=.06+material.roughness*1.3;float k=smoothstep(.45+sf,.45-sf*.5,dd.x)*smoothstep(.45+sf,.45-sf*.5,dd.y);reflectedLight.directSpecular+=uLc*L*k*(.05+.6*pow(1.-max(-vv.y,0.),4.))*(1.-material.roughness);}}}` : '');
 }
 
+// a round parachute: twelve puffed-up stripes, a scalloped rim, and lines that meet at the shoulders
+function canopy() {
+  const l = [], n = 12, R = 1.95, top = 1.32, Y = 1.75, at = (a, th, k = 1) => new V(Math.cos(a) * Math.sin(th) * R * k, Y + Math.cos(th) * R * .82 * k, Math.sin(a) * Math.sin(th) * R * k);
+  for (let i = 0; i < n; i++) {
+    const a0 = i / n * 6.2832, da = 6.2832 / n, U = 5, W = 7, pt = (u, w) => { const p = Math.sin(u / U * Math.PI), th = .07 + (top - p * .07 - .07) * w / W; return at(a0 + da * u / U, th, 1 + .085 * p * Math.sin(th)); };
+    for (const inn of [0, 1]) { const v = []; for (let w = 0; w < W; w++) for (let u = 0; u < U; u++) { const q = [pt(u, w), pt(u + 1, w), pt(u + 1, w + 1), pt(u, w + 1)]; for (const j of inn ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) v.push(...q[j].toArray()); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(v.length / 3 * 2), 2)); l.push(put(g, i % 2 ? (inn ? '#d9cba8' : '#fff0d0') : (inn ? '#8f1c22' : '#e0353b'), 0, 0, 0, { r: .9 })); }
+    const p = at(a0, top), e = new V(p.x > 0 ? .26 : -.26, 1.2, 0), d = p.clone().sub(e), g = new THREE.CylinderGeometry(.011, .011, d.length(), 5); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.clone().normalize())); const c = p.add(e).multiplyScalar(.5); l.push(put(g, '#2a2230', c.x, c.y, c.z));
+  }
+  l.push(cyl(.17, .2, .07, '#ffc93a', 0, Y + R * .83, 0, { r: .4, m: .3 })); return merge(l);
+}
+
 class Tower {
   constructor(S, scene, T) {
     this.S = S; this.m = S.m; const L = LEVELS[S.lvl], X = surfaces(L.style), g = this.g = new THREE.Group(); scene.add(g); g.matrixAutoUpdate = false; g.renderOrder = -1; this.ex = { value: new THREE.Color(0, 0, 0) };
     const std = (x, c = '#fff') => ({ map: x.map, normalMap: x.normalMap, roughnessMap: x.orm, metalnessMap: x.orm, color: c, side: THREE.DoubleSide }), K = BONES[L.style], fr = K.frame, tint = K.glass;
     const ex = this.ex, none = { value: new THREE.Color(0, 0, 0) };
     const mats = this.mats = {
-      floor: towerMat(std(X.floor), 'floor', { uCeil: { value: X.ceil.map }, uCeilO: { value: X.ceil.orm } }), wall: towerMat(std(X.wall), 'wall', { uCap: { value: Cc(K.cap) } }), conc: towerMat(std(X.conc), ''), base: towerMat(std(X.floor), ''), steel: towerMat(std(X.conc), 'steel', { uCol: { value: Cc(K.col) }, uBeam: { value: Cc(K.beam) }, uTrim: { value: Cc(K.trim) }, uKind: { value: K.kind } }), step: towerMat(std(X.conc, Cc(K.step, 1.3)), ''),
+      floor: towerMat(std(X.floor), 'floor', { uCeil: { value: X.ceil.map }, uCeilO: { value: X.ceil.orm } }), wall: towerMat(std(X.wall), 'wall', { uCap: { value: Cc(K.cap) } }), conc: towerMat(std(X.conc), ''), base: towerMat(std(X.floor), ''), steel: towerMat(std(X.conc), 'steel', { uCol: { value: Cc(K.col) }, uBeam: { value: Cc(K.beam) }, uTrim: { value: Cc(K.trim) }, uKind: { value: K.kind } }), step: towerMat(std(X.conc, Cc(K.step, 1.3)), 'step', { uCap: { value: Cc(K.trim) } }),
       glass: towerMat({ color: tint, transparent: true, opacity: .1, metalness: 0, depthWrite: false, side: THREE.DoubleSide }, 'glass', { uFr: { value: Cc(fr) }, uMull: { value: 0 }, uEx: none, uTime: LU.uTime }), facade: towerMat({ color: tint, transparent: true, opacity: .06, depthWrite: false, side: THREE.DoubleSide }, 'glass', { uFr: { value: Cc(fr) }, uMull: { value: 1 }, uEx: ex, uTime: LU.uTime }),
     };
     const bar = (m, e) => towerMat({ color: '#fff', roughness: .5, side: THREE.DoubleSide }, 'glass', { uFr: { value: Cc(fr).multiplyScalar(.8) }, uMull: { value: m }, uEx: e, uTime: LU.uTime }), solid = { glass: bar(0, none), facade: bar(1, ex) }; // the frames are solid and drawn apart from the panes, so they get shade and ink
@@ -155,7 +168,7 @@ class Tower {
     this.dt.needsUpdate = true; if (ch) this.fix.instanceMatrix.needsUpdate = true; this.fix.material.color.copy(LU.uLc.value).multiplyScalar(.35 * power + .01);
     if (this.cr?.size) for (const i of this.cr) { const a = this.at[i]; a[0].d.array[a[1]] = Math.min(1, a[0].d.array[a[1]] + dt * 1.6); a[0].d.needsUpdate = true; }
   }
-  dispose(scene) { scene.remove(this.g); trash(this.g); }
+  dispose(scene) { scene.remove(this.g); trash(this.g); this.dt.dispose(); }
 }
 
 const slab = unit.clone(); slab.setAttribute('color', new THREE.BufferAttribute(new Float32Array(slab.attributes.position.count * 3).fill(1), 3)); // rubble material wants a colour per corner
@@ -206,6 +219,7 @@ class Particles {
 }
 
 // frees a finished round's own materials and textures, a moment later so the next round can reuse what is already compiled
+const bye = root => { root.removeFromParent(); root.traverse(o => o.skeleton?.dispose()); }; // a skeleton keeps a texture on the graphics card until told otherwise
 const trash = root => setTimeout(() => root.traverse(o => { if (o.isInstancedMesh) o.dispose(); for (const m of [o.material, o.customDepthMaterial].flat()) { if (!m || m === kitMaterial || m === armMat || m === folkMat || m === ringMat) continue; for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u.value)]) if (v?.isTexture) v.dispose(); m.dispose(); if (![unit, ballG, chipG, ringG, beamG].includes(o.geometry)) o.geometry?.dispose(); } }), 2500);
 export class View {
   constructor(canvas) {
@@ -218,9 +232,9 @@ export class View {
   size() { const w = innerWidth, h = innerHeight, q = this.q; this.r.setPixelRatio(Math.min(devicePixelRatio, [1, 1.25, 1.5][q])); this.r.setSize(w, h, false); const c = this.r.domElement; this.post.soft = q > 1; this.post.size(c.width, c.height, [0, 2, 4][q], q > 0); this.cam.aspect = w / h; }
   load(S, meId) {
     this.S = S; this.me = meId; const time = LEVELS[S.lvl].time, st = S.lvl + ''; if (this.st !== st) { this.env?.dispose(); this.env = buildEnv(this.scene, this.r, time, S.m); this.env.town.visible = this.q > 0; this.st = st; this.fill = { night: .3, dusk: .16, sunset: .1 }[time] || .05; this.r.toneMappingExposure = TIMES[time].exp; this.env.sun.castShadow = this.q > 0; }
-    this.stageOff(); this.tw?.dispose(this.scene); this.fx?.dispose(); if (this.fg) { this.scene.remove(this.fg); trash(this.fg); } if (this.boss) { this.scene.remove(this.boss.root); this.boss = null; } this.tw = new Tower(S, this.scene, TIMES[time]); this.pile = null; this.fg = new THREE.Group(); this.fg.matrixAutoUpdate = false; this.fg.renderOrder = 3; this.scene.add(this.fg); this.fx = new Particles(this.fg); { const c = surfaces(LEVELS[S.lvl].style).conc, k = this.fx.cm.material; k.normalMap = c.normalMap; } this.word('BONK!', 0, -60, 0, .01); this.fx.q = [.4, .7, 1][this.q]; this.tw.dec.g.visible = this.q > 0; this.fx.dust.copy(Cc('#b5aa9c')).lerp(Cc(TIMES[time].fog), .35).multiplyScalar(TIMES[time].night > .7 ? .45 : .85); { const n = TIMES[time].night, f = this.fx; f.puffy.set('#efe2cf').lerp(Cc(TIMES[time].fog), .12 + n * .2).multiplyScalar(1 - n * .25); f.cs.material.emissive.copy(f.puffy).multiplyScalar(.22 + n * .3); }
-    for (const c of this.chars.values()) this.scene.remove(c.root); this.chars.clear(); this.loot.clear(); this.props = S.props.map(b => { const m = new THREE.Mesh(propGeo(b.k), kitMaterial); m.castShadow = m.receiveShadow = true; if (b.turn) m.rotation.y = Math.PI / 2; this.tw.g.add(m); return m; });
-    if (this.arms) this.cam.remove(this.arms.root); this.arms = null; Object.assign(this.c, { oa: rnd(6), out: 0 }); this.crashed = 0; this.sh.tr = 0;
+    this.stageOff(); this.tw?.dispose(this.scene); this.fx?.dispose(); if (this.fg) { this.scene.remove(this.fg); trash(this.fg); } if (this.boss) { bye(this.boss.root); this.boss = null; } this.tw = new Tower(S, this.scene, TIMES[time]); this.pile = null; this.fg = new THREE.Group(); this.fg.matrixAutoUpdate = false; this.fg.renderOrder = 3; this.scene.add(this.fg); this.fx = new Particles(this.fg); { const c = surfaces(LEVELS[S.lvl].style).conc, k = this.fx.cm.material; k.normalMap = c.normalMap; } this.word('BONK!', 0, -60, 0, .01); this.fx.q = [.4, .7, 1][this.q]; this.tw.dec.g.visible = this.q > 0; this.fx.dust.copy(Cc('#b5aa9c')).lerp(Cc(TIMES[time].fog), .35).multiplyScalar(TIMES[time].night > .7 ? .45 : .85); { const n = TIMES[time].night, f = this.fx; f.puffy.set('#efe2cf').lerp(Cc(TIMES[time].fog), .12 + n * .2).multiplyScalar(1 - n * .25); f.cs.material.emissive.copy(f.puffy).multiplyScalar(.22 + n * .3); }
+    for (const c of this.chars.values()) bye(c.root); this.chars.clear(); this.loot.clear(); this.props = S.props.map(b => { const m = new THREE.Mesh(propGeo(b.k), kitMaterial); m.castShadow = m.receiveShadow = true; if (b.turn) m.rotation.y = Math.PI / 2; this.tw.g.add(m); return m; });
+    if (this.arms) bye(this.arms.root); this.arms = null; Object.assign(this.c, { oa: rnd(6), out: 0 }); this.crashed = 0; this.sh.tr = 0;
     for (const id of S.broken) this.tw.hide(id);
   }
   world(x, y, z, o = new V()) { const E = this.S.E; return o.set(x * E.c + y * E.s + this.tw.off[0], -x * E.s + y * E.c + this.tw.off[1], z); }
@@ -277,13 +291,13 @@ export class View {
     for (const h of S.m.chutes) { if (h.off || this.crashed) continue; const grn = tw.ch[S.m.chutes.indexOf(h)].geometry === chuteG[1] ? (rnd() < dt * 14 && fx.spark(h.x, h.y + .4, h.z, 2, yel, 4, .12, .9), yel) : this.grn; for (let i = 0; i < 6; i++) { const k = (t * .55 + i / 6) % 1; fx.put(fx.glow, h.x + Math.cos(i * 2.6 + t) * .8 * (1 - k), h.y - .3 + (1 - k) * 2.2 - .5, h.z + Math.sin(i * 2.6 + t) * .8 * (1 - k), .3, grn, k * .9); } fx.put(fx.glow, h.x, h.y - .2, h.z, 3.4, grn, .22 + .05 * Math.sin(t * 4)); }
     // people
     const fp = me && !me.out && !S.over && o.fp; if (!this.st3) for (const p of S.players) {
-      let ch = this.chars.get(p.id); if (ch && ch.skin !== p.skin) { this.scene.remove(ch.root); this.chars.delete(p.id); ch = null; } if (!ch) { ch = new Character(p.skin); ch.skin = p.skin; ch.stk = []; ch.pt = 0; this.scene.add(ch.root); this.chars.set(p.id, ch); ch.root.traverse(q => { if (q.isMesh) q.castShadow = true; }); }
+      let ch = this.chars.get(p.id); if (ch && ch.skin !== p.skin) { bye(ch.root); this.chars.delete(p.id); ch = null; } if (!ch) { ch = new Character(p.skin); ch.skin = p.skin; ch.stk = []; ch.pt = 0; this.scene.add(ch.root); this.chars.set(p.id, ch); ch.root.traverse(q => { if (q.isMesh) q.castShadow = true; }); }
       const mine = p === me; if (p.out) { this.para(p, ch, dt, t); continue; } if (S.over && p.splat) { ch.root.visible = false; continue; }
       ch.root.visible = true; const own = mine && fp; if (ch.pose !== p.pose) { if (ch.pose === 'air' && p.pose === 'ground' && !mine) fx.cloud(p.x, p.y + .08, p.z, 4, { w: .4, h: .05, s: .22, v: 2.4, l: .5, dr: 4 }); ch.pose = p.pose; ch.pt = 0; } ch.pt += dt; this.world(p.x, p.y, p.z, ch.root.position); if (!p.remote) { ch.root.position.x += p.ox; ch.root.position.y += p.oy; ch.root.position.z += p.oz; } const dy = p.yaw - (ch.ry ?? p.yaw); ch.ry = mine ? p.yaw : (ch.ry ?? p.yaw) + Math.atan2(Math.sin(dy), Math.cos(dy)) * (1 - Math.exp(-dt * 11)); ch.root.rotation.set(0, ch.ry, 0); // others turn like bodies, not like compass needles
       if (own) { const k = p.pose === 'slide' ? -.34 : .2; ch.sh = damp(ch.sh ?? k, k, 12, dt); ch.root.position.x += Math.sin(p.yaw) * ch.sh; ch.root.position.z += Math.cos(p.yaw) * ch.sh; } if (ch.root.visible) { ch.root.scale.setScalar(S.tw === 'tiny' ? .55 : 1); ch.h0 ??= ch.head.scale.x; ch.head.scale.setScalar(ch.h0 * (S.tw === 'heads' ? 2.3 : 1)); ch.update(dt, { speed: Math.hypot(p.vx, p.vz), vy: p.vy, pose: p.pose, side: p.side || 1, t: t, own }); this.stack(ch, p); dress(ch, own ? 1 : 0); if (own && p.pose === 'slide') { const u = Math.min(1, ch.pt / .15), j = Math.sin(t * 38) * .02; ch.leg[0][0].rotation.x += .42 * u + j; ch.leg[1][0].rotation.x += .1 * u; ch.leg[1][1].rotation.x += .75 * u; } if (p.inv > 0 && p.stun <= 0 && !own) ch.root.visible = Math.sin(t * 30) > -.4; }
       const wp = ch.root.position; if (p.pu && !(mine && fp)) fx.put(fx.glow, p.x - E.s * .9, p.y + E.c * .9, p.z, 2.6, Cc({ coffee: '#ffb35a', magnet: '#ff5a5a', wrap: '#7ad7ff', rocket: '#ff8a2a' }[p.pu]), .3); if (p.hk) this.rope(p, mine && fp, dt); else if (p.rope) p.rope.visible = false; if ((p.dash > 0 || p.pose === 'slide') && rnd() < dt * 26) fx.cloud(p.x, p.y + .08, p.z, 1, { w: .2, h: .1, s: .3, v: .8, l: .6 });
     }
-    for (const [id, ch] of this.chars) if (!S.players.some(p => p.id === id)) { this.scene.remove(ch.root); this.chars.delete(id); }
+    for (const [id, ch] of this.chars) if (!S.players.some(p => p.id === id)) { bye(ch.root); this.chars.delete(id); }
     if (E.ruin > .25 && rnd() < dt * (2 + E.ruin * 7)) { const x = rnd(S.m.X), z = rnd(S.m.Z), y = rnd(S.m.ht[(x / 4 | 0) + S.m.nx * (z / 4 | 0)] * 4); fx.puff(x, y, z, 1, { s: 1.2, a: .3, v: .8, l: 2.2 }); if (rnd() < .4) fx.sparks(x, y, z); }
     if (this.pile && this.after > 0) this.pile.scale.y = Math.max(.001, Math.min(1, (2.6 - this.after) / 1.4));
     if (this.after > 0) { this.after -= dt; this.sh.tr = Math.max(this.sh.tr, .5 * Math.min(1, this.after)); const { X, Y, Z } = S.m; if (this.after > .7 && rnd() < dt * 50) fx.cloud(X / 2, .5, Z / 2, 2, { w: X * .5, h: 4, s: 4.4, v: 12, l: 3, dr: .8, up: 1.5 }); }
@@ -300,7 +314,7 @@ export class View {
   stack(ch, p) { const st = p.st || []; if (ch.sk === st.join()) return; ch.sk = st.join(); for (const m of ch.stk) ch.back.remove(m); let y = 0; ch.stk = st.map((i, n) => { const m = new THREE.Mesh(itemGeo(i), kitMaterial), k = .78, r = ITEMS[i].r * k; m.scale.setScalar(k); m.position.set(Math.sin(n * 2.4) * .07, y + r * .8, 0); m.rotation.set(0, n * 1.3, Math.sin(n * 5) * .2); y += r * 1.35; m.castShadow = true; ch.back.add(m); return m; }); }
   para(p, ch, dt, t) { // floating down over the city after jumping out
     if (ch.sk !== undefined) dress(ch, 0);
-    if (!p.fl) { p.fl = { p: this.world(p.x, p.y, p.z), v: new V(p.vx * .7, Math.max(2, p.vy), p.vz * .7), t: 0 }; const c = this.pg ||= (() => { const cs = ['#d42f33', '#cfc6b0'], l = []; for (let i = 0; i < 7; i++) { const a = (i - 3) * .3; l.push(kbox(.62, .13, 1.5, cs[i % 2], Math.sin(a) * 2, Math.cos(a) * 2 + 1.1, 0, { rz: -a, b: .05, r: .8 })); } for (const sx of [-1, 1]) for (const z of [-.6, .6]) l.push(cyl(.01, .01, 2.6, '#222', sx * .95, 1.95, z * .55, { rz: -sx * .5, rx: z * .22 })); return merge(l); })(); const m = new THREE.Mesh(c, kitMaterial); m.castShadow = true; m.scale.setScalar(.01); ch.root.add(m); ch.chute = m; }
+    if (!p.fl) { p.fl = { p: this.world(p.x, p.y, p.z), v: new V(p.vx * .7, Math.max(2, p.vy), p.vz * .7), t: 0 }; const c = this.pg ||= canopy(); const m = new THREE.Mesh(c, kitMaterial); m.castShadow = true; m.scale.setScalar(.01); ch.root.add(m); ch.chute = m; }
     const f = p.fl; f.t += dt; const out = f.v; out.y = damp(out.y, f.t > .6 ? -2.6 : -7, 2.5, dt); out.x = damp(out.x, Math.sign(out.x || 1) * 1.6, .6, dt); out.z = damp(out.z, Math.sign(out.z || 1) * 3.4, .5, dt); if (f.p.y > .1) f.p.addScaledVector(out, dt); else f.p.y = 0; if (ch.chute) ch.chute.scale.setScalar(damp(ch.chute.scale.x, f.t > .5 && f.p.y > .2 ? 1.25 : .01, 7, dt));
     ch.root.visible = true; ch.root.position.copy(f.p); ch.root.rotation.set(0, Math.atan2(-out.x, -out.z), Math.sin(t * 1.5) * .1); ch.update(dt, { speed: 0, vy: out.y, pose: f.p.y > .2 ? 'para' : 'cheer', side: 1, t }); this.stack(ch, { st: [] });
   }
@@ -308,7 +322,7 @@ export class View {
     const { cam, c, S, sh, tw } = this, m = S.m; sh.tr = Math.max(0, sh.tr - dt * 1.5); const q = sh.tr ** 2 * (o.calm ? .2 : .55), n = (a, b) => Math.sin(t * a + b) * Math.sin(t * a * 1.7 + b * 3);
     if (this.arms) this.arms.root.visible = !!fp;
     if (fp) {
-      if (!this.arms || this.arms.skin !== me.skin) { if (this.arms) cam.remove(this.arms.root); this.arms = new Arms(me.skin); this.arms.skin = me.skin; this.arms.root.traverse(a => { if (a.isMesh) { a.material = armMat; a.castShadow = false; a.frustumCulled = false; } }); this.arms.root.scale.setScalar(.84); this.arms.root.position.y -= .025; cam.add(this.arms.root); this.ap = ''; this.at0 = 0; }
+      if (!this.arms || this.arms.skin !== me.skin) { if (this.arms) bye(this.arms.root); this.arms = new Arms(me.skin); this.arms.skin = me.skin; this.arms.root.traverse(a => { if (a.isMesh) { a.material = armMat; a.castShadow = false; a.frustumCulled = false; } }); this.arms.root.scale.setScalar(.84); this.arms.root.position.y -= .025; cam.add(this.arms.root); this.ap = ''; this.at0 = 0; }
       const hs = Math.hypot(me.vx, me.vz), low = me.pose === 'slide' ? .78 : o.crouch && me.on ? 1.05 : me.pose === 'mantle' ? 1.35 : EYE, sw = o.calm ? .35 : 1; c.eye = damp(c.eye, low, 13, dt);
       c.dv += (-c.dip * 190 - c.dv * 17) * dt; c.dip = clamp(c.dip + c.dv * dt, -.55, .25); if (me.pose === 'ground' && hs > 1) c.bob += dt * (5.4 + hs * .95); const ba = me.pose === 'ground' ? Math.min(1, hs / 8) : me.pose === 'wallrun' ? .8 : 0; if (me.pose === 'wallrun') c.bob += dt * 15; c.ba = damp(c.ba || 0, ba * sw, 9, dt);
       const side = o.mx || 0, roll = me.pose === 'wallrun' ? me.side * .15 : me.pose === 'slide' ? .055 : me.zip ? Math.sin(t * 3) * .05 : me.man && me.man.w === 0 ? .06 : -side * .02; c.roll = damp(c.roll, roll * sw, 8, dt); c.pit = damp(c.pit, me.man ? -.05 * sw : 0, 9, dt); if (me.roll > 0 && !c.fl) c.fl = 1e-3; if (c.fl) { c.fl += dt / .46; if (c.fl >= 1) c.fl = 0; } const fl = Math.sin((c.fl || 0) * Math.PI) ** 2, st = c.st = damp(c.st || 0, me.stun > 0 ? sw : 0, 9, dt);
@@ -353,7 +367,7 @@ export class View {
       o.position.y = -4; w.l.push({ o, c, at: [1.5, .8, .2, 2][k], k, r, on: 0 });
     }); for (const c of this.chars.values()) c.root.visible = false; w.mx = mine > 2 ? -.95 : 0; this.fx.co = []; this.fx.ch = this.fx.ch.filter(p => { const x = p.x - X / 2, z = p.z - Z / 2; return x * Math.sin(a) + z * Math.cos(a) < R - 5 || Math.abs(x * Math.cos(a) - z * Math.sin(a)) > 14; }); /* nothing in front of the winners */ for (const o of this.words || []) o.visible = false;
   }
-  stageOff() { const w = this.st3; if (!w) return; this.st3 = null; this.scene.remove(w.g); w.g.traverse(o => { if (o.material?.map?.isCanvasTexture) { o.material.map.dispose(); o.material.dispose(); o.geometry.dispose(); } }); }
+  stageOff() { const w = this.st3; if (!w) return; this.st3 = null; bye(w.g); w.g.traverse(o => { if (o.material?.map?.isCanvasTexture) { o.material.map.dispose(); o.material.dispose(); o.geometry.dispose(); } }); }
   // screen position of a spot in the tower, for HUD markers
   project(x, y, z) { const v = this.world(x, y, z, new V()), d = v.distanceTo(this.cam.position); v.project(this.cam); return { x: v.x, y: v.y, back: v.z > 1, d }; }
 }

@@ -4,7 +4,7 @@ import { mergeGeometries } from './vendor/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from './vendor/addons/geometries/RoundedBoxGeometry.js';
 const col = new THREE.Color(), eul = new THREE.Euler(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3();
 // o: { rx, ry, rz (radians), sx, sy, sz (scale), r roughness .6, m metalness 0, e glow 0 }
-function put(g, color, x, y, z, o = {}) {
+export function put(g, color, x, y, z, o = {}) {
   g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv');
   g.applyMatrix4(M4.compose(P.set(x, y, z), Q.setFromEuler(eul.set(o.rx || 0, o.ry || 0, o.rz || 0)), S.set(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1)));
   const n = g.attributes.position.count, c = new Float32Array(n * 3), p = new Float32Array(n * 3); col.set(color);

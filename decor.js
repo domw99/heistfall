@@ -4,12 +4,12 @@ import { box, ball, cyl, ringg, lathe, merge } from './kit.js';
 const Q = Math.PI / 2, rnd = (a = 1, b = 0) => b + Math.random() * (a - b);
 // the bones of each building. col columns, beam ceiling beams (they step back), trim bases and rings, frame window bars, cap the cut edges of walls, step stairs, haze [colour, strength] far rooms fade into it, kind how a column is dressed
 export const BONES = {
-  bank: { col: '#f3ecdc', beam: '#34568a', trim: '#d8a640', frame: '#b98f48', cap: '#f0e6d0', step: '#e6d8ba', glass: '#a9d3e2', haze: ['#ffb48c', .4], kind: 1 },
-  hotel: { col: '#fff3e6', beam: '#f7cfd6', trim: '#dca047', frame: '#d9a054', cap: '#fff0dc', step: '#e6b7c4', glass: '#ffd9d0', haze: ['#b86aa6', .36], kind: 1 },
-  museum: { col: '#fbf8f0', beam: '#f1ede2', trim: '#d8b45a', frame: '#3f5a56', cap: '#f3eee2', step: '#e6e0d2', glass: '#cfe0d8', haze: ['#d4e6ec', .4], kind: 1 },
-  site: { col: '#f0642a', beam: '#d9501f', trim: '#ffc21a', frame: '#f0b01c', cap: '#cfcac0', step: '#caa06a', glass: '#c6d8de', haze: ['#cfe6f6', .5], kind: 2 },
+  bank: { col: '#f3ecdc', beam: '#34568a', trim: '#d8a640', frame: '#b98f48', cap: '#f0e6d0', step: '#e6d8ba', glass: '#a9d3e2', haze: ['#ffb48c', .28], kind: 1 },
+  hotel: { col: '#fff3e6', beam: '#f7cfd6', trim: '#dca047', frame: '#d9a054', cap: '#fff0dc', step: '#e6b7c4', glass: '#ffd9d0', haze: ['#b86aa6', .28], kind: 1 },
+  museum: { col: '#fbf8f0', beam: '#f1ede2', trim: '#d8b45a', frame: '#3f5a56', cap: '#f3eee2', step: '#e6e0d2', glass: '#cfe0d8', haze: ['#d4e6ec', .22], kind: 1 },
+  site: { col: '#f0642a', beam: '#d9501f', trim: '#ffc21a', frame: '#f0b01c', cap: '#cfcac0', step: '#caa06a', glass: '#c6d8de', haze: ['#cfe6f6', .3], kind: 2 },
   casino: { col: '#2a2478', beam: '#2c2686', trim: '#ff2f8d', frame: '#d09a34', cap: '#e8b04a', step: '#4a48c0', glass: '#b58ce0', haze: ['#3a2a9a', .5], kind: 3 },
-  zoo: { col: '#c2a24e', beam: '#7fa04e', trim: '#6f7a2c', frame: '#6f8a46', cap: '#e3bd7c', step: '#d9a866', glass: '#c4e6d0', haze: ['#cfe6a0', .36], kind: 4 },
+  zoo: { col: '#c2a24e', beam: '#7fa04e', trim: '#6f7a2c', frame: '#6f8a46', cap: '#e3bd7c', step: '#d9a866', glass: '#c4e6d0', haze: ['#cfe6a0', .24], kind: 4 },
 };
 const LOOK = {
   bank: { metal: '#c9a24a', glow: '#ffe9b0', rug: ['#1f4a78', '#e8c35a'], flags: ['#2f9e5a', '#f4e9c8'], duct: '#e6dfcf', pipes: ['#2f5286', '#c9a24a'] },
