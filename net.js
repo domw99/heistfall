@@ -2,6 +2,7 @@
 const PRE = 'timber-fp-v8-';
 export const PUBLIC = ['PUB1', 'PUB2', 'PUB3', 'PUB4', 'PUB5'];
 export const newCode = () => Array.from({ length: 4 }, () => 'BCDFGHJKLMNPQRSTVWXZ'[Math.random() * 20 | 0]).join('');
+export const nextCode = c => [...c].map(l => 'BCDFGHJKLMNPQRSTVWXZ'['BCDFGHJKLMNPQRSTVWXZ'.indexOf(l) + 1] || 'B').join('');
 let peer = null;
 export const net = { role: 'solo', code: '', conns: new Map(), host: null, onJoin() {}, onMsg() {}, onLeave() {}, onLost() {} };
 
@@ -27,12 +28,12 @@ export function host(code) {
 }
 
 // resolves 'ok' | 'none' (no such room) | 'full' | 'slow' (could not connect)
-export function join(code, hello) {
+export function join(code, hello, wait = 8000) {
   leave();
   return new Promise(ok => {
     const p = peer = new window.Peer(); let done = false, c = null;
     const end = r => { if (done) return; done = true; clearTimeout(to); if (r !== 'ok') { if (peer === p) peer = null; p.destroy(); } ok(r); };
-    const to = setTimeout(() => end('slow'), 8000);
+    const to = setTimeout(() => end('slow'), wait);
     p.on('error', e => end(e.type === 'peer-unavailable' ? 'none' : 'slow'));
     p.on('open', () => {
       c = p.connect(PRE + code, { reliable: false, serialization: 'json' });

@@ -3,7 +3,7 @@ import { drop, ROUND, EVAC, CAP, EYE, POSES, clamp, stepPlayer, newPlayer, tilt,
 import { newWorld, stepWorld, spawn, dropPiano, throwTop, leap, leapMult, makeBot, outside, golden, jackpot, GG, MAXP } from './world.js';
 import { View, portrait } from './render.js';
 import { paintAhead } from './tex.js';
-import { net, host, join, leave, to, toHost, all, PUBLIC, newCode } from './net.js';
+import { net, host, join, leave, to, toHost, all, PUBLIC, newCode, nextCode } from './net.js';
 import { play, music, wake, setMute, setVol, snd, loops } from './audio.js';
 
 const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, money = v => '$' + Math.round(v).toLocaleString('en-US'), rand = n => Math.random() * n | 0;
@@ -68,7 +68,7 @@ net.onJoin = (id, d) => {
   const p = newPlayer(id, clean(d.n), clamp(d.skin | 0, 0, SKINS.length - 1)); p.remote = 1; const old = S.players[bot]; spawn(S, p); p.tx = p.x; p.ty = p.y; p.tz = p.z; p.tyaw = p.yaw; p.inv = 2; S.players[bot] = p; if (S.over) p.out = 1; all({ t: 'who', old: old.id, i: [p.id, p.n, p.skin, 0], p: pk(p) }); sendRound(id); feed(`${p.n} joined the heist`); play('pup', .5);
 };
 net.onLeave = id => { const k = S.players.findIndex(p => p.id === id); if (k < 0) return; const old = S.players[k], b = makeBot('b' + Math.random().toString(36).slice(2, 7), S.players); spawn(S, b); if (old.out || S.over) { b.out = 1; b.bank = old.bank; } S.players[k] = b; all({ t: 'who', old: id, i: [b.id, b.n, b.skin, 1], p: pk(b) }); feed(`${old.n} left`); };
-net.onLost = () => { heard = 0; toast('The host left. Finding you another heist…'); playing = false; me = null; busy = false; S.guest = 0; $('pause').hidden = true; attract(); quick(); };
+net.onLost = () => { const place = S.players.filter(p => p.id[0] === 'g' && +p.id.slice(1) < +me?.id.slice(1)).length; heard = 0; toast('The host left. Keeping the crew together…'); playing = false; me = null; S.guest = 0; $('pause').hidden = true; attract(); regroup(room, place); };
 let heard = 0, beatAt = 0; const heardOf = new Map();
 function alive(now) { // notice when the other side vanishes without saying goodbye
   if (net.role === 'guest') { if (now - beatAt > 2000) { beatAt = now; toHost({ t: 'hb' }); } if (heard && now - heard > 6000) { heard = 0; leave(); net.onLost(); } }
@@ -259,11 +259,18 @@ addEventListener('resize', () => view.size());
 
 // ---------- menus ----------
 const state = (t, b = false) => { $('status').textContent = t; busy = b; document.body.classList.toggle('busy', b); }, hello = () => ({ v: V, n: clean(prof.name || prof.nick), skin: prof.skin });
-const go = () => { prof.name = $('name').value.trim(); store.set('prof', prof); wake(); }, ready = () => { state(''); history.replaceState(null, '', net.code && !PUBLIC.includes(net.code) ? '?r=' + net.code : location.pathname); lock(); setTimeout(() => { if (playing && !locked() && !paused() && !S.over && !me?.out) pause(true); }, 900); }; // capture takes a moment; pause only if the browser refused it
+const go = () => { prof.name = $('name').value.trim(); store.set('prof', prof); wake(); }, ready = () => { room = net.code; state(''); history.replaceState(null, '', net.code && !PUBLIC.includes(net.code) ? '?r=' + net.code : location.pathname); lock(); setTimeout(() => { if (playing && !locked() && !paused() && !S.over && !me?.out) pause(true); }, 900); }; // capture takes a moment; pause only if the browser refused it
 async function quick() { if (busy) return; go(); state('Looking for other thieves…', true); me = null; try { for (const c of PUBLIC) { /* opening first: the service answers that at once, but takes seconds to say a room is empty */ if (await host(c)) { me = newPlayer('me', '', 0); startHost(); tip('You are first here. Bots fill in until people join.', 6); return ready(); } const r = await join(c, hello()); if (r === 'ok') return ready(); if (r === 'old') { state('The game was updated. Reload the page to play online.'); return; } } state('Every public heist is full or unreachable. Try Solo with bots.'); } catch (e) { state(e.message || 'Could not reach the matchmaking service. Solo still works.'); } }
+// the host left: whoever was here longest takes over the same room and the others follow. If only your own line dropped, you land back in the game
+async function regroup(c, place) {
+  state('The host left. Keeping the crew together…', true); let r, slow = 0;
+  try { for (let n = 0; n < 7; n++) { await new Promise(f => setTimeout(f, n ? 900 : place * 900)); if (n >= place && await host(c)) { me = newPlayer('me', '', 0); startHost(); tip('The host left, so this is your room now.', 6); return ready(); }
+    r = await join(c, hello(), 4500); if (r === 'ok') return ready(); if (r === 'full' || r === 'old') break; if (r === 'slow' && slow++) { if (PUBLIC.includes(c)) break; c = nextCode(c); slow = 0; } } } catch { } // a host that lost power still holds the code for a minute, so everyone moves on to the same next one
+  busy = false; quick();
+}
 async function priv() { if (busy) return; go(); state('Renting a building…', true); me = null; try { for (let i = 0; i < 4; i++) if (await host(newCode())) { me = newPlayer('me', '', 0); startHost(); ready(); pause(true, true); return; } } catch (e) { state(e.message || 'Could not reach the matchmaking service. Solo still works.'); } }
 async function joinCode(c) { c = c.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (busy || c.length < 4) return state('Room codes have 4 letters.'); go(); state(`Breaking into room ${c}…`, true); const r = await join(c, hello()); if (r === 'ok') { invite(''); ready(); } else state({ none: (invite(''), `Room ${c} has closed. Check the code, or start your own.`), full: 'That room is full.', old: 'That room runs a different version. Everyone should reload.', slow: 'Could not connect. A strict network or firewall may be blocking it.' }[r]); }
-let invited = ''; const invite = c => { invited = c; $('quick').textContent = c ? 'Join your friends' : 'Play online'; }; // an invite link turns the big button into the way in
+let room = '', invited = ''; const invite = c => { invited = c; $('quick').textContent = c ? 'Join your friends' : 'Play online'; }; // an invite link turns the big button into the way in
 $('quick').onclick = () => invited ? joinCode(invited) : quick(); $('private').onclick = priv; $('joinf').onsubmit = e => { e.preventDefault(); joinCode($('code').value); }; $('solo').onclick = () => { if (busy) return; go(); leave(); me = newPlayer('me', '', 0); startHost(); ready(); };
 function pause(on, crew = false) { $('pause').hidden = !on; $('pause').classList.toggle('crew', crew); if (on) { document.exitPointerLock?.(); key.clear(); const p = playing && net.role !== 'solo'; $('ptitle').textContent = crew ? 'Invite your crew' : playing ? 'Heist menu' : 'Settings'; $('resume').textContent = crew ? 'Start stealing' : playing ? 'Back to stealing' : 'Done'; $('quit').hidden = !playing; $('room').hidden = !p; $('room').firstElementChild.textContent = PUBLIC.includes(net.code) ? 'Public heist' : `Room ${net.code}`; $('invite').hidden = !p; $(crew ? 'invite' : 'resume').focus(); } else if (playing) lock(); else $('settings').focus(); }
 $('settings').onclick = () => pause(true);
