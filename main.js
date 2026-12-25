@@ -31,7 +31,7 @@ const clean = s => String(s ?? '').replace(/[^\p{L}\p{N}\p{Emoji_Presentation} _
 const fill = ps => { while (ps.length < MAXP) ps.push(makeBot('b' + Math.random().toString(36).slice(2, 7), ps)); return ps; };
 function begin(lvl, seed, players) { S = newWorld(lvl, seed, players, clamp((5 - lvlOf(prof.xp)) / 4, 0, 1)); for (const p of players) { delete p.fl; delete p.rope; p.lost = 0; } enter(); }
 function enter() {
-  round++; tipT = 0; lostChutes = 0; view.load(S, me?.id); sentL.clear(); sentB = []; votes = {}; myVote = -1; nextAt = 0; $('over').hidden = true; document.body.classList.remove('stage', 'ended'); $('feed').textContent = ''; evacShown = 0; snd.speed = 0; tagEls.forEach(t => t.hidden = true); dist = 0; lastTick = 9; jobs = [...JOBS].sort(() => Math.random() - .5).slice(0, 3).map(([k, of, s]) => ({ k, of, s, n: 0 })); chain = { n: 0, k: '', t: 0, best: 0 }; drawJobs(); if (me) me.pianoAt = 0;
+  round++; tipT = 0; lostChutes = 0; view.load(S, me?.id); sentL.clear(); sentB = []; votes = {}; myVote = -1; nextAt = 0; $('over').hidden = true; document.body.classList.remove('stage', 'ended', 'intro'); $('feed').textContent = ''; evacShown = 0; snd.speed = 0; tagEls.forEach(t => t.hidden = true); dist = 0; lastTick = 9; jobs = [...JOBS].sort(() => Math.random() - .5).slice(0, 3).map(([k, of, s]) => ({ k, of, s, n: 0 })); chain = { n: 0, k: '', t: 0, best: 0 }; drawJobs(); if (me) me.pianoAt = 0;
   view.c.look = null; view.c.cut = !playing; if (playing) { const L = LEVELS[S.lvl]; big(L.n, L.tag, 3.2); }
 }
 function attract() { playing = false; me = null; document.body.classList.remove('playing'); document.exitPointerLock?.(); begin([1, 4][rand(2)], rand(1e9), fill([])); S.t = 8; }
@@ -173,7 +173,7 @@ function sight(p) { // can I see this thief's head? Glass doesn't count
 }
 const under = q => q.y > .72 && Math.abs(q.x) < .16 || q.y > .45 && Math.abs(q.x) > .62; // where the clock, money and ranks are
 function hud(now) {
-  if (now > bigT) $('big').classList.remove('on'); if (now > tipT) $('tip').textContent = '';
+  document.body.classList.toggle('intro', S.t < -1.1 && !opt.calm && !S.over); if (now > bigT) $('big').classList.remove('on'); if (now > tipT) $('tip').textContent = '';
   if (!me) return; const fp = !me.out && !S.over, left = Math.max(0, ROUND - S.t), v = value(me), n = me.st.length; $('fp').hidden = !fp;
   $('cash').textContent = money(me.bank); $('carry').textContent = n ? `${money(v)}${n > 1 ? ' ×' + comboOf(n).toFixed(2) : ''}` : ''; $('bag').classList.toggle('full', n >= CAP); if ($('bag').dataset.k !== me.st.join()) { $('bag').dataset.k = me.st.join(); $('bag').textContent = ''; for (let i = 0; i < CAP; i++) $('bag').append(el('i', i < n ? 'on' : '', i < n ? ITEMS[me.st[i]].e : '')); }
   const c = Math.ceil(S.t < 0 ? -S.t : left); $('clock').textContent = S.t < 0 ? '–' : c; $('clock').classList.toggle('hot', S.t > EVAC); $('needle').style.clipPath = `inset(${(1 - S.m.ht.reduce((a, b) => a + b, 0) / S.m.ht.length / S.m.nf) * 100}% 0 0 0)`; if (S.t < 0 && c !== lastTick) { lastTick = c; if (c < 4) { big(c, c === 3 ? LEVELS[S.lvl].n : '', .9); play('tick', 1); } } else if (S.t >= 0 && lastTick > 0 && lastTick < 9 && S.t < 1) { lastTick = 0; const w = TWISTS[S.tw]; if (w) { big(w[0], w[1], 2.6); play('alarm', .5); } else big('ROB IT!', '', 1); play('go', 1); } else if (left < 11 && fp && c !== lastTick) { lastTick = c; play('tick', 1); }
