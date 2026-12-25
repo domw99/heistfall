@@ -288,6 +288,8 @@ export function botThink(S, p, dt) {
     else if (p.st.length >= a.greed || value(p) > 22000 - 14000 * S.ease || (p.fuse > 0 && p.fuse < 6)) { let bd = 1e9; for (const h of m.chutes) { const d = F.d[h.c] - (h === jackpot(S) ? 6 : 0); if (!h.off && d < bd) { bd = d; g = h; } } }
     else if (p.ai.mean > .45 && (g = golden(S))?.st && g !== p && g.inv <= 0 && F.d[cellAt(m, g.x, g.y + 1, g.z)] < 9) a.goal = g; // after the goose thief
     else { g = null; let bs = -1; for (const l of S.loot) { const c = cellAt(m, l.x, l.y, l.z); if (F.d[c] > 1e8) continue; const sc = ((ITEMS[l.i].v || 3000) + 400) / (F.d[c] * 4 + Math.hypot(l.x - p.x, l.z - p.z) * .4 + 3) * (.6 + r() * .8); if (sc > bs) { bs = sc; g = l; a.lid = l.id; } } }
+    // no way there on foot: do what anybody would, and jump for the nearest one
+    if (!g) g = (a.exit ? [[-4, p.z], [m.X + 4, p.z], [p.x, -4], [p.x, m.Z + 4]].map(([x, z]) => ({ x, y: cy + .3, z, c: here })) : p.st.length ? m.chutes.filter(h => !h.off) : S.loot).reduce((b, o) => { const d = Math.hypot(o.x - p.x, (o.y - p.y) * 1.5, o.z - p.z); return d < b[0] ? [d, o] : b; }, [1e9, null])[1];
     a.goal = g; a.path = null; if (g) { let c = g.c ?? cellAt(m, g.x, g.y, g.z), n = 0; const path = []; while (c !== here && c >= 0 && n++ < 99) { path.push(c); c = F.prev[c]; } if (c === here) a.path = path; }
   }
   if (!a.goal) return inp;
