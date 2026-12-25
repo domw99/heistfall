@@ -229,7 +229,7 @@ export class View {
   }
   boom(x, y, z) { const f = this.fx; f.spark(x, y, z, 50, Cc('#ffb23a', 7), 11, .2, .8); f.spark(x, y, z, 6, Cc('#fff0c0', 5), 1.5, 3.4, .22); f.puff(x, y, z, 6, { s: 1.6, gr: 4, v: 5, a: .6, c: Cc('#3a322c') }); f.cloud(x, y, z, 16, { w: .8, h: 1, s: 1.05, v: 7, l: 1.2, dr: 2.6 }); f.puff(x, y, z, 10, { s: 1.4, gr: 5, v: 4, a: .9, l: .5, c: Cc('#ff8a2a', 3) }); this.shake(clamp(1.3 - this.near(x, y, z) / 22, 0, 1)); }
   held(me, dt) { // the loot in my hand: the goose if I have it, otherwise the latest find
-    const A = this.arms, i = me.st.includes(GG) ? GG : me.st.at(-1) ?? -1; if (A.it !== i) { A.it = i; if (A.im) A.hand.remove(A.im); A.im = null; if (i >= 0) { const m = A.im = new THREE.Mesh(itemGeo(i), armMat); m.frustumCulled = false; m.scale.setScalar(.01); m.ks = Math.min(1, .13 / ITEMS[i].r); m.position.y = ITEMS[i].r * m.ks * .75; A.hand.add(m); } }
+    const A = this.arms, i = me.st.includes(GG) ? GG : me.st.at(-1) ?? -1; if (A.it !== i) { A.it = i; if (A.im) A.hand.remove(A.im); A.im = null; if (i >= 0) { const m = A.im = new THREE.Mesh(itemGeo(i), armMat); m.frustumCulled = false; m.scale.setScalar(.01); m.ks = Math.min(1, .1 / ITEMS[i].r); m.position.y = ITEMS[i].r * m.ks * .75; A.hand.add(m); } }
     if (A.im) { const t = LU.uTime.value; A.im.visible = A.hold > .35; A.im.scale.setScalar(damp(A.im.scale.x, A.im.ks, 14, dt)); A.im.rotation.set(0, Math.PI, i === GG ? Math.sin(t * 9) * .14 : 0); } return i >= 0;
   }
   coins(x, y, z, n = 26) { this.fx.spark(x, y, z, n, Cc('#ffd24a', 3), 6, .13, 1.1); }

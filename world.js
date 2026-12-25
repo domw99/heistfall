@@ -213,7 +213,7 @@ export function stepWorld(S, dt) {
   if (S.over) return; S.t += dt; const { E, r, m } = S; setTilt(E, tilt(S.lvl, S.t), clamp(S.t / ROUND, 0, 1) * 1.5);
   if (S.t < 0) { for (const p of S.players) if (p.bot) stepPlayer(p, {}, E, dt); stepProps(S, dt); stepLoot(S, dt); return; }
   while (S.plan.length && S.t > S.plan[0][0]) {
-    const [, k] = S.plan.shift(); const up = m.chutes.map((h, i) => i).filter(i => !m.chutes[i].off); S.ambient = { k, t: 13, i: up[r() * up.length | 0] ?? 0 }; say(S, 'chaos', { c: k, i: S.ambient.i });
+    const up = m.chutes.map((h, i) => i).filter(i => !m.chutes[i].off); let [, k] = S.plan.shift(); if (k === 'hot' && !up.length) k = 'cash'; S.ambient = { k, t: 13, i: up[r() * up.length | 0] ?? 0 }; say(S, 'chaos', { c: k, i: S.ambient.i });
     if (k === 'geese') for (let i = 0; i < 9; i++) spawnLoot(S, ID.goose); if (k === 'cash') for (let i = 0; i < 34; i++) spawnLoot(S, r() < .2 ? ID.moneybag : ID.cash);
     if (k === 'quake') for (let i = 0; i < 6; i++) { const ok = rooms(S), c = cellPos(m, ok[r() * ok.length | 0]); fracture(S, c[0], c[1], c[2], 2.5 + r() * 2, .8 + r() * 3); }
   }
