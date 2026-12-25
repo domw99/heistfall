@@ -460,7 +460,7 @@ export class Arms {
     this.hand = new THREE.Group(); this.hand.position.set(0, -.03, -.07); this.side[0].palm.add(this.hand);
     aim(this.hand.quaternion, new THREE.Vector3(...HOLD.slice(3, 6)), new THREE.Vector3(...HOLD.slice(6)).negate()).invert(); this.hand.scale.setScalar(1 / 1.27); // in the carrying pose the item's axes match the camera's
     this.cur = new Float32Array(HN * 2); this.from = new Float32Array(HN * 2); this.to = new Float32Array(HN * 2);
-    this.pose = ''; this.mixT = 1; this.time = this.phase = this.cyc = this.vy = this.hold = 0; this.off = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.poseT = 0;
+    this.pose = ''; this.mixT = 1; this.time = this.phase = this.cyc = this.vy = this.hold = this.fl = 0; this.off = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.poseT = 0;
   }
   update(dt, s) {
     dt = min(dt, .05); const v = s.speed || 0, vy = s.vy || 0, pose = s.pose || 'ground'; this.time += dt; this.poseT += dt;
@@ -471,7 +471,7 @@ export class Arms {
     this.mixT = min(1, this.mixT + dt / ({ mantle: .09, dash: .06, stun: .08, climb: .12 }[pose] || .19)); const k = ease(this.mixT);
     for (let i = 0; i < o.length; i++) this.cur[i] = mix(this.from[i], o[i], k); if (this.mixT === 1) this.cur.set(o);
     // carrying overrides the right hand except where that hand is needed for the move
-    const h = s.holding && !['mantle', 'climb', 'hang', 'para', 'stun'].includes(pose) ? 1 : 0; this.hold += (h - this.hold) * min(1, dt * 12);
+    const h = s.holding && !['mantle', 'climb', 'hang', 'para', 'stun'].includes(pose) ? 1 : 0; this.hold += (h - this.hold) * min(1, dt * 12); this.fl = Math.max(0, this.fl - dt / .36);
     // springy lag: mouse movement drags the hands, changes of vertical speed throw them (jumps, landings)
     const jolt = clamp(vy - this.vy, -14, 14); this.vy = vy; const O = this.off, V = this.vel;
     V.y -= jolt * .055; const tx = -Math.tanh((s.swayX || 0) * 9) * .075, ty = Math.tanh((s.swayY || 0) * 9) * .055, n = Math.ceil(dt / .009), d = dt / n;
@@ -514,6 +514,7 @@ export class Arms {
     w.set(mix(c[k], HOLD[0] + bx, h), mix(c[k + 1], HOLD[1] + by, h), mix(c[k + 2], HOLD[2], h)); f.set(mix(c[k + 3], HOLD[3], h), mix(c[k + 4], HOLD[4], h), mix(c[k + 5], HOLD[5], h)); n.set(mix(c[k + 6], HOLD[6], h), mix(c[k + 7], HOLD[7], h), mix(c[k + 8], HOLD[8], h));
     const curl = mix(c[k + CURL], .3, h), spl = mix(c[k + SPLAY], .6, h);
     w.x += O.x; w.y += O.y + py; w.z += abs(O.x) * .2; w.z = min(w.z, -.09); f.x -= O.x * 2.2; f.y -= O.y * 2.2;
+    if (s > 0 && this.fl) { const p = 1 - this.fl, u = sin(min(1, p / .7) * PI), back = p < .15 ? 0 : 1; w.y += .24 * u; w.z -= .3 * u * back; w.x -= .1 * u; f.y += 1.1 * u * (p < .35 ? 1 : -.6); f.z -= u; } // throwing: up, over and out
     n.negate(); aim(a.palm.quaternion, f, n); a.palm.position.copy(w);
     // two-bone arm from a shoulder below and behind the eye; the shoulder follows when the reach is too long
     sh.set(s * (.2 + .24 * ease((w.y + .12) / .3)), -.27, .1); const d = f.subVectors(w, sh); let L = d.length(); const R = LU + LF - .012; if (L > R) { sh.addScaledVector(d, (L - R) / L); L = R; } d.subVectors(w, sh).normalize();
