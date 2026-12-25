@@ -168,12 +168,12 @@ const say = (p, k, v = 1) => p.fx.push([k, v]);
 
 // The one movement function, shared by the local player and the bots.
 // inp: mx (right), mz (forward), jump/dash/hook/use = pressed this frame, hold/crouch/hookHold = held
-// about to clip a pillar or a door frame with a shoulder: the angle to bend the run by, 0 if the way is clear or there is no room beside it
+// about to run into a pillar, a door frame or a statue: the angle to bend the run by to pass beside it, 0 if the way is clear or there is no room
 function glance(E, p, wx, wz) {
-  const l = Math.hypot(wx, wz) || 1, dx = wx / l, dz = wz / l, s = E.s, c = E.c, at = (o, max) => wcast(E, p.x - s * 1.45 - dz * o, p.y + c * 1.45, p.z + dx * o, dx, 0, dz, max), w = R + .05;
-  const a = at(-w, 2.8), b = at(w, 2.8); if (a && b) return 0; const m = a || b ? null : at(0, 2.8), h = a || b || m; if (!h || h.inside || dx * h.wx + dz * h.wz > -.6) return 0;
-  const k = a ? 1 : b ? -1 : (h.b.x - p.x) * -dz + (h.b.z - p.z) * dx > 0 ? -1 : 1, o = k * (w + .36); if (at(o, h.t + .5)) return 0;
-  const f = wcast(E, p.x - s - dz * o + dx * .5, p.y + c, p.z + dx * o + dz * .5, 0, -1, 0, 1.7); return f ? k * clamp(1.5 - h.t * .45, .35, 1.1) : 0; // never off a ledge
+  const l = Math.hypot(wx, wz) || 1, dx = wx / l, dz = wz / l, s = E.s, c = E.c, w = R + .05, at = (o, max) => wcast(E, p.x - s * 1.37 - dz * o, p.y + c * 1.37, p.z + dx * o, dx, 0, dz, max);
+  const a = at(-w, 2.8), b = at(w, 2.8), h = a && b ? (a.t < b.t ? a : b) : a || b || at(0, 2.8); if (!h || h.inside || dx * h.wx + dz * h.wz > -.6) return 0;
+  const lat = (h.b.x - p.x) * -dz + (h.b.z - p.z) * dx, half = Math.abs(dz) * h.b.hx + Math.abs(dx) * h.b.hz, k = lat > 0 ? -1 : 1, o = lat + k * (half + R + .08); if (Math.abs(o) > 1.25 || at(o, h.t + .6) || at(o + k * .3, h.t + .6)) return 0;
+  return wcast(E, p.x - s - dz * o + dx * .5, p.y + c, p.z + dx * o + dz * .5, 0, -1, 0, 1.7) ? Math.sign(o) * clamp(Math.atan2(Math.abs(o), Math.max(.25, h.t - R)) * 1.25, .2, 1.15) : 0; // never off a ledge
 }
 export function stepPlayer(p, inp, E, dt) {
   const { c, s } = E, x = p.x, y = p.y, z = p.z, vx = p.vx, vy = p.vy, vz = p.vz, was = p.man; move(p, inp, E, dt);
