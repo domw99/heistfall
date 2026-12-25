@@ -8,6 +8,7 @@ const Q = Math.PI / 2, rnd = (a = 1, b = 0) => b + Math.random() * (a - b), LOOK
   site: { metal: '#ffc21a', glow: '#fff2c0', rug: ['#2f6f9a', '#dfe8ee'], flags: ['#ff5a2a', '#ffffff'], duct: '#c4ccd2', pipes: ['#e04a2a', '#2f86c8'] },
   casino: { metal: '#ffc23a', glow: '#ff9ae0', rug: ['#3a1470', '#ffc23a'], flags: ['#ff4fa0', '#38d8ff'], duct: '#6a3a8a', pipes: ['#e0359a', '#ffc23a'] },
   zoo: { metal: '#c98a3a', glow: '#fff0b8', rug: ['#e8783a', '#ffe9a8'], flags: ['#ff7a3a', '#3fb8e0', '#ffd23a'], duct: '#a8b89a', pipes: ['#4aa85a', '#c98a3a'] },
+  toys: { metal: '#e8b84a', glow: '#fff0c0', rug: ['#c8283c', '#fff4e4'], flags: ['#e5344a', '#3aa85a', '#ffd23a', '#fff8ee'], duct: '#9fd0d8', pipes: ['#e5344a', '#3aa85a'] },
 };
 const paper = (n, c) => Array.from({ length: n }, () => box(.21, .006, .3, c[rnd(c.length) | 0], rnd(.8, -.8), rnd(.012, .004), rnd(.8, -.8), { flat: true, ry: rnd(6), r: .9 }));
 const goose = [cyl(.27, .27, .05, '#6b3f22', 0, 0, .025, { rx: Q, r: .5 }), cyl(.22, .22, .02, '#a86a38', 0, 0, .055, { rx: Q }), cyl(.07, .1, .34, '#f4f1ea', 0, .05, .16, { rx: 1.05 }), ball(.12, '#fbf9f4', 0, .16, .33), cyl(.018, .06, .17, '#ff9a2a', 0, .13, .47, { rx: Q }), ball(.02, '#16121c', .075, .2, .41, { r: .2 }), ball(.02, '#16121c', -.075, .2, .41, { r: .2 }), box(.2, .06, .015, '#e0b84a', 0, -.2, .07, { m: .8, r: .3 })];

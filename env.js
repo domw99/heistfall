@@ -67,9 +67,10 @@ export function buildEnv(scene, renderer, time, tower) {
   const rm = new THREE.InstancedMesh(unit, new THREE.MeshStandardMaterial({ color: '#8a8d90', roughness: .7, metalness: .3 }), roof.length); roof.forEach((b, i) => rm.setMatrixAt(i, M.compose(V.set(b[0], b[1], b[2]), Q, S.set(b[3], b[4], b[5])))); rm.frustumCulled = false; g.add(rm);
   // ---- streets
   const gm = new THREE.MeshStandardMaterial({ roughness: .95 }); gm.onBeforeCompile = q => {
-    q.uniforms.o = { value: new THREE.Vector2(cx, cz) }; q.uniforms.ni = { value: T.night }; q.uniforms.lc = { value: C(T.lamp) };
+    q.uniforms.o = { value: new THREE.Vector2(cx, cz) }; q.uniforms.lot = { value: new THREE.Vector2(tower.X / 2 + .7, tower.Z / 2 + .7) }; q.uniforms.ni = { value: T.night }; q.uniforms.lc = { value: C(T.lamp) };
     q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=(modelMatrix*vec4(position,1.)).xz;');
-    q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vG;uniform vec2 o;uniform float ni;uniform vec3 lc;${NOISE}`).replace('#include <color_fragment>', `vec2 q=vG-o+26.;vec2 b=mod(q,52.)-26.;vec2 a=abs(b);float road=step(20.,max(a.x,a.y));float walk=step(17.6,max(a.x,a.y))*(1.-road);
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vG;uniform vec2 o,lot;uniform float ni;uniform vec3 lc;${NOISE}`).replace('#include <color_fragment>', `if(all(lessThan(abs(vG-o),lot)))discard; // no street under the building: it sways, and the paving came up through the lobby floor
+      vec2 q=vG-o+26.;vec2 b=mod(q,52.)-26.;vec2 a=abs(b);float road=step(20.,max(a.x,a.y));float walk=step(17.6,max(a.x,a.y))*(1.-road);
       vec3 col=mix(vec3(.3,.31,.3),vec3(.17,.33,.12),step(.55,vn(floor(q/52.)*7.3)));
       // squares: checked stone paving, a ring of darker slabs round a planted middle; it blurs to a flat colour far away
       {float px=max(fwidth(vG.x),fwidth(vG.y)),pn=1.-smoothstep(.15,.7,px);vec2 pt=b/1.6,pc=floor(pt),pf=fract(pt);float ck=mod(pc.x+pc.y,2.),jt=max(step(pf.x,.05),step(pf.y,.05)),rg=max(a.x,a.y);vec3 pv=vec3(.36,.345,.32)*(1.+pn*(.16*ck-.08+.16*(h2(pc)-.5)))*(1.-.4*jt*pn);pv=mix(pv,vec3(.24,.17,.14)*(1.+pn*.25*(h2(pc+3.)-.5)),step(11.2,rg)*step(rg,12.8));
