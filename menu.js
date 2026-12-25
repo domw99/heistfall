@@ -1,7 +1,8 @@
-// The main menu is a condemned lift. The car itself is 3D and hangs in front of the camera; the button panel and the poster are ordinary HTML fixed to its walls.
+// The main menu is a condemned lift, and you can ride it: every stop is somewhere else (floors.js). The car itself is 3D and hangs in front of the camera; the button panel and the poster are ordinary HTML fixed to its walls.
 import * as THREE from 'three';
 import { box, cyl, ball, ringg, merge, kitMaterial } from './kit.js';
 import { play } from './audio.js';
+import { FLOORS, makeFloor } from './floors.js';
 
 const $ = i => document.getElementById(i), D = 4.4, HH = Math.tan(29 * Math.PI / 180) * D, rnd = (a, b = 0) => b + Math.random() * (a - b), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const IDLE = ['Floor 13. Probably.', 'Max load: 8 thieves or 1 toilet', 'Last inspected: never', 'The Landlord takes the stairs', 'Going down? Eventually.', 'Thank you for not leaning', 'Cable: mostly attached'];
@@ -13,8 +14,8 @@ function lit(g, lx, ly, lz) { const p = g.attributes.position, n = g.attributes.
 
 export class Lift {
   constructor(view, o) {
-    Object.assign(this, { view, o, t: 0, shut: 1, vx: 0, sway: 0, mx: 0, my: 0, press: 0, drop: 0, dark: 0, jolt: 0, sayT: 0, idle: 0, was: null, armed: false });
-    this.g = new THREE.Group(); view.cam.add(this.g); view.heroIn = this.g;
+    Object.assign(this, { view, o, t: 0, shut: 1, vx: 0, sway: 0, mx: 0, my: 0, press: 0, drop: 0, dark: 0, jolt: 0, sayT: 0, idle: 0, was: null, armed: false, at: 0, to: null, rt: 0, wait: 6, rides: 0 });
+    this.g = new THREE.Group(); view.cam.add(this.g);
     this.mat = kitMaterial.clone(); this.mat.onBeforeCompile = kitMaterial.onBeforeCompile; this.mat.fog = false; // its own copy, so the bulb can flicker
     this.glow = new THREE.Mesh(new THREE.SphereGeometry(.085, 16, 12), new THREE.MeshBasicMaterial({ fog: false })); this.bulb = new THREE.Group(); this.bulb.add(this.glow, new THREE.Mesh(merge([cyl(.012, .012, 1.2, '#1c1524', 0, .72, 0), cyl(.05, .06, .13, '#d9a03a', 0, .13, 0)]), this.mat)); this.g.add(this.bulb);
     addEventListener('pointermove', e => { this.mx = e.clientX / innerWidth * 2 - 1; this.my = e.clientY / innerHeight * 2 - 1; });
@@ -22,6 +23,10 @@ export class Lift {
     const m = $('menu0'), over = e => { const b = e.target.closest?.('button,input'); if (!b || b === this.on) return; this.on = b; const s = SAY[b.id]; if (s) this.say(s, 4); if (b.tagName === 'BUTTON' && !b.disabled) { play('tick', .5); this.sway += rnd(.012, -.012); } };
     m.addEventListener('pointerover', over); m.addEventListener('focusin', over); m.addEventListener('pointerout', () => this.on = null);
     m.addEventListener('pointerdown', e => { if (e.target.closest('button')) this.knock(.35); });
+    $('rideU').onclick = () => this.ride(-1, true); $('rideD').onclick = () => this.ride(1, true);
+    m.addEventListener('wheel', e => { if (!e.target.closest('#skins,.poster') && Math.abs(e.deltaY) > 5) this.ride(Math.sign(e.deltaY), true); }, { passive: true });
+    addEventListener('keydown', e => { const d = { ArrowUp: -1, ArrowDown: 1 }[e.code]; if (d && !this.was && e.target.tagName !== 'INPUT' && $('pause').hidden) { e.preventDefault(); this.ride(d, true); } });
+    let y0 = null; m.addEventListener('pointerdown', e => { y0 = e.target.closest('button,input,.panel,.poster') ? null : e.clientY; }); m.addEventListener('pointerup', e => { if (y0 === null) return; const d = y0 - e.clientY; y0 = null; if (Math.abs(d) > 40) this.ride(Math.sign(d), true); else if (this.room && this.shut < .3) { this.wait = Math.max(this.wait, 5); this.room.poke(); play(this.room.hit, .7); this.sway += rnd(.03, -.03); } });
     $('nope').onclick = () => this.nope(); $('howto').onclick = () => this.flip(); $('howback').onclick = () => { this.flip(); $('howto').focus(); };
     this.say(IDLE[0], 5);
   }
@@ -29,6 +34,12 @@ export class Lift {
   say(s, t = 3) { $('led').textContent = s; this.sayT = t; }
   knock(v) { this.jolt = Math.max(this.jolt, v); play(v > .5 ? 'thud' : 'thump', v); if (!this.calm) { const p = $('panel'); p.classList.remove('knock'); void p.offsetWidth; p.classList.add('knock'); } }
   flip() { const p = $('poster'), on = p.classList.toggle('flip'); p.children[0].inert = on; p.children[1].inert = !on; $('howto').setAttribute('aria-expanded', on); play('throw', .5); if (on) $('howback').focus({ preventScroll: true }); }
+  // doors shut, the counter rolls, ding, somewhere else
+  ride(d, mine) { if (this.to !== null || this.busy) return; this.to = (this.at + d + FLOORS.length) % FLOORS.length; this.dir = d; this.rt = 0; this.loud = mine ? 1 : .3; this.rides++; play('lift', .6 * this.loud); }
+  arrive() {
+    this.room?.free(); this.at = this.to; this.to = null; this.wait = 9; const d = this.door; this.room = makeFloor(this.at, d.dw * 2, d.h, this.mat); if (this.room) { this.room.g.position.set(d.mid, d.y - d.h / 2, d.z - .06); this.g.add(this.room.g); }
+    play('bell', .5 * this.loud); this.jolt = Math.max(this.jolt, .45); this.say(FLOORS[this.at].say, 7);
+  }
   go() { this.armed = true; this.knock(.8); }
   // something comes off the wall and drops out of the picture
   fall(e, dx = rnd(120, -120)) { if (!e || e.dataset.gone) return; e.dataset.gone = 1; if (this.calm) { e.style.opacity = 0; return; } e.animate([{ transform: getComputedStyle(e).transform }, { transform: `translate(${dx * .3}px,-40px) rotate(${dx * .3}deg)`, offset: .18, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: `translate(${dx}px,${innerHeight * 1.2}px) rotate(${dx * 4}deg)` }], { duration: 1100, fill: 'forwards' }); setTimeout(() => play('thud', .5), 1000); }
@@ -36,7 +47,7 @@ export class Lift {
     const n = this.press++, b = $('nope'); if (n > 3) return; this.say(OOPS[n], 5); this.knock(.7);
     if (n === 0) { this.dark = .7; play('crack', .7); this.fall(document.querySelector('.screw')); $('panel').classList.add('loose'); }
     if (n === 1) { this.dark = 1.5; play('creak'); play('alarm', .5); this.fall(document.querySelector('#menu0 h1 i:last-child'), 90); }
-    if (n === 2) { play('whistle', .8); this.drop = 1.7; for (const i of document.querySelectorAll('#menu0 h1 i')) setTimeout(() => this.fall(i), rnd(900)); document.querySelector('#poster').classList.add('loose'); }
+    if (n === 2) { play('whistle', .8); this.drop = 1.7; this.to = null; this.ride(1 + (Math.random() * (FLOORS.length - 1) | 0), true); for (const i of document.querySelectorAll('#menu0 h1 i')) setTimeout(() => this.fall(i), rnd(900)); document.querySelector('#poster').classList.add('loose'); }
     if (n === 3) { play('honk'); play('pop'); this.fall(b.firstElementChild, -160); b.setAttribute('aria-disabled', true); setTimeout(() => this.repair(), 6000); }
   }
   repair() { this.press = 0; $('nope').removeAttribute('aria-disabled'); for (const e of document.querySelectorAll('#menu0 [data-gone]')) { delete e.dataset.gone; e.getAnimations().forEach(a => a.cancel()); e.style.opacity = ''; } for (const i of ['panel', 'poster']) $(i).classList.remove('loose'); this.say('Repaired. Budget: $0', 4); play('pup', .4); }
@@ -63,9 +74,8 @@ export class Lift {
     this.mesh?.geometry.dispose(); this.dl?.geometry.dispose(); for (const m of [this.mesh, this.dl, this.dr]) m && this.g.remove(m);
     const lx = mid + w * .1, ly = ce - .5, lz = -2.6, mk = g => { const m = new THREE.Mesh(g, this.mat); m.frustumCulled = false; this.g.add(m); return m; }; this.mesh = mk(lit(merge(P), lx, ly, lz));
     const dw = (w - jamb * 2) / 2, dh = top - fl, d = [box(dw, dh, .07, '#1f8c8f', 0, 0, 0, { b: .02, r: .5 }), box(dw * .8, dh * .27, .05, '#2aa7a4', 0, -dh * .3, .04, { b: .02, r: .5 }), box(dw * .8, .05, .05, brass, 0, -dh * .1, .05, { b: .01, r: .4 }), box(.05, dh, .1, brass, dw / 2 - .025, 0, .02, { b: .01, r: .4 }), box(.05, dh, .1, brass, -dw / 2 + .025, 0, .02, { b: .01, r: .4 }), ringg(Math.min(dw * .3, dh * .16), .035, brass, 0, dh * .2, .05), cyl(Math.min(dw * .3, dh * .16), Math.min(dw * .3, dh * .16), .04, '#ffe6a3', 0, dh * .2, .03, { rx: Math.PI / 2, e: .5, r: .2 })];
-    const dg = lit(merge(d), 0, dh * .5, 2); this.dl = mk(dg); this.dr = mk(dg); this.door = { mid, dw, y: (top + fl) / 2, z: z - .14 };
+    const dg = lit(merge(d), 0, dh * .5, 2); this.dl = mk(dg); this.dr = mk(dg); this.pane?.geometry.dispose(); const pr = Math.min(dw * .3, dh * .16) * .97; this.pane ??= new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ fog: false })); this.pane.geometry = new THREE.CircleGeometry(pr, 32); this.pane.position.set(0, dh * .2, .056); this.pane2 = this.pane.clone(); this.dl.add(this.pane); this.dr.add(this.pane2); this.door = { mid, dw, y: (top + fl) / 2, z: z - .14, h: dh }; if (this.room) { const i = this.at; this.to = i; this.loud = 0; this.arrive(); }
     this.bulb.position.set(tall ? xr - w * .12 : xr - (low ? .5 : .42), ce - (tall || low ? 0 : .05), tall || low ? -3.4 : -3.1); this.bulb.children[1].position.y = -.95; this.glow.position.y = -.95; this.bulb.visible = !low && !tall;
-    const hz = tall || low ? -3.7 : -3.35, hs = Math.min(1.12, (top - fl) * .66 / 1.8); this.hero = { x: (tall ? xl + w * .3 : xl + w * .27) * (-hz / D), y: fl, z: hz, s: hs }; // stands to the left of the doors, so the falling tower shows on the right
   }
   // a clear view of the tower through the doors: no neighbour in the way, or in the lift
   aim(S) {
@@ -75,20 +85,23 @@ export class Lift {
   }
   // before each picture
   update(dt, playing, busy) {
-    if (this.was === false && playing && this.armed) this.doors(); if (this.was && !playing) this.shut = 1; this.was = playing; if (playing) this.armed = false; this.g.visible = !playing; if (playing) return;
+    if (this.was === false && playing && this.armed) this.doors(); if (this.was && !playing) this.shut = 1; this.was = playing; if (playing) this.armed = false; this.g.visible = !playing; if (playing) { this.view.indoors = false; return; }
     const key = `${innerWidth},${innerHeight}`; if (key !== this.key) { this.key = key; this.build(); }
     if (this.S !== this.view.S) this.aim(this.S = this.view.S);
     const { calm, view, door: d } = this; this.t += dt; const t = this.t; if (!busy) this.armed = false;
-    const want = busy ? 1 : 0, old = this.shut; this.shut = want ? Math.min(1, this.shut + dt * 4.5) : Math.max(0, this.shut - dt * 1.5); if (want && old < 1 && this.shut === 1) { play('thud', .8); this.jolt = .8; } const e = this.shut * this.shut * (3 - 2 * this.shut);
+    this.busy = busy; const riding = this.to !== null; if (!busy && !riding && !calm && !this.on && document.activeElement?.tagName !== 'INPUT' && $('pause').hidden && !this.press && (this.wait -= dt) <= 0) this.ride(1);
+    const want = busy || riding ? 1 : 0, old = this.shut; this.shut = want ? Math.min(1, this.shut + dt * 4.5) : Math.max(0, this.shut - dt * 1.5); if (want && old < 1 && this.shut === 1) { play('thud', riding && !busy ? .5 * this.loud : .8); this.jolt = riding && !busy ? .5 : .8; }
+    if (riding && this.shut === 1) { this.rt += dt; const T = calm ? .3 : this.drop > 0 || this.dropped ? 1.7 : 1.25, a = +FLOORS[this.at].n, b = +FLOORS[this.to].n, q = Math.min(1, this.rt / T); $('led').textContent = `${b > a ? '▲' : '▼'} ${Math.round(a + (b - a) * q * q * (3 - 2 * q))}`; this.sayT = 1; if (q === 1 && !(this.drop > 0)) { this.arrive(); if (this.dropped) { this.dropped = 0; this.say('New record: that many floors', 5); } } } const e = this.shut * this.shut * (3 - 2 * this.shut);
     this.dl.position.set(d.mid - d.dw / 2 - (1 - e) * d.dw * 1.02, d.y, d.z); this.dr.position.set(d.mid + d.dw / 2 + (1 - e) * d.dw * 1.02, d.y, d.z);
     if ((this.sayT -= dt) <= 0) this.say(IDLE[this.idle = (this.idle + 1 + (Math.random() * (IDLE.length - 1) | 0)) % IDLE.length], 5);
-    let fly = 0; if (this.drop > 0) { const was = this.drop; this.drop -= dt; view.shake(.35); view.c.sp = calm ? 0 : .8; fly = calm ? 0 : Math.sin(Math.min(1, (1.7 - this.drop) / 1.5) * Math.PI) * .55; if (was > .2 && this.drop <= .2) { this.knock(1); play('collapse', .9); view.shake(1); this.dark = .6; this.say('New record: 4 floors', 5); } }
-    this.jolt = Math.max(0, this.jolt - dt * 2.4); this.dark = Math.max(0, this.dark - dt); const j = calm ? 0 : this.jolt ** 2 + (this.drop > 0 ? .25 : 0) + (busy ? .035 : 0);
+    if (this.drop > 0) { const was = this.drop; this.drop -= dt; view.shake(.35); view.c.sp = calm ? 0 : .8; if (was > .2 && this.drop <= .2) { this.knock(1); play('collapse', .9); view.shake(1); this.dark = .6; this.dropped = 1; } }
+    this.jolt = Math.max(0, this.jolt - dt * 2.4); this.dark = Math.max(0, this.dark - dt); const j = calm ? 0 : this.jolt ** 2 + (this.drop > 0 ? .25 : 0) + (busy || riding && this.shut === 1 ? .035 : 0);
     this.vx += (-this.sway * 26 - this.vx * 1.5) * dt; this.sway += this.vx * dt; const k = calm ? 0 : 1; this.px = ease(this.px || 0, this.mx * k, 4, dt); this.py = ease(this.py || 0, this.my * k, 4, dt);
     this.g.position.set(-this.px * .05, this.py * .03 + Math.sin(t * 61) * j * .05, 0); this.g.rotation.z = k * (Math.sin(t * .7) * .004 + this.sway) + Math.sin(t * 47) * j * .012;
     this.bulb.rotation.z = k * (Math.sin(t * 1.7) * .13 + this.sway * 6) + Math.sin(t * 19) * j * .3; const L = this.dark > 0 ? (Math.sin(t * 53) * Math.sin(t * 31) > .15 && !calm ? .8 : .12) : k && Math.sin(t * .9) > .993 ? .55 : 1; this.mat.color.setScalar(.25 + .75 * L); this.glow.material.color.setRGB(2 * L + .1, 1.05 * L + .08, .16 * L + .05);
     const c = $('card').style, sig = `${(-this.px * 9).toFixed(1)}px,${(-this.py * 6 + Math.sin(t * 61) * j * 9).toFixed(1)}px`; if (sig !== this.sig) { this.sig = sig; c.translate = sig.replace(',', ' '); }
-    if (view.he) { const h = this.hero; view.he.root.position.set(h.x, h.y + fly, h.z); view.he.root.rotation.z = fly * .5; view.he.k = h.s; view.he.pose = fly > .05 ? 'air' : busy ? 'ground' : ''; }
+    { const go = riding && this.shut === 1 && !calm, f = go ? Math.max(0, Math.sin(this.rt * (9 + 14 * Math.sin(Math.min(1, this.rt / 1.25) * Math.PI)) * .9)) ** 3 : .55; this.pane.material.color.setRGB(.1 + f * 1.3, .07 + f * .95, .08 + f * .45); }
+    view.indoors = !!this.room || this.shut > 0; if (view.indoors) for (const w of view.words || []) w.visible = false; this.room?.tick(Math.min(dt, .05), t, this.px, this.py);
   }
   // the ride itself: the doors are shut in front of you, the car drops, ding, they open on the round
   doors() { const d = $('doors'); d.className = 'shut'; play('stomp', .8); clearTimeout(this.dt); this.dt = setTimeout(() => { d.className = 'open'; play('bell'); this.dt = setTimeout(() => d.className = '', 900); }, this.calm ? 150 : 650); }
