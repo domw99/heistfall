@@ -302,7 +302,7 @@ export class Character {
       this.arm[i][0].rotation.set(c[a], q * c[a + 2], q * c[a + 1]); const up = ease((c[a] - 1.7) / 1.1); this.arm[i][0].position.y = D.shy + up * D.reach * .22; this.arm[i][0].scale.y = 1 + up * D.reach; // short arms stretch to clear a big head
        this.arm[i][1].rotation.x = c[a + 3];
       this.leg[i][0].rotation.set(c[l], 0, q * c[l + 1]); this.leg[i][1].rotation.x = c[l + 2]; }
-    if (this.skirt) this.drape(c);
+    if (this.skirt && (this.dr = (this.dr ?? 1) + dt) > .009) { this.dr = 0; this.drape(c); } // at 240 fps every other frame or so is plenty
     const wide = pose === 'stun' ? 1.28 : pose === 'air' && vy < -9 ? 1.25 : pose === 'dash' ? .7 : 1; this.eye += (wide - this.eye) * min(1, dt * 14);
     const bl = (t * .29) % 1; this.eyes.scale.set(1, this.eye * (bl < .035 && pose !== 'stun' ? .12 + .88 * abs(bl / .0175 - 1) : 1), 1);
     if (this.tail) { const cape = this.parts.cape, want = cape ? clamp(.06 + v * .085 + max(0, -vy) * .07, 0, 1.5) : clamp(v * .035 + vy * -.05, -.6, .9); this.lag += (want - this.lag) * min(1, dt * 8);

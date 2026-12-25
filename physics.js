@@ -142,7 +142,7 @@ export const POSES = ['ground', 'air', 'slide', 'wallrun', 'climb', 'mantle', 'h
 export const newPlayer = (id, n, skin, bot = false) => ({
   id, n, skin, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, on: 0, gx: 0, gy: 1, gz: 0, coy: 0, buf: 0, run: 0, slide: 0, low: 0, air: 0,
   wall: 0, wx: 0, wz: 0, wt: 0, lwx: 0, lwz: 0, lwt: 0, wc: 0, climb: 0, climbed: 0, man: null, mcd: 0, zip: null, zcd: 0, hk: null, hcd: 0, dash: 0, dcd: 0, dbl: 0, stun: 0, inv: 0, roll: 0, trip: 0, ox: 0, oy: 0, oz: 0, lvy: 0, cr: 0,
-  st: [], bank: 0, out: 0, np: 0, pu: '', pt: 0, fuse: 0, tick: 0, pose: 'ground', side: 0, flow: 0, nem: null, brk: [], fx: [], s: { bonks: 0, bonked: 0, items: 0, best: 0, drops: 0, wall: 0, smash: 0 },
+  st: [], bank: 0, out: 0, np: 0, pu: '', pt: 0, fuse: 0, tick: 0, pose: 'ground', side: 0, flow: 0, nem: null, brk: [], fx: [], s: { bonks: 0, bonked: 0, items: 0, best: 0, drops: 0, wall: 0, smash: 0, eggs: 0, even: 0 },
 });
 export const weight = p => p.st.reduce((a, i) => a + ITEMS[i].w, 0);
 export const value = p => p.st.reduce((a, i) => a + ITEMS[i].v, 0);

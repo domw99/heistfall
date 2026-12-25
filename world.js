@@ -28,7 +28,7 @@ export const golden = S => S.players.find(p => !p.out && p.st.includes(GG)) || S
 function stepGoose(S, dt) {
   const q = golden(S); S.gg ??= 16; if (S.boss?.got.includes(GG)) return;
   if (!q) { if (S.ggUp) { S.ggUp = 0; S.gg = S.t + 12; } if (S.t > S.gg && S.t < ROUND - 20) { const l = spawnLoot(S, GG); S.ggUp = 1; S.egg = 2.5; say(S, 'golden', { x: r1(l.x), y: r1(l.y), z: r1(l.z) }); } return; }
-  if (q.st && q.stun <= 0 && (S.egg -= dt) <= 0) { S.egg = 2.5; const v = Math.round(EGG * (S.tw === 'gold' ? 2 : 1) * (q.bot ? 1 - .55 * S.ease : 1)); q.bank += v; say(S, 'egg', { id: q.id, v }); }
+  if (q.st && q.stun <= 0 && (S.egg -= dt) <= 0) { S.egg = 2.5; const v = Math.round(EGG * (S.tw === 'gold' ? 2 : 1) * (q.bot ? 1 - .55 * S.ease : 1)); q.bank += v; q.s.eggs++; say(S, 'egg', { id: q.id, v }); }
 }
 export const jackpot = S => S.ambient?.k === 'hot' ? S.m.chutes[S.ambient.i] : null; // one chute pays double for a while
 const rooms = S => S.ok || S.m.solid; // still standing
@@ -99,7 +99,7 @@ export function knock(S, p, vx, vy, vz, why, by, frac = .5) { // world velocity
   if (p.inv > 0 || p.stun > 0 || p.out) return false;
   if (p.pu === 'wrap') { p.pu = ''; p.pt = 0; p.inv = 1; say(S, 'pop', { id: p.id }); return false; }
   vx = clamp(vx, -30, 30); vy = clamp(vy, -30, 30); vz = clamp(vz, -30, 30); const n = Math.ceil(p.st.length * (S.tw === 'butter' ? 1 : frac)); Object.assign(p, { vx, vy, vz, stun: .85, inv: 2.2, dash: 0, np: 1, man: null, zip: null, hk: null, wall: 0, slide: 0, run: 0 }); p.s.bonked++; if (by) { by.s.bonks++; if (by.nem !== p.id) p.nem = by.id; }
-  say(S, 'hit', { id: p.id, by: by?.id, why, vx: r1(vx), vy: r1(vy), vz: r1(vz), n }); spill(S, p, n); if (by && by.nem === p.id) { by.nem = null; by.bank += PAYBACK; say(S, 'revenge', { id: by.id, on: p.id, v: PAYBACK }); } return true;
+  say(S, 'hit', { id: p.id, by: by?.id, why, vx: r1(vx), vy: r1(vy), vz: r1(vz), n }); spill(S, p, n); if (by && by.nem === p.id) { by.nem = null; by.bank += PAYBACK; by.s.even++; say(S, 'revenge', { id: by.id, on: p.id, v: PAYBACK }); } return true;
 }
 function boom(S, x, y, z, by) {
   say(S, 'boom', { x: r1(x), y: r1(y), z: r1(z) });
@@ -259,7 +259,7 @@ export function stepWorld(S, dt) {
 function finish(S) {
   S.over = 1; for (const p of S.players) if (!p.out) { p.lost = value(p) + Math.round(p.bank / 2); p.bank = Math.round(p.bank / 2); p.splat = 1; } else p.splat = 0;
   const aw = [], give = (t, f, min) => { const p = [...S.players].sort((a, b) => f(b) - f(a))[0]; if (p && f(p) >= min && !aw.some(a => a.id === p.id)) aw.push({ id: p.id, t }); };
-  give('Biggest single haul', p => p.s.best, 12000); give('Human wrecking ball', p => p.s.smash, 6); give('Tackle champion', p => p.s.bonks, 2); give('Never touched the floor', p => p.s.wall, 5); give('Professional victim', p => p.s.bonked, 3); give('Butterfingers', p => p.s.drops, 4); give('Pancake of the match', p => p.splat ? p.lost : 0, 1);
+  give('Goose parent of the year', p => p.s.eggs, 3); give('Holds a grudge', p => p.s.even, 2); give('Biggest single haul', p => p.s.best, 12000); give('Human wrecking ball', p => p.s.smash, 6); give('Tackle champion', p => p.s.bonks, 2); give('Never touched the floor', p => p.s.wall, 5); give('Professional victim', p => p.s.bonked, 3); give('Butterfingers', p => p.s.drops, 4); give('Pancake of the match', p => p.splat ? p.lost : 0, 1);
   say(S, 'over', { aw, crash: 1, r: [...S.players].sort((a, b) => b.bank - a.bank).map(p => ({ id: p.id, v: p.bank, splat: p.splat, items: p.s.items })) });
 }
 
