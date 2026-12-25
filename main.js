@@ -291,5 +291,5 @@ let pi = 0; const paint = () => { if (pi >= SKINS.length) { if (!TOUCH) idle(); 
 if (!prof.nick) { const w = s => (s = s.split(' '), s[Math.random() * s.length | 0]); prof.nick = w('Sneaky Greasy Shifty Dodgy Posh Angry Tiny Sleepy Fancy Sticky Wobbly Soggy') + ' ' + w('Pickle Badger Waffle Goose Noodle Ferret Crumpet Turnip Pigeon Muffin Otter Haggis'); store.set('prof', prof); } $('name').placeholder = prof.nick; $('name').value = prof.name; if (SKINS[prof.skin]?.l > lvlOf(prof.xp)) prof.skin = 0; drawLevel(); attract(); setTimeout(paint, 700);
 EMOTES.forEach((e, i) => { const b = el('button', '', e); b.type = 'button'; b.setAttribute('aria-label', 'Emote ' + (i + 1)); b.onclick = () => sendEmote(i); $('emotes').append(b); });
 const code = new URLSearchParams(location.search).get('r'); if (code) { $('code').value = code.slice(0, 4).toUpperCase(); invite($('code').value); state(`You are invited to room ${$('code').value}.`); }
-window.__t = { get S() { return S; }, get me() { return me; }, view, net, key, hit, look, opt, startHost, begin: (l, seed) => { startHost(l); }, tick };
+window.__t = { lift, get S() { return S; }, get me() { return me; }, view, net, key, hit, look, opt, startHost, begin: (l, seed) => { startHost(l); }, tick };
 setSens(opt.sens); $('fps').hidden = !opt.fps;

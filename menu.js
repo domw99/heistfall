@@ -12,9 +12,11 @@ const OOPS = ['You had one job', 'Stop that', 'Uh oh', 'It came off. That is on 
 // light is painted on: everything gets darker away from the bulb
 function lit(g, lx, ly, lz) { const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color; for (let i = 0; i < p.count; i++) { const x = lx - p.getX(i), y = ly - p.getY(i), z = lz - p.getZ(i), d = Math.hypot(x, y, z), f = Math.max(0, (x * n.getX(i) + y * n.getY(i) + z * n.getZ(i)) / d), k = .3 + (.3 + f) * 1.5 / (1 + d * d * .16); c.setXYZ(i, c.getX(i) * k, c.getY(i) * k * .93, c.getZ(i) * k * .8); } return g; }
 
+const REG = FLOORS.map((f, i) => i).filter(i => !FLOORS[i].secret), SECRET = FLOORS.map((f, i) => i).filter(i => FLOORS[i].secret); let found = []; try { found = JSON.parse(localStorage['timber.floors'] || '[]').filter(n => FLOORS.some(f => f.n === n && f.secret)); } catch { }
+
 export class Lift {
   constructor(view, o) {
-    Object.assign(this, { view, o, t: 0, shut: 1, vx: 0, sway: 0, mx: 0, my: 0, press: 0, drop: 0, dark: 0, jolt: 0, sayT: 0, idle: 0, was: null, armed: false, at: 0, to: null, rt: 0, wait: 6, rides: 0 });
+    Object.assign(this, { view, o, t: 0, shut: 1, vx: 0, sway: 0, mx: 0, my: 0, press: 0, drop: 0, dark: 0, jolt: 0, sayT: 0, idle: 0, was: null, armed: false, at: 0, reg: 0, to: null, rt: 0, wait: 6, rides: 0 });
     this.g = new THREE.Group(); view.cam.add(this.g);
     this.mat = kitMaterial.clone(); this.mat.onBeforeCompile = kitMaterial.onBeforeCompile; this.mat.fog = false; // its own copy, so the bulb can flicker
     this.glow = new THREE.Mesh(new THREE.SphereGeometry(.085, 16, 12), new THREE.MeshBasicMaterial({ fog: false })); this.bulb = new THREE.Group(); this.bulb.add(this.glow, new THREE.Mesh(merge([cyl(.012, .012, 1.2, '#1c1524', 0, .72, 0), cyl(.05, .06, .13, '#d9a03a', 0, .13, 0)]), this.mat)); this.g.add(this.bulb);
@@ -35,10 +37,10 @@ export class Lift {
   knock(v) { this.jolt = Math.max(this.jolt, v); play(v > .5 ? 'thud' : 'thump', v); if (!this.calm) { const p = $('panel'); p.classList.remove('knock'); void p.offsetWidth; p.classList.add('knock'); } }
   flip() { const p = $('poster'), on = p.classList.toggle('flip'); p.children[0].inert = on; p.children[1].inert = !on; $('howto').setAttribute('aria-expanded', on); play('throw', .5); if (on) $('howback').focus({ preventScroll: true }); }
   // doors shut, the counter rolls, ding, somewhere else
-  ride(d, mine) { if (this.to !== null || this.busy) return; this.to = (this.at + d + FLOORS.length) % FLOORS.length; this.dir = d; this.rt = 0; this.loud = mine ? 1 : .3; this.rides++; play('lift', .6 * this.loud); }
+  ride(d, mine) { if (this.to !== null || this.busy) return; this.reg = (this.reg + d + REG.length) % REG.length; this.to = REG[this.reg]; if (this.rides > 2 && Math.random() < (this.drop > 0 ? .5 : .1)) { const l = SECRET.filter(i => i !== this.at), n = l.filter(i => !found.includes(FLOORS[i].n)), q = n.length ? n : l; this.to = q[Math.random() * q.length | 0]; } this.rt = 0; this.loud = mine ? 1 : .3; this.rides++; play('lift', .6 * this.loud); }
   arrive() {
     this.room?.free(); this.at = this.to; this.to = null; this.wait = 9; const d = this.door; this.room = makeFloor(this.at, d.dw * 2, d.h, this.mat); if (this.room) { this.room.g.position.set(d.mid, d.y - d.h / 2, d.z - .06); this.g.add(this.room.g); }
-    play('bell', .5 * this.loud); this.jolt = Math.max(this.jolt, .45); this.say(FLOORS[this.at].say, 7);
+    play('bell', .5 * this.loud); this.jolt = Math.max(this.jolt, .45); const f = FLOORS[this.at]; if (f.secret) { if (!found.includes(f.n)) { found.push(f.n); try { localStorage['timber.floors'] = JSON.stringify(found); } catch { } play('win', .5); } this.wait = 14; this.say(`Secret ${found.length}/${SECRET.length}! Floor ${f.n}. ${f.say}.`.replace('!.', '!'), 9); } else this.say(f.say, 7);
   }
   go() { this.armed = true; this.knock(.8); }
   // something comes off the wall and drops out of the picture
@@ -47,7 +49,7 @@ export class Lift {
     const n = this.press++, b = $('nope'); if (n > 3) return; this.say(OOPS[n], 5); this.knock(.7);
     if (n === 0) { this.dark = .7; play('crack', .7); this.fall(document.querySelector('.screw')); $('panel').classList.add('loose'); }
     if (n === 1) { this.dark = 1.5; play('creak'); play('alarm', .5); this.fall(document.querySelector('#menu0 h1 i:last-child'), 90); }
-    if (n === 2) { play('whistle', .8); this.drop = 1.7; this.to = null; this.ride(1 + (Math.random() * (FLOORS.length - 1) | 0), true); for (const i of document.querySelectorAll('#menu0 h1 i')) setTimeout(() => this.fall(i), rnd(900)); document.querySelector('#poster').classList.add('loose'); }
+    if (n === 2) { play('whistle', .8); this.drop = 1.7; this.to = null; this.ride(1 + (Math.random() * (REG.length - 1) | 0), true); for (const i of document.querySelectorAll('#menu0 h1 i')) setTimeout(() => this.fall(i), rnd(900)); document.querySelector('#poster').classList.add('loose'); }
     if (n === 3) { play('honk'); play('pop'); this.fall(b.firstElementChild, -160); b.setAttribute('aria-disabled', true); setTimeout(() => this.repair(), 6000); }
   }
   repair() { this.press = 0; $('nope').removeAttribute('aria-disabled'); for (const e of document.querySelectorAll('#menu0 [data-gone]')) { delete e.dataset.gone; e.getAnimations().forEach(a => a.cancel()); e.style.opacity = ''; } for (const i of ['panel', 'poster']) $(i).classList.remove('loose'); this.say('Repaired. Budget: $0', 4); play('pup', .4); }
