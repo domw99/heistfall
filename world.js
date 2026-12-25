@@ -9,7 +9,7 @@ export const leapMult = t => 1 + 1.5 * clamp((t - EVAC) / (ROUND - EVAC), 0, 1);
 
 export function newWorld(lvl, seed, players, ease = 0) {
   const m = genMap(lvl, seed), r = rng(seed ^ 0x5bd1), L = LEVELS[lvl];
-  const S = { ease, lvl, seed, m, t: -4, over: 0, players, props: [], loot: [], nid: 1, ev: [], r, ambient: null, cracks: [], nextC: 6, broken: [], drip: 0, boss: null, drops: [], tw: twistOf(seed), bossAt: twistOf(seed) === 'early' ? 5 : 24 + r() * 8, E: { m, props: [], gm: 1, wet: 0, evac: 0 } };
+  const S = { ease, lvl, seed, m, t: -4, over: 0, players, props: [], loot: [], nid: 1, ev: [], r, ambient: null, cracks: [], nextC: 6, broken: [], drip: 0, boss: null, drops: [], tw: twistOf(seed), bossAt: twistOf(seed) === 'early' ? 5 : 24 + r() * 8, E: { m, props: [], gm: 1, wet: 0, evac: 0, boing: twistOf(seed) === 'boing', fast: twistOf(seed) === 'fast' } };
   setTilt(S.E, 0); S.E.props = S.props; for (const b of m.boxes) if (b.cut) { b.log = 1; S.broken.push(b.id); }
   for (let tries = 0; S.props.length < Math.min(120, m.solid.length * .8) && tries < 1200; tries++) {
     const k = L.props[r() * L.props.length | 0], P = PROPS[k], c = cellPos(m, m.solid[r() * m.solid.length | 0]), turn = r() < .5 && P.w !== P.d;
@@ -43,7 +43,7 @@ export function spawn(S, p) {
   p.remote = keep; p.h_ = null; p.nextDrop = 0; if (keep) { p.tx = p.x; p.ty = p.y; p.tz = p.z; p.tyaw = p.yaw; } if (p.bot) { p.sk = .8 + r() * .16 - S.ease * .24; p.ai = { greed: 2 - S.ease + r() * (6 - 3 * S.ease) | 0, nerve: 3 + r() * 36, mean: r() * (1 - S.ease * .6), re: 0, still: 0 }; }
 }
 export function spawnLoot(S, i, x, y, z, v) {
-  const { r, m } = S, pool = LEVELS[S.lvl].loot; if (i === undefined) { const a = pool[r() * pool.length | 0], b = pool[r() * pool.length | 0]; i = r() < .5 && ITEMS[a].v > ITEMS[b].v ? b : a; }
+  const { r, m } = S, pool = LEVELS[S.lvl].loot; if (i === undefined) { const a = pool[r() * pool.length | 0], b = pool[r() * pool.length | 0]; i = r() < .5 && ITEMS[a].v > ITEMS[b].v ? b : a; if (S.tw === 'fowl' && r() < .5) i = r() < .12 ? ID.goose : r() < .4 ? ID.penguin : ID.chicken; }
   if (x === undefined) { const ok = rooms(S), c = cellPos(m, ok[r() * ok.length | 0]); x = c[0] + (r() - .5) * 2.6; y = c[1] + 1; z = c[2] + (r() - .5) * 2.6; }
   const l = { id: S.nid++, i, x, y, z, vx: v?.[0] || 0, vy: v?.[1] || 0, vz: v?.[2] || 0, thr: 0, by: null, lk: 0, on: 0, ai: r() * 3, a: r() * 6.28, fuse: 0 }; S.loot.push(l); return l;
 }
@@ -98,6 +98,7 @@ function spill(S, p, n) {
 export function knock(S, p, vx, vy, vz, why, by, frac = .5) { // world velocity
   if (p.inv > 0 || p.stun > 0 || p.out) return false;
   if (p.pu === 'wrap') { p.pu = ''; p.pt = 0; p.inv = 1; say(S, 'pop', { id: p.id }); return false; }
+  if (S.tw === 'pinball') { vx *= 2; vy *= 1.3; vz *= 2; }
   vx = clamp(vx, -30, 30); vy = clamp(vy, -30, 30); vz = clamp(vz, -30, 30); const n = Math.ceil(p.st.length * (S.tw === 'butter' ? 1 : frac)); Object.assign(p, { vx, vy, vz, stun: .85, inv: 2.2, dash: 0, np: 1, man: null, zip: null, hk: null, wall: 0, slide: 0, run: 0 }); p.s.bonked++; if (by) { by.s.bonks++; if (by.nem !== p.id) p.nem = by.id; }
   say(S, 'hit', { id: p.id, by: by?.id, why, vx: r1(vx), vy: r1(vy), vz: r1(vz), n }); spill(S, p, n); if (by && by.nem === p.id) { by.nem = null; by.bank += PAYBACK; by.s.even++; say(S, 'revenge', { id: by.id, on: p.id, v: PAYBACK }); } return true;
 }

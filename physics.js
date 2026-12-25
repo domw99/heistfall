@@ -182,7 +182,7 @@ export function stepPlayer(p, inp, E, dt) {
   if (!p.man && !was && !p.zip) { const v = [dx * c + dy * s, -dx * s + dy * c, p.z - z], a = [vx, vy, vz], b = [p.vx, p.vy, p.vz], n = ['ox', 'oy', 'oz']; for (let i = 0; i < 3; i++) { const lo = Math.min(a[i], b[i], 0) * dt - .012, hi = Math.max(a[i], b[i], 0) * dt + .012, e = v[i] - clamp(v[i], lo, hi); if (Math.abs(e) < 1.6) p[n[i]] = clamp(p[n[i]] - e, -.8, .8); } }
 }
 function move(p, inp, E, dt) {
-  const { c, s } = E, W = Math.max(0, weight(p)), wm = Math.max(.72, 1 - W * .013), coffee = p.pu === 'coffee' ? 1.22 : 1, g = G * (E.gm || 1);
+  const { c, s } = E, W = Math.max(0, weight(p)), wm = Math.max(.72, 1 - W * .013), coffee = p.pu === 'coffee' || E.fast ? 1.22 : 1, g = G * (E.gm || 1);
   for (const k of ['buf', 'coy', 'mcd', 'zcd', 'hcd', 'dcd', 'stun', 'inv', 'roll', 'trip', 'lwt', 'wc']) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
   if (inp.jump) p.buf = .15;
   p.cr = inp.crouch ? (p.cr || 0) + dt : 0;
@@ -345,6 +345,7 @@ function collide(p, E, dt, hs) {
         }
         p.x += nx * d; p.y += ny * d; p.z += nz * d;
         if (b.b && uy > .7 && vn < -2.5 && p.stun <= 0) { p.vy = b.b > 1 ? 14.5 : 11.5; p.on = 0; p.dbl = 1; p.air = .2; say(p, 'boing'); return; }
+        if (E.boing && uy > .7 && vn < -5 && !(p.cr > 0) && p.stun <= 0) { p.vy = Math.min(14, -vn * .92); p.on = 0; p.dbl = 1; p.air = .2; say(p, 'boing'); return; } // rubber floors: each bounce is lower, and sliding kills it
         if (vn < 0) { const e = p.stun > 0 && vn < -5 ? 1.4 : 1; p.vx -= vn * ux * e; p.vy -= vn * uy * e; p.vz -= vn * nz * e; }
         if (q === 0 && uy > best) { best = uy; p.on = 1; p.gx = ux; p.gy = uy; p.gz = nz; p.gb = b; } else if (uy < .5 && uy > -.5) p.block = .1;
       };
