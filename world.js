@@ -270,8 +270,9 @@ export function stepWorld(S, dt) {
 }
 function finish(S) {
   S.over = 1; for (const p of S.players) if (!p.out) { p.lost = value(p) + Math.round(p.bank / 2); p.bank = Math.round(p.bank / 2); p.splat = 1; } else p.splat = 0;
-  const aw = [], give = (t, f, min) => { const p = [...S.players].sort((a, b) => f(b) - f(a))[0]; if (p && f(p) >= min && !aw.some(a => a.id === p.id)) aw.push({ id: p.id, t }); };
-  give('Goose parent of the year', p => p.s.eggs, 3); give('Holds a grudge', p => p.s.even, 2); give('Biggest single haul', p => p.s.best, 12000); give('Human wrecking ball', p => p.s.smash, 6); give('Tackle champion', p => p.s.bonks, 2); give('Walks all over people', p => p.s.stomps, 2); give('Never touched the floor', p => p.s.wall, 5); give('Professional victim', p => p.s.bonked, 3); give('Butterfingers', p => p.s.drops, 4); give('Pancake of the match', p => p.splat ? p.lost : 0, 1);
+  const aw = [], more = [], cash = n => '$' + Math.round(n).toLocaleString('en-US'), give = (t, f, min, u) => { const p = [...S.players].sort((a, b) => f(b) - f(a))[0]; if (p && f(p) >= min) (aw.some(a => a.id === p.id) ? more : aw).push({ id: p.id, t, n: u(Math.round(f(p))) }); };
+  give('Goose parent of the year', p => p.s.eggs, 3, n => n + ' eggs'); give('Holds a grudge', p => p.s.even, 2, n => n + ' paybacks'); give('Biggest single haul', p => p.s.best, 12000, cash); give('Human wrecking ball', p => p.s.smash, 6, n => n + ' smashed'); give('Tackle champion', p => p.s.bonks, 2, n => n + ' bonks'); give('Walks all over people', p => p.s.stomps, 2, n => n + ' heads'); give('Never touched the floor', p => p.s.wall, 5, n => n + ' wall runs'); give('Professional victim', p => p.s.bonked, 3, n => n + ' bonks'); give('Butterfingers', p => p.s.drops, 4, n => n + ' dropped'); give('Pancake of the match', p => p.splat ? p.lost : 0, 1, n => cash(n) + ' lost');
+  give('Sticky fingers', p => p.s.items, 4, n => n + ' items'); give('Not a scratch', p => p.splat || p.s.bonked ? 0 : 1, 1, () => '0 bonks'); while (aw.length < 5 && more.length) aw.push(more.shift());
   say(S, 'over', { aw, crash: 1, r: [...S.players].sort((a, b) => b.bank - a.bank).map(p => ({ id: p.id, v: p.bank, splat: p.splat, items: p.s.items })) });
 }
 
