@@ -1,7 +1,8 @@
 // Draws everything. The tower is one group that rotates; the city stays put.
 import * as THREE from 'three';
 import { Post } from './post.js';
-import { ITEMS, LEVELS, SKINS } from './data.js';
+import { ID, ITEMS, LEVELS, SKINS } from './data.js';
+const GG = ID.golden;
 import { B, G, clamp, EYE } from './physics.js';
 import { surfaces, burst, lettered, posters, softDot, smokePuff, tex } from './tex.js';
 import { buildEnv, TIMES } from './env.js';
@@ -227,6 +228,10 @@ export class View {
     o.material.map = burst(w, fill, edge); o.material.needsUpdate = !o.ok; o.ok = 1; o.material.color.setScalar(1.5); o.material.rotation = rnd(.25, -.25); this.world(x, y, z, o.position); o.s = Math.min(s, o.position.distanceTo(this.cam.position) * .22 + .04); o.t = 0; o.visible = true; o.scale.setScalar(.001);
   }
   boom(x, y, z) { const f = this.fx; f.spark(x, y, z, 50, Cc('#ffb23a', 7), 11, .2, .8); f.spark(x, y, z, 6, Cc('#fff0c0', 5), 1.5, 3.4, .22); f.puff(x, y, z, 6, { s: 1.6, gr: 4, v: 5, a: .6, c: Cc('#3a322c') }); f.cloud(x, y, z, 16, { w: .8, h: 1, s: 1.05, v: 7, l: 1.2, dr: 2.6 }); f.puff(x, y, z, 10, { s: 1.4, gr: 5, v: 4, a: .9, l: .5, c: Cc('#ff8a2a', 3) }); this.shake(clamp(1.3 - this.near(x, y, z) / 22, 0, 1)); }
+  held(me, dt) { // the loot in my hand: the goose if I have it, otherwise the latest find
+    const A = this.arms, i = me.st.includes(GG) ? GG : me.st.at(-1) ?? -1; if (A.it !== i) { A.it = i; if (A.im) A.hand.remove(A.im); A.im = null; if (i >= 0) { const m = A.im = new THREE.Mesh(itemGeo(i), armMat); m.frustumCulled = false; m.scale.setScalar(.01); m.ks = Math.min(1, .13 / ITEMS[i].r); m.position.y = ITEMS[i].r * m.ks * .75; A.hand.add(m); } }
+    if (A.im) { const t = LU.uTime.value; A.im.visible = A.hold > .35; A.im.scale.setScalar(damp(A.im.scale.x, A.im.ks, 14, dt)); A.im.rotation.set(0, Math.PI, i === GG ? Math.sin(t * 9) * .14 : 0); } return i >= 0;
+  }
   coins(x, y, z, n = 26) { this.fx.spark(x, y, z, n, Cc('#ffd24a', 3), 6, .13, 1.1); }
   hurt(k = 1) { this.c.hurt = Math.max(this.c.hurt, k); this.shake(.5 * k); }
   land(v, p) { if (p && v > 5) this.fx.cloud(p.x, p.y + .08, p.z, 5 + Math.min(7, v * .5), { w: .55, h: .06, s: .16 + Math.min(.26, v * .015), v: 2.6 + v * .12, l: .55, dr: 4 }); this.c.dv -= Math.min(5.5, v * .32); this.shake(Math.max(0, v - 10) * .045); }
@@ -296,7 +301,7 @@ export class View {
       { const g = this.world(me.x, me.y, me.z, P), E = S.E, ex = cam.position.x - g.x, ey = cam.position.y - g.y, ez = cam.position.z - g.z, d = Math.hypot(ex, ey, ez), h = d > .3 && PH.cast(E, me.x + E.s * -.3, me.y + E.c * .3, me.z, ...(([a, b, z]) => { const l = Math.hypot(a, b, z) || 1; return [(a * E.c - b * E.s) / l, (a * E.s + b * E.c) / l, z / l]; })([ex, ey - .3, ez]), d); if (h && !h.inside && h.t < d - .3 + .12) { const l = Math.hypot(ex, ey - .3, ez), k = Math.max(0, h.t - .12) / l; cam.position.set(g.x + ex * k, g.y + .3 + (ey - .3) * k, g.z + ez * k); } } // the eye never goes through a wall or ceiling
       cam.rotation.order = 'YXZ'; cam.rotation.set(me.pitch, me.yaw, c.roll + Math.cos(c.bob) * .003 * c.ba + n(23, 9) * q * .035 + fl * .1 * sw + Math.sin(t * 5) * .06 * st);
       const sp3 = Math.hypot(hs, me.vy * .7); c.fov = damp(c.fov, clamp((sp3 - 7) * .6, 0, 5) + (me.dash > 0 ? 2 : 0), 4.5, dt); c.sp = damp(c.sp, clamp((sp3 - 9.2) / 8, 0, 1) + (me.dash > 0 ? .5 : 0), 8, dt); const vf = 2 * Math.atan(Math.tan((this.fov + (o.calm ? 0 : c.fov)) * Math.PI / 360) / Math.max(1.2, cam.aspect)) * 180 / Math.PI; cam.fov = vf; if (this.ap !== me.pose) { this.ap = me.pose; this.at0 = 0; } this.at0 += dt;
-      this.arms.update(dt, { speed: hs, vy: me.vy, pose: me.pose, side: me.side || 1, pitch: me.pitch, holding: false, swayX: o.swayX || 0, swayY: o.swayY || 0, t0: this.at0 });
+      this.arms.update(dt, { speed: hs, vy: me.vy, pose: me.pose, side: me.side || 1, pitch: me.pitch, holding: this.held(me, dt), swayX: o.swayX || 0, swayY: o.swayY || 0, t0: this.at0 });
       if (S.t < -1 && !o.calm) { // the round opens outside and swoops into your eyes
         const k = clamp((S.t + 4) / 3, 0, 1), e = k * k * (3 - 2 * k), mid = this.world(m.X / 2, m.Y / 2, m.Z / 2), a = Math.atan2(cam.position.x - mid.x || .01, cam.position.z - mid.z || .01) + (1 - e) * .8, from = new V(mid.x + Math.sin(a) * (m.X + 26), cam.position.y + 13, mid.z + Math.cos(a) * (m.Z + 26)), q = cam.quaternion.clone(), eye = cam.position.clone();
         cam.position.lerpVectors(from, eye, e); cam.up.set(0, 1, 0); if (e < .995) { cam.lookAt(eye); cam.quaternion.slerp(q, clamp((e - .55) / .45, 0, 1) ** 1.5); } { const A = this.arms, warm = !A.seen; A.seen = 1; A.root.visible = e > .97 || warm; A.root.scale.setScalar(e > .97 ? .84 : 1e-4); } // drawn once, far too small to see, so the hands are ready when the camera lands
