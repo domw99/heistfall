@@ -8,9 +8,11 @@ export const net = { role: 'solo', code: '', conns: new Map(), host: null, onJoi
 
 export function leave() { const p = peer; peer = null; net.role = 'solo'; net.code = ''; net.host = null; net.conns.clear(); if (p) p.destroy(); }
 
+// PeerJS takes a second to start, so the menu does not wait for it
+let pj; const intro = () => pj ||= window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'peerjs.min.js'; s.onload = ok; s.onerror = () => { pj = null; s.remove(); no(Error('Could not load the online part. Solo still works.')); }; document.head.append(s); });
 // resolves true when this browser now owns the room, false if somebody else has it
-export function host(code) {
-  leave();
+export async function host(code) {
+  leave(); await intro();
   return new Promise((ok, no) => {
     const p = peer = new window.Peer(PRE + code), to = setTimeout(() => { p.destroy(); no(Error('The matchmaking service did not answer.')); }, 9000);
     p.on('open', () => { clearTimeout(to); net.role = 'host'; net.code = code; ok(true); });
@@ -28,8 +30,8 @@ export function host(code) {
 }
 
 // resolves 'ok' | 'none' (no such room) | 'full' | 'slow' (could not connect)
-export function join(code, hello, wait = 8000) {
-  leave();
+export async function join(code, hello, wait = 8000) {
+  leave(); try { await intro(); } catch { return 'slow'; }
   return new Promise(ok => {
     const p = peer = new window.Peer(); let done = false, c = null;
     const end = r => { if (done) return; done = true; clearTimeout(to); if (r !== 'ok') { if (peer === p) peer = null; p.destroy(); } ok(r); };
