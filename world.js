@@ -1,5 +1,5 @@
 // The host's rules: collapse, furniture, loot, fights, scoring and bots. No DOM.
-import { twistOf, ITEMS, ID, LEVELS, PROPS, BOT_NAMES, SKINS } from './data.js';
+import { WEAR, twistOf, ITEMS, ID, LEVELS, PROPS, BOT_NAMES, SKINS } from './data.js';
 import { B, ROUND, EVAC, R, CAP, G, clamp, toward, rng, tilt, genMap, drop, stands, near, cast, cellAt, cellPos, newPlayer, stepPlayer, setTilt, weight, value, comboOf } from './physics.js';
 export const MAXP = 8;
 const say = (S, k, o = {}) => S.ev.push({ k, ...o });
@@ -223,7 +223,7 @@ function stepDrops(S) {
 }
 export const outside = (m, p) => p.x < -1 || p.x > m.X + 1 || p.z < -1 || p.z > m.Z + 1;
 export function stepWorld(S, dt) {
-  if (S.over) return; S.t += dt; const { E, r, m } = S; setTilt(E, tilt(S.lvl, S.t), clamp(S.t / ROUND, 0, 1) * 1.5);
+  if (S.over) return; S.t += dt; if (S.hold && S.t > S.hold) S.t = S.hold; /* crime school waits for its pupil */ const { E, r, m } = S; setTilt(E, tilt(S.lvl, S.t), clamp(S.t / ROUND, 0, 1) * 1.5);
   if (S.t < 0) { for (const p of S.players) if (p.bot) stepPlayer(p, {}, E, dt); stepProps(S, dt); stepLoot(S, dt); return; }
   while (S.plan.length && S.t > S.plan[0][0]) {
     const up = m.chutes.map((h, i) => i).filter(i => !m.chutes[i].off); let [, k] = S.plan.shift(); if (k === 'hot' && !up.length) k = 'cash'; S.ambient = { k, t: 13, i: up[r() * up.length | 0] ?? 0 }; say(S, 'chaos', { c: k, i: S.ambient.i });
@@ -233,7 +233,7 @@ export function stepWorld(S, dt) {
   if (S.ambient && (S.ambient.t -= dt) <= 0) S.ambient = null; E.gm = S.ambient?.k === 'moon' || S.tw === 'moon' ? .42 : 1; E.wet = S.ambient?.k === 'wet' || S.tw === 'wet' ? 1 : 0;
   if (!E.evac && S.t > EVAC) { E.evac = 1; say(S, 'evac'); }
   if ((S.drip -= dt) < 0) { S.drip = 1.3; if (S.loot.length < 95) spawnLoot(S, r() < .14 ? r() * 4 | 0 : undefined); }
-  collapse(S, dt); shed(S, dt); stepGoose(S, dt); stepBoss(S, dt); stepDrops(S);
+  if (!S.hold) { collapse(S, dt); shed(S, dt); } stepGoose(S, dt); stepBoss(S, dt); stepDrops(S);
   for (const p of S.players) if (p.bot && !p.out) { stepPlayer(p, botThink(S, p, dt), E, dt); }
   for (const p of S.players) if (p.brk.length) { const n = smash(S, p.brk.splice(0), 'player', p.x, p.y + 1, p.z); if (p.remote) p.s.smash += n; }
   stepProps(S, dt); stepLoot(S, dt);
@@ -338,4 +338,4 @@ function decide(S, p, dt) {
   if (p.on && p.run > .7 && r() < dt * .25) a.cr = .5; if ((a.cr = (a.cr || 0) - dt) > 0) inp.crouch = true;
   return inp;
 }
-export function makeBot(id, others = [], r = Math.random) { const used = others.map(p => p.n), left = SKINS.map((_, i) => i).filter(i => !others.some(p => p.skin === i)), names = BOT_NAMES.filter(n => !used.includes(n)); return newPlayer(id, names[r() * names.length | 0], left[r() * left.length | 0] ?? 0, true); }
+export function makeBot(id, others = [], r = Math.random) { const used = others.map(p => p.n), left = SKINS.map((_, i) => i).filter(i => !others.some(p => p.skin === i)), names = BOT_NAMES.filter(n => !used.includes(n)); return newPlayer(id, names[r() * names.length | 0], left[r() * left.length | 0] ?? 0, true, r() < .4 ? 0 : WEAR.reduce((f, [l, b]) => f | (r() < .6 ? 0 : r() * l.length | 0) << b, (r() < .75 ? 0 : 1 + r() * 3 | 0) << 12)); } // regulars, with things they have earned
