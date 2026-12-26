@@ -1624,3 +1624,4 @@ export {
 	mergeGroups,
 	toCreasedNormals
 };
+
