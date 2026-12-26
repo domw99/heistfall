@@ -14,16 +14,16 @@
 
 <table>
 <tr>
-<td width="50%"><img src="media/run.webp" alt="First-person parkour through three collapsing buildings" width="100%"><br><b>Get in.</b> Vault, slide, wall run, grapple and zipline through a tower that's losing floors as you cross them.</td>
-<td width="50%"><img src="media/loot-run.webp" alt="Thieves carrying loot across the museum, out of the bank and over the rooftops" width="100%"><br><b>Grab everything.</b> Loot piles up on your back. Drop into a green chute to bank it, or it doesn't count.</td>
+<td width="50%"><img src="media/run.webp" alt="First-person running and ziplining, a duck flipping in mid-air and an octopus on a grappling hook" width="100%"><br><b>Get in.</b> Vault, slide, wall run, double jump into a flip, swing on your grappling hook and ride ziplines through a tower that's losing floors as you cross them.</td>
+<td width="50%"><img src="media/loot-run.webp" alt="A thief takes a painting, a ninja leaps out of the bank with a sack of money, and a raccoon runs off with a golden goose" width="100%"><br><b>Grab everything.</b> Loot piles up on your back. Drop into a green chute to bank it, or it doesn't count.</td>
 </tr>
 <tr>
-<td width="50%"><img src="media/rivals.webp" alt="A thief lands on a loaded rival and the loot flies out, then the Landlord attacks" width="100%"><br><b>Trust nobody.</b> Charge rivals, land on their heads and take what falls out. Dodge the Landlord, who wants his rent.</td>
+<td width="50%"><img src="media/rivals.webp" alt="A thief lands on a loaded rival and the loot flies out, then the Landlord comes down a zipline" width="100%"><br><b>Trust nobody.</b> Charge rivals, land on their heads and take what falls out. Dodge the Landlord, who wants his rent and rides the ziplines too.</td>
 <td width="50%"><img src="media/collapse.webp" alt="The building site and the casino collapse" width="100%"><br><b>Get out.</b> Jump before it lands. The later you leap, the more your haul is worth.</td>
 </tr>
 </table>
 
-<img src="media/h-maps.png" alt="Six buildings. All condemned." width="100%">
+<img src="media/h-maps.png" alt="Every building is condemned." width="100%">
 
 <table>
 <tr>
@@ -40,7 +40,7 @@
 </tr>
 </table>
 
-Every round builds a new layout, hides the loot somewhere else and falls apart its own way.
+Every round builds a new layout, hides the loot somewhere else and falls apart its own way, with 16 songs to run away to.
 
 <img src="media/h-loot.png" alt="142 things to steal" width="100%">
 
@@ -56,9 +56,9 @@ Every building has its own loot. Heavy things pay more and slow you down.
 
 <img src="media/h-lord.png" alt="The Landlord wants his rent" width="100%">
 
-<img src="media/lords.webp" alt="The Landlord dressed for each of the six buildings: banker, hotel guest, museum guard, builder, casino star and zookeeper" width="100%">
+<img src="media/lords.webp" alt="The Landlord dressed for each building: banker, hotel guest, museum guard, builder, casino star and zookeeper" width="100%">
 
-Same Landlord, six outfits. He smashes through walls to reach the richest thief nearby.
+Same Landlord, a new outfit for every building. He smashes through walls and slides down ziplines to reach the richest thief nearby.
 
 <img src="media/h-crew.png" alt="26 thieves. One is a hot dog." width="100%">
 
@@ -75,13 +75,20 @@ Then dress them up. There are 92 hats, glasses, moustaches, neck pieces, wristba
 | Key | Move |
 |---|---|
 | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> + mouse | Run and look |
-| <kbd>Space</kbd> | Jump, climb, wall run |
+| <kbd>Space</kbd> | Jump, again in the air to flip, climb, wall run |
 | <kbd>Shift</kbd> | Slide, roll |
 | Left click | Charge |
 | Right click | Grappling hook |
 | <kbd>F</kbd> | Throw loot |
+| Jump at a zipline | Ride it |
 
-Play online, open a private room with a four-letter code, or go solo. Up to eight play at once, and bots fill the empty spots. Your crew stays together until you leave, and after every heist you get 15 seconds to vote for the next building. Touch and gamepad controls are built in. For the new Steam Controller, use Chrome or Edge and press **Connect Steam Controller** in Settings.
+Every key and mouse button can be changed in Settings. So can the crosshair, the field of view, the outlines, the camera shake and plenty more.
+
+New here? **Crime School** teaches every move in a building that waits for you.
+
+Streaming? Turn on **Streamer mode** in Settings. It hides your room code everywhere, and you can still copy it for your friends.
+
+Play online, open a private room with a four-letter code, or go solo. Up to eight play at once, and bots fill the empty spots. Your crew stays together until you leave, and after every heist you get 15 seconds to vote for the next building. Touch controls are built in, and so is any controller: Xbox, PlayStation and Switch ones work right away, and for others the game asks you to press each button once. For the new Steam Controller, use Chrome or Edge and press **Connect Steam Controller** in Settings.
 
 <p align="center"><a href="https://domw99.github.io/heistfall/"><img src="media/play.png" alt="Play now, free" width="360"></a></p>
 

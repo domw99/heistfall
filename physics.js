@@ -87,10 +87,11 @@ export function genMap(lvl, seed) {
   const range = (x0, y0, z0, x1, y1, z1, fn) => { const a = ci(x0, gx), b = ci(x1, gx), c = ci(y0, gy), d = ci(y1, gy), e = ci(z0, gz), g = ci(z1, gz); for (let y = c; y <= d; y++) for (let z = e; z <= g; z++) for (let x = a; x <= b; x++) fn(grid[x + gx * (z + gz * y)]); };
   for (const b of boxes) range(b.x - b.hx, b.y - b.hy, b.z - b.hz, b.x + b.hx, b.y + b.hy, b.z + b.hz, c => c.push(b));
   m.seen = new Uint32Array(boxes.length); m.range = range;
-  // ziplines cut their own path through walls and floors
-  for (let n = 0, tries = 0; n < L.zips && tries < 60; tries++) {
+  // ziplines cut their own path through walls, floors and beams, but go round pillars and stairs
+  for (let n = 0, tries = 0; n < L.zips && tries < 160; tries++) {
     const f0 = 2 + (r() * (nf - 2) | 0), f1 = Math.max(0, f0 - 1 - (r() * 3 | 0)), a = [(r() * nx | 0) * B + 2, f0 * B + 2.75, (r() * nz | 0) * B + 2], b = [(r() * nx | 0) * B + 2, f1 * B + 2.4, (r() * nz | 0) * B + 2];
     const l = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (l < 9 || Math.hypot(a[0] - b[0], a[2] - b[2]) < 7) continue;
+    const along = (st, fn) => { for (let s = .8; s < l - .8; s += st) { const q = s / l, px = a[0] + (b[0] - a[0]) * q, py = a[1] + (b[1] - a[1]) * q, pz = a[2] + (b[2] - a[2]) * q; near(m, px - .4, py - 2.1, pz - .4, px + .4, py + .2, pz + .4, fn); } }; let hit = 0; along(.3, e => { if (e.on && (e.k === 'col' || e.k === 'step')) hit = 1; }); if (hit && tries < 120) continue; along(.3, e => { if (e.k === 'beam') { e.on = 0; e.cut = 1; } });
     for (let s = 0; s <= l; s += .5) { const q = s / l, px = a[0] + (b[0] - a[0]) * q, py = a[1] + (b[1] - a[1]) * q, pz = a[2] + (b[2] - a[2]) * q; if (s > 1.2 && s < l - 1.2) near(m, px - .5, py - 2.1, pz - .5, px + .5, py + .3, pz + .5, e => { if (e.br) { e.on = 0; e.cut = 1; } }); }
     m.zips.push({ a, b, l }); n++;
   }
@@ -239,7 +240,7 @@ function move(p, inp, E, dt) {
 
   const wasAir = p.air;
   if (p.on && !p.hk) { // ---- on the ground
-    p.air = 0; p.climbed = 0; p.wall = 0; p.lwt = 0; p.dbl = p.pu === 'rocket' ? 5 : 0; p.climb = 0;
+    p.air = 0; p.climbed = 0; p.wall = 0; p.lwt = 0; p.dbl = p.pu === 'rocket' ? 5 : 1; p.climb = 0;
     const grip = (1 - clamp((slope - .5) / .45, 0, 1) * .85) * (E.wet ? .3 : 1), dnx = p.gx * p.gy, dny = -(1 - p.gy * p.gy), dnz = p.gz * p.gy; // downhill
     if (crouch && !p.slide && (hsp > 5 || slope > .3)) { p.slide = 1; const k = hsp > 5 && p.sc <= 0 ? Math.min(1.25, 13 / hsp) : 1; if (k > 1 && p.dash <= 0) { p.vx *= k; p.vz *= k; } p.sc = 1.2; /* one push per slide, not one per press */ say(p, 'slide'); }
     if (p.slide && (!crouch || (hsp < 2.2 && slope < .3))) p.slide = 0;
@@ -290,7 +291,7 @@ function move(p, inp, E, dt) {
     if (p.wall || p.wc > 0 && !p.on) { const k = 5; p.vx = p.vx * .75 + p.wx * k + fx * 3.4; p.vz = p.vz * .75 + p.wz * k + fz * 3.4; /* mostly off the wall, partly where you look */ p.vy = 7.4; p.lwx = p.wx; p.lwz = p.wz; p.lwt = .5; p.wall = 0; p.wc = 0; p.buf = 0; p.dbl = Math.max(p.dbl, 0); p.flow = Math.min(1, p.flow + .25); say(p, 'walljump'); }
     else if (p.coy > 0) { p.vy = j + Math.max(0, p.vy * .3); if (p.slide) { p.vx *= 1.08; p.vz *= 1.08; } p.vx += p.gx * 3 * (slope > .5); p.on = 0; p.coy = 0; p.buf = 0; p.slide = 0; say(p, 'jump'); }
     else if (p.climb > 0 && p.climb < .45) { const b = 6; p.vx = -fx * b; p.vz = -fz * b; p.vy = 7; p.climb = 0; p.buf = 0; say(p, 'walljump'); }
-    else if (p.dbl > 0) { p.dbl--; p.vy = 7.2; p.vx += wx * 2; p.vz += wz * 2; p.buf = 0; say(p, 'double'); }
+    else if (p.dbl > 0 && !(p.vy < -2 && wcast(E, p.x, p.y + .3, p.z, 0, -1, 0, .3 - p.vy * .1))) /* about to land: that press is for the next jump off the floor */ { p.dbl--; p.vy = Math.max(7.2, p.vy + 2.5); p.vx += wx * 2; p.vz += wz * 2; p.buf = 0; say(p, 'double'); }
   }
   // ledges: low ones are vaulted at a run, high ones are grabbed from the air
   if (ctl && mz > .3 && p.mcd <= 0 && !p.wall && p.dash <= 0) {

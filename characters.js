@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { SKINS, LANDLORD } from './data.js';
 import { wear, wearArms, recolour, styleOf } from './gear.js';
 import { nets, handGeo, handBones, onFinger, thick, FAN, panel, KN, down } from './hand.js';
+import { reelMesh } from './hook.js';
 import { box as kitBox, ball as kitBall, cyl as kitCyl, ringg as kitRing, lathe as kitLathe, gem, merge, kitMaterial } from './kit.js';
 
 const PI = Math.PI, TAU = PI * 2, { sin, cos, abs, min, max, sqrt, exp, acos, atan2, hypot } = Math;
@@ -484,6 +485,21 @@ const FACE = { ground: [0, 0, 0, 0, 0], run: [-.12, .1, -.004, .14, 0], air: [.3
 const GRIP = { ground: .35, air: .05, slide: .1, wallrun: .1, climb: .55, mantle: .1, hang: .95, dash: .15, stun: .1, para: .95, cheer: .9 };
 // the outermost points of whatever hangs on one bone, in that bone's own space
 const edge = (g, bone, inv) => { const I = g.attributes.skinIndex, W = g.attributes.skinWeight, P = g.attributes.position, L = []; for (let i = 0; i < P.count; i++) if (I.getX(i) === bone && W.getX(i) > .5) L.push(new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(inv)); const out = new Set(); if (L.length) for (let a = 0; a < 16; a++) for (const x of [-.8, -.3, .3, .8]) { const y = cos(a * PI / 8), z = sin(a * PI / 8); let b = null, d = -9; for (const p of L) { const q = p.x * x + p.y * y + p.z * z; if (q > d) { d = q; b = p; } } out.add(b); } return [...out]; };
+// how far back each spot of a thief reaches, seen from behind: body, head and whatever is worn, without arms, legs, tail and anything that flaps. Loot is hung against this
+const GX = 27, GY = 52, GS = .05, spot = (x, y) => { const i = Math.round(x / GS) + 13, j = Math.round(y / GS) + 14; return i < 0 || j < 0 || i >= GX || j >= GY ? -1 : j * GX + i; }, bv = new THREE.Vector3(), bm = new THREE.Matrix4();
+function backOf(ch) {
+  if (ch.behind) return ch.behind; const raw = new Float32Array(GX * GY).fill(-9), put = () => { const k = spot(bv.x, bv.y); if (k >= 0 && bv.z > raw[k]) raw[k] = bv.z; }, inv = ch.parts.inv;
+  { const { position: P, skinIndex: I, skinWeight: W } = ch.mesh.geometry.attributes; for (let i = 0; i < P.count; i++) { let w = 0; for (let j = 0; j < 4; j++) { const q = I.array[i * 4 + j]; if (q < BN.tail || q >= BN.face) w += W.array[i * 4 + j]; } if (w > .5) { bv.fromBufferAttribute(P, i).applyMatrix4(inv[BN.chest]); put(); } } }
+  const worn = (o, m) => { for (const c of o.children) { if (c === ch.back || c.isBone) continue; c.updateMatrix(); const n = m.clone().multiply(c.matrix); if (c.isMesh && !c.isSkinnedMesh) { const P = c.geometry.attributes.position; for (let i = 0; i < P.count; i++) { bv.fromBufferAttribute(P, i).applyMatrix4(n); put(); } } worn(c, n); } }; worn(ch.chest, new THREE.Matrix4()); worn(ch.head, bm.copy(inv[BN.head]).invert().premultiply(inv[BN.chest]));
+  if (ch.skirt) { const P = ch.skirt.geometry.attributes.position; bm.copy(inv[BN.body]).invert().premultiply(inv[BN.chest]); for (let i = 0; i < P.count; i++) { bv.fromBufferAttribute(P, i).applyMatrix4(bm); if (bv.y > .05) put(); } }
+  const out = ch.behind = new Float32Array(GX * GY); for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) { let m = -9; for (let b = max(0, j - 1); b <= min(GY - 1, j + 1); b++) for (let a = max(0, i - 1); a <= min(GX - 1, i + 1); a++) m = max(m, raw[b * GX + a]); out[j * GX + i] = m; } return out;
+}
+export function stow(ch, m, low) { // slides a piece of loot on the back until it only just touches; never further in than low
+  const g = backOf(ch), P = m.geometry.attributes.position, o = ch.back.position; m.updateMatrix(); let z = low; for (let i = 0; i < P.count; i += P.count > 6000 ? 3 : 1) { bv.fromBufferAttribute(P, i).applyMatrix4(m.matrix); const k = spot(bv.x + o.x, bv.y + o.y); if (k >= 0) z = max(z, g[k] + .025 - o.z - (bv.z - m.position.z)); } m.position.z = z; return z;
+}
+let shelf; // a wooden shelf on two ropes: 1 m deep, squeezed to whatever the load needs
+export function rack(ch, on, y, deep) { if (!on) { if (ch.rack) ch.rack.visible = false; return; } shelf ||= merge([-.1, 0, .1].map(x => kitBox(.085, .025, 1, x ? '#b9803f' : '#a56f33', x, 0, .5)).concat([-.13, .13].flatMap(x => [kitBox(.03, .045, 1, '#7d5226', x, -.02, .5), kitCyl(.012, .012, 1.08, '#e8cf9a', x, .2, .5, { rx: -1.19, n: 6 }), kitBox(.035, .46, .06, '#7d5226', x, .18, .03)])));
+  if (!ch.rack) { ch.rack = new THREE.Mesh(shelf, kitMaterial); ch.rack.castShadow = true; ch.back.add(ch.rack); } const g = backOf(ch), o = ch.back.position; let z = -9; for (const x of [-.1, 0, .1]) z = max(z, g[spot(x, y + o.y)]); z = z < -8 ? 0 : z - o.z - .02; ch.rack.visible = true; ch.rack.position.set(0, y - .015, z); ch.rack.scale.z = max(.1, deep - z); }
 const styled = {}, inStyle = (i, s, fit) => { const g = bodyParts(i, fit); return s ? styled[i + sig(stripped(i, fit)) + ',' + s] ||= { ...g, up: recolour(g.up, s, SKINS[i].k), low: recolour(g.low, s, SKINS[i].k), skirt: recolour(g.skirt, s, SKINS[i].k) } : g; };
 export class Character {
   constructor(skinIndex = 0, fit = 0) {
@@ -503,7 +519,7 @@ export class Character {
     // lean into turns, forward when setting off, back when braking
     const yw = this.root.rotation.y, ry = dt > 0 ? clamp(atan2(sin(yw - (this.yw ?? yw)), cos(yw - (this.yw ?? yw))) / dt, -5, 5) : 0, ac = dt > 0 ? clamp((v - (this.v0 ?? v)) / dt, -30, 30) : 0, lk = s.own ? 0 : 1, on = pose === 'ground' ? 1 : .3; this.yw = yw; this.v0 = v;
     this.bank = mix(this.bank || 0, clamp(ry * v * .011, -.38, .38) * lk * on, min(1, dt * 9)); this.surge = mix(this.surge || 0, clamp(ac * .016, -.32, .24) * lk * on, min(1, dt * 9));
-    if (pose === 'air' && this.was === 'air' && jolt > 4 && vy > 4.5 && !s.own) this.flip = .001; else if (pose !== 'air') this.flip = 0; if (this.flip && (this.flip += dt / .52) >= 1) this.flip = 0;
+    if (pose === 'air' && this.was === 'air' && jolt > 1.5 && vy > 5.5 && !s.own) this.flip = .001; else if (pose !== 'air') this.flip = 0; if (this.flip && (this.flip += dt / .52) >= 1) this.flip = 0;
     if (pose !== this.was || pose === 'wallrun' && side !== this.wall) { if (this.was) { this.from.set(this.cur); this.mixT = 0; } this.wall = side; if (pose === 'ground' && this.was === 'air') this.dipV -= clamp(-this.vy * .22, .3, 2.6); this.was = pose; this.poseT = 0; }
     this.vy = vy; this.phase = (this.phase + dt * v / this.stride(v)) % 1; this.cyc = (this.cyc + dt * (.35 + abs(vy) * .5)) % 1;
     this.dipV += (-this.dip * 190 - this.dipV * 17) * dt; this.dip = clamp(this.dip + this.dipV * dt, -.26, .08);
@@ -727,7 +743,7 @@ export class Arms {
     const st = styleOf(fit); this.root = new THREE.Group(); const g = st ? styled['a' + skinIndex + st] ||= armParts(skinIndex).map(p => ({ upper: recolour(p.upper, st, SKINS[skinIndex].k), fore: recolour(p.fore, st, SKINS[skinIndex].k), hand: recolour(p.hand, st, SKINS[skinIndex].k) })) : armParts(skinIndex), mesh = (geo, par) => { const m = new THREE.Mesh(geo, kitMaterial); m.frustumCulled = false; m.receiveShadow = true; par.add(m); return m; };
     this.side = g.map((p, i) => { const s = i ? -1 : 1, a = { s, upper: mesh(p.upper, this.root), fore: mesh(p.fore, this.root), palm: new THREE.Group(), b: handBones(s) }; this.root.add(a.palm); a.palm.scale.setScalar(1.27); const hand = new THREE.SkinnedMesh(p.hand, kitMaterial), sk = new THREE.Skeleton(a.b); hand.bind(sk, new THREE.Matrix4()); hand.add(a.b[0]); hand.frustumCulled = false; hand.receiveShadow = true; a.palm.add(hand); return a; });
     if (fit) wearArms(this.side, fit, bodyParts(skinIndex).w.armR ? 1.12 : 1);
-    this.hand = new THREE.Group(); this.hand.position.set(0, -.03, -.07); this.side[0].palm.add(this.hand);
+    this.hand = new THREE.Group(); this.hand.position.set(0, -.03, -.07); this.side[0].palm.add(this.hand); this.at = [0, .3, -1]; this.reel = reelMesh(); this.side[0].palm.add(this.reel);
     aim(this.hand.quaternion, new THREE.Vector3(...HOLD.slice(3, 6)), new THREE.Vector3(...HOLD.slice(6)).negate()).invert(); this.hand.scale.setScalar(1 / 1.27); // in the carrying pose the item's axes match the camera's
     this.cur = new Float32Array(HN * 2); this.from = new Float32Array(HN * 2); this.to = new Float32Array(HN * 2);
     this.pose = ''; this.mixT = 1; this.time = this.phase = this.cyc = this.vy = this.hold = this.fl = 0; this.off = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.poseT = 0;
@@ -738,10 +754,10 @@ export class Arms {
     if (pose !== this.pose || (s.side || 1) !== this.wall || (s.t0 ?? 1e9) < this.t0 - .02) { if (this.pose) { this.from.set(this.cur); this.mixT = 0; } this.pose = pose; this.wall = s.side || 1; this.poseT = 0; }
     this.t0 = s.t0 ?? 0; this.phase = (this.phase + dt * v / strideLen(v)) % 1; this.cyc = (this.cyc + dt * (.35 + abs(vy) * .38)) % 1;
     const o = this.to, T = s.t0 ?? this.poseT; this.target(o, pose, v, vy, s.side || 1, this.time, T);
-    this.mixT = min(1, this.mixT + dt / ({ mantle: .09, dash: .06, stun: .08, climb: .12 }[pose] || .19)); const k = ease(this.mixT);
+    this.mixT = min(1, this.mixT + dt / ({ mantle: .09, dash: .06, hook: .07, stun: .08, climb: .12 }[pose] || .19)); const k = ease(this.mixT);
     for (let i = 0; i < o.length; i++) this.cur[i] = mix(this.from[i], o[i], k); if (this.mixT === 1) this.cur.set(o);
     // carrying overrides the right hand except where that hand is needed for the move
-    const h = s.holding && !['mantle', 'climb', 'hang', 'para', 'stun'].includes(pose) ? 1 : 0; this.hold += (h - this.hold) * min(1, dt * 12); this.fl = Math.max(0, this.fl - dt / .36);
+    const h = s.holding && !['mantle', 'climb', 'hang', 'hook', 'para', 'stun'].includes(pose) ? 1 : 0; this.hold += (h - this.hold) * min(1, dt * 12); this.fl = Math.max(0, this.fl - dt / .36);
     // springy lag: mouse movement drags the hands, changes of vertical speed throw them (jumps, landings)
     const jolt = clamp(vy - this.vy, -14, 14); this.vy = vy; const O = this.off, V = this.vel;
     V.y -= jolt * .055; const tx = -Math.tanh((s.swayX || 0) * 9) * .075, ty = Math.tanh((s.swayY || 0) * 9) * .055, n = Math.ceil(dt / .009), d = dt / n;
@@ -765,6 +781,8 @@ export class Arms {
         H_(o, s, mix(.2, .29, b), mix(mix(-.02, -.235, a), -.5, b), mix(-.47, -.27, b), mix(-.12, -.42, b), mix(.45, -.05, a), -1, 0, -1, mix(-.55, -.12, a), mix(.12, .16, b), .65);
       } else if (pose === 'hang') { const w = sin(t * 2.6) * .012, sh = sin(t * 31) * .0015 * min(1, v / 8);
         s > 0 ? H_(o, s, .15 + w, .25 + sh, -.44, -.35, .72, -.55, -.35, -.35, -.85, .98, 0) : H_(o, s, .36 + w, -.27 + w, -.35, .3, .15, -.9, -.3, -1, -.1, .32, .55);
+      } else if (pose === 'hook') { const w = sin(t * 2.6) * .008, sh = sin(t * 33) * .0012 * min(1, v / 8), k = 1 - ease(T / .16), [ax, ay, az] = this.at; // the reel points along the rope and kicks when it fires
+        s > 0 ? H_(o, s, .25 + ax * .1 + w, -.13 + ay * .13 + sh, -.47 + k * .1, ax, ay + k * .5, az, -1, 0, ax, .97, 0) : H_(o, s, .36 + w, -.27 + w, -.35, .3, .15, -.9, -.3, -1, -.1, .32, .55);
       } else if (pose === 'dash') { const p = ease(T / .07), q = ease((T - .12) / .2);
         s > 0 ? H_(o, s, mix(mix(.3, .13, p), .24, q), mix(-.24, -.2, p) - q * .04, mix(mix(-.2, -.56, p), -.4, q), -.22, .12 + q * .3, -1, -.35, -1, -.15, 1, 0) : H_(o, s, .3, -.3, -.24, -.2, .4, -.85, -.9, -.4, -.1, .95, 0);
       } else if (pose === 'stun') { const w = t * 12, n = (a, b) => sin(w * a + b * s) * .6 + sin(w * a * 1.63 + b * 2) * .4;
