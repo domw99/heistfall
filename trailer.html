@@ -1,5 +1,21 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HEISTFALL: the trailer</title>
 <meta name="description" content="Rob the building. Beat the fall. The HEISTFALL trailer."><meta property="og:title" content="HEISTFALL: the trailer"><meta property="og:image" content="https://domw99.github.io/heistfall/media/trailer.jpg"><meta name="twitter:card" content="summary_large_image">
 <style>*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:16px;background:#1c1426;font:600 18px system-ui,sans-serif}video{display:block;width:min(100%,calc((100dvh - 130px)*16/9));aspect-ratio:16/9;border:4px solid #000;border-radius:10px;background:#000}a{padding:14px 34px;border:4px solid #000;border-radius:10px;background:#ffd24a;color:#1c1426;font-size:22px;font-weight:900;text-decoration:none;box-shadow:0 6px 0 #000}a:hover,a:focus-visible{background:#fff}</style>
-<video controls playsinline preload="metadata" poster="media/trailer.jpg"><source src="media/trailer-1080.mp4" type='video/mp4; codecs="av01.0.08M.10,mp4a.40.2"'><source src="media/trailer.mp4" type="video/mp4"></video>
-<a href="./">Play free now</a></html>
+<video controls playsinline poster="media/trailer.jpg"></video>
+<a href="./">Play free now</a><script>
+/* the trailer comes in pieces, always a little ahead of where it is playing: 1440p, or 1080p on a slow line or a slow computer. iPhones read the playlist themselves; anything else gets the small file */
+const v = document.querySelector('video'), M = 'media/', small = () => { const t = v.currentTime, on = !v.paused; v.src = M + 'trailer.mp4'; v.currentTime = t; if (on) v.play(); };
+const type = c => `video/mp4; codecs="${c},mp4a.40.2"`, QHD = ['q', 'avc1.640033', 25e6], HD = ['h', 'avc1.64002a', 0];
+if (window.MediaSource?.isTypeSupported(type(HD[1]))) (async () => {
+  const can = await navigator.mediaCapabilities?.decodingInfo({ type: 'media-source', video: { contentType: `video/mp4; codecs="${QHD[1]}"`, width: 2560, height: 1440, bitrate: 22e6, framerate: 60 } }).catch(() => 0), start = async ([k, codec, need]) => {
+    const ms = new MediaSource(), list = await (await fetch(M + k + '.m3u8')).text(), len = [...list.matchAll(/EXTINF:([\d.]+)/g)].map(m => +m[1]), at = len.map((_, i) => len.slice(0, i).reduce((a, b) => a + b, 0)), get = async n => { const r = await fetch(M + n); if (!r.ok) throw Error(n); return r.arrayBuffer(); };
+    let first = performance.now(); const p0 = await get(k + '-0.mp4'); if (p0.byteLength * 8e3 / (performance.now() - first) < need) return false; const init = await get(k + '-init.mp4');
+    v.src = URL.createObjectURL(ms); await new Promise(r => ms.addEventListener('sourceopen', r, { once: true })); const b = ms.addSourceBuffer(type(codec)), done = f => new Promise((ok, no) => { b.onupdateend = ok; b.onerror = no; f(); }); ms.duration = at.at(-1) + len.at(-1); await done(() => b.appendBuffer(init));
+    const has = t => { for (let i = 0; i < b.buffered.length; i++) if (b.buffered.start(i) <= t + .05 && b.buffered.end(i) > t + .15) return true; return false; }; let busy = false, off = false;
+    const fill = async () => { if (busy || off) return; busy = true; try { for (;;) { const now = v.currentTime, i = at.findIndex((t, i) => t + len[i] > now && t < now + (v.paused && !now ? 1 : 14) && !has(Math.max(t, Math.min(now, t + len[i] - .3)))); if (i < 0) break; const d = i ? await get(`${k}-${i}.mp4`) : p0;
+      if (now > 12 && b.buffered.length && b.buffered.start(0) < now - 8) await done(() => b.remove(0, now - 6)); await done(() => b.appendBuffer(d)); if (!has(Math.max(at[i], Math.min(now, at[i] + len[i] - .3)))) break; }
+      if (ms.readyState === 'open' && has(ms.duration - .5) && has(v.currentTime)) ms.endOfStream(); } catch (e) { console.warn(e); off = true; small(); } busy = false; };
+    for (const e of ['play', 'timeupdate', 'seeking', 'waiting']) v.addEventListener(e, fill); await fill(); return true; };
+  try { if (!(can && can.supported && can.smooth && innerWidth * devicePixelRatio > 1000 && await start(QHD))) await start(HD); } catch (e) { console.warn(e); small(); } })();
+else if (v.canPlayType('application/vnd.apple.mpegurl')) { v.onerror = () => { v.onerror = null; small(); }; v.src = M + 'trailer.m3u8'; } else small();
+</script></html>

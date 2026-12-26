@@ -8,7 +8,7 @@
 
 <p align="center">No install. No sign-up. Click, and you're falling.</p>
 
-<p align="center"><a href="https://domw99.github.io/heistfall/trailer.html"><img src="media/trailer.webp" alt="Watch the HEISTFALL trailer" width="88%"></a><br><b><a href="https://domw99.github.io/heistfall/trailer.html">Watch the trailer</a></b> (48 seconds, sound on)</p>
+<p align="center"><a href="https://domw99.github.io/heistfall/trailer.html"><img src="media/trailer-card.webp" alt="Watch the HEISTFALL trailer" width="100%"></a><br>48 seconds, 1440p at 60 frames a second. Turn the sound on.</p>
 
 <img src="media/h-job.png" alt="The job" width="100%">
 
@@ -27,22 +27,38 @@
 
 <table>
 <tr>
-<td width="33%"><img src="media/map-1.jpg" alt="Bank of Regret" width="100%"></td>
-<td width="33%"><img src="media/map-2.jpg" alt="Hotel Slightly Tilted" width="100%"></td>
-<td width="33%"><img src="media/map-3.jpg" alt="Museum of Oops" width="100%"></td>
+<td width="50%"><img src="media/map-1.webp" alt="Bank of Regret" width="100%"></td>
+<td width="50%"><img src="media/map-2.webp" alt="Hotel Slightly Tilted" width="100%"></td>
 </tr>
 <tr>
-<td width="33%"><img src="media/map-4.jpg" alt="Unfinished Business" width="100%"></td>
-<td width="33%"><img src="media/map-5.jpg" alt="Casino Wobbleau" width="100%"></td>
-<td width="33%"><img src="media/map-6.jpg" alt="The Vertical Zoo" width="100%"></td>
+<td width="50%"><img src="media/map-3.webp" alt="Museum of Oops" width="100%"></td>
+<td width="50%"><img src="media/map-4.webp" alt="Unfinished Business" width="100%"></td>
+</tr>
+<tr>
+<td width="50%"><img src="media/map-5.webp" alt="Casino Wobbleau" width="100%"></td>
+<td width="50%"><img src="media/map-6.webp" alt="The Vertical Zoo" width="100%"></td>
 </tr>
 </table>
 
 Every round builds a new layout, hides the loot somewhere else and falls apart its own way.
 
-<img src="media/h-loot.png" alt="Most wanted" width="100%">
+<img src="media/h-loot.png" alt="142 things to steal" width="100%">
 
-<img src="media/loot.png" alt="Loot: Golden Goose $10,000, Entire T-Rex Head $15,000, Unpaid Panda $14,000, Emotional Support Crocodile $13,000, Entire Toilet $6,500, Occupied Portaloo $12,000, Buffet Lobster $2,400, CEO's Toupee $3,300, Furious Goose $9,500, Haunted Fax Machine $1,200, Elvis's Guitar $7,200, One Paperclip $2" width="100%">
+<img src="media/loot.webp" alt="Loot with prices: The Golden Goose $10,000, Entire T-Rex Head $15,000, Unpaid Panda $14,000, Extremely Calm Capybara $8,200, Pharaoh Who Needs a Nap $12,000, Wrecking Ball (Compact) $8,800, Claw Machine You Finally Beat $9,200, Emotional Support Crocodile $13,000, Eight-Pocket Octopus $7,400, Towel Swan (Conscious) $800, Cat Who Was Worshipped $6,800, Buffet Lobster $2,400, Entire Toilet $6,500, Carry-on Elephant $12,500, Private Hedgehog $1,450, Cement That Lifts $900, Furious Goose $9,500, Unhelpful Crystal Ball $6,600" width="100%">
+
+Every building has its own loot. Heavy things pay more and slow you down.
+
+<details>
+<summary><b>See all 142</b></summary>
+<br>
+<img src="media/loot-wall.webp" alt="Every item in the game, side by side" width="100%">
+</details>
+
+<img src="media/h-lord.png" alt="The Landlord wants his rent" width="100%">
+
+<img src="media/lords.webp" alt="The Landlord dressed for each of the six buildings: banker, hotel guest, museum guard, builder, casino star and zookeeper" width="100%">
+
+Same Landlord, six outfits. He smashes through walls to reach the richest thief nearby.
 
 <img src="media/h-moves.png" alt="Your moves" width="100%">
 

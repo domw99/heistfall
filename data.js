@@ -36,13 +36,29 @@ export const ITEMS = [
   // casino prizes
   I('teddy', '🧸', 'Teddy With a Past', 1900, 1, .32), I('windup', '🤖', 'Wind-up Uprising', 3400, 2, .32, 'honk'), I('train', '🚂', 'The 4:15 to Nowhere', 4800, 3, .36, 'honk'),
   I('jack', '🃏', 'Jack in a Mood', 2600, 2, .36, 'honk'),
+  // second delivery: anywhere, bank, hotel, museum, building site, casino, zoo
+  I('gnome', '🧙', 'Undercover Gnome', 1400, 2, .34), I('vacuum', '🤖', 'Robot Vacuum (Armed)', 1100, 2, .34),
+  I('piggy', '🐷', 'Somebody’s Life Savings', 2900, 2, .32), I('stapler', '📎', 'The Good Stapler', 380, .5, .28), I('cooler', '🚰', 'Water Cooler (Inhabited)', 2300, 5, .44), I('mug', '☕', 'World’s No. 7 Boss', 220, .4, .24),
+  I('minibar', '🧊', 'The Entire Minibar', 5400, 6, .44), I('swan', '🦢', 'Towel Swan (Conscious)', 800, .5, .34, 'live'), I('phone', '☎️', 'Room Service Hotline', 1250, 2, .32, 'honk'), I('cake', '🎂', 'Somebody’s Wedding Cake', 4300, 3, .4),
+  I('knight', '🛡️', 'Knight (Head Only)', 4800, 3, .36, 'spook'), I('pharaoh', '👳', 'Pharaoh Who Needs a Nap', 12000, 8, .46), I('wheel', '🛞', 'The Wheel, Version 1.0', 3600, 6, .4), I('modern', '🍌', 'Banana Taped to a Canvas', 9800, 1, .42),
+  I('toolbox', '🧰', 'Toolbox (Mostly Snacks)', 1700, 3, .34), I('jackhammer', '🔨', 'Library-Quiet Jackhammer', 3300, 5, .42), I('wreckball', '🎳', 'Wrecking Ball (Compact)', 8800, 10, .46), I('radio', '📻', 'Radio With No Off Switch', 2400, 2, .36, 'honk'),
+  I('roulette', '🎡', 'Honest Roulette Wheel', 7600, 6, .46), I('fuzzydice', '🎲', 'Fuzzy Dice', 640, .3, .3), I('aces', '🃏', 'Five Lucky Aces', 1500, .1, .28), I('magichat', '🎩', 'Rabbit in a Pay Dispute', 5600, 2, .36, 'live'),
+  I('sloth', '🦥', 'Getaway Sloth', 6200, 3, .4, 'live'), I('puffer', '🐡', 'Calm Pufferfish', 2900, 1, .32, 'live'), I('elephant', '🐘', 'Carry-on Elephant', 12500, 9, .5, 'live'), I('parrot', '🦜', 'Parrot Who Saw Everything', 3700, 1, .38, 'live'),
+  // third delivery, same order
+  I('plunger', '🪠', 'Royal Plunger', 950, 1, .34), I('pizza', '🍕', 'Pizza (Not Evidence)', 160, .6, .32), I('cactus', '🌵', 'Huggable Cactus', 520, 1, .32), I('clock', '⏰', 'Five More Minutes', 750, .8, .3, 'honk'), I('router', '📡', 'Next Door’s Wi-Fi', 1300, .8, .3),
+  I('shredder', '🗑️', 'Shredder Full of Proof', 1900, 4, .38), I('calculator', '🧮', 'Creative Accountant', 700, .5, .3), I('throne', '🪑', 'The Boss’s Good Chair', 3900, 4, .42), I('pen', '🖊️', 'The Bank’s Only Pen', 4100, .2, .3), I('espresso', '☕', 'Machine on Its Ninth Cup', 3300, 4, .38, 'honk'), I('stamp', '✅', 'Stamp of Approval', 1200, .6, .3), I('globe', '🌍', 'The Whole World', 6400, 4, .38),
+  I('pillow', '😴', 'Pillow (Still Asleep)', 260, .4, .34), I('hairdryer', '💨', 'Indoor Hurricane', 620, .6, .3), I('iron', '👔', 'Iron With a Temper', 480, 2, .3), I('trolley', '🛎️', 'Trolley, Porter Included', 4600, 6, .44), I('soaps', '🧼', 'Four Hundred Tiny Soaps', 340, 1, .32), I('roomkey', '🔑', 'Key to Room Not Found', 1500, .3, .3), I('bathtub', '🛁', 'Bath (Occupied)', 7200, 9, .46, 'live'),
+  I('meteor', '☄️', 'Meteorite, Still Warm', 8600, 8, .4), I('lamp', '🪔', 'Lamp (Genie at Lunch)', 7900, 2, .36), I('telescope', '🔭', 'Nosy Telescope', 3100, 3, .38), I('catstatue', '🐈‍⬛', 'Cat Who Was Worshipped', 6800, 5, .38, 'spook'), I('ammonite', '🐚', 'Snail, Extremely Late', 2700, 4, .36), I('shipbottle', '⛵', 'Ship, Somehow in a Bottle', 4400, 1, .34), I('cannon', '💣', 'Retired Circus Cannon', 5200, 8, .42),
+  I('trafficlight', '🚦', 'Traffic Light That Says No', 2100, 4, .4), I('paintcan', '🎨', 'Paint, Wet-ish', 280, 1, .3), I('barrow', '🛺', 'Builder’s Taxi', 1600, 4, .42), I('tapemeasure', '📏', 'Dishonest Tape Measure', 420, .4, .28), I('cement', '💪', 'Cement That Lifts', 900, 9, .4), I('boot', '🥾', 'Left Boot, Size 47', 190, 1, .32, 'fart'), I('bigmagnet', '🧲', 'Clingy Magnet', 2600, 3, .34),
+  I('cherries', '🍒', 'Jackpot Cherries', 3500, 1, .34), I('gumball', '🍬', 'Pre-Chewed Gumballs', 1350, 3, .36), I('neon', '🪧', 'Sign That Is Lying', 2800, 2, .38), I('mic', '🎤', 'Off-Key Microphone', 1700, .5, .32, 'honk'), I('cocktail', '🍹', 'Cocktail With Everything', 240, .4, .3), I('crystalball', '🔮', 'Unhelpful Crystal Ball', 6600, 3, .36), I('clawgame', '🕹️', 'Claw Machine You Finally Beat', 9200, 9, .46),
+  I('octopus', '🐙', 'Eight-Pocket Octopus', 7400, 2, .4, 'live'), I('capybara', '🟤', 'Extremely Calm Capybara', 8200, 6, .42, 'live'), I('hedgehog', '🦔', 'Private Hedgehog', 1450, .6, .3, 'live'), I('frog', '🐸', 'Prince, Slight Return', 2300, .6, .32, 'live'), I('owl', '🦉', 'Owl With a Degree', 4900, 1, .36, 'live'), I('crab', '🦀', 'Crab With a Knife', 3300, 1, .36, 'live'), I('koala', '🐨', 'Newly Single Koala', 6900, 3, .38, 'live'),
   // one at a time, never in the ordinary loot
   I('golden', '🪿', 'The Golden Goose', 10000, 2, .42, 'gold'),
 ];
 const id = {}; ITEMS.forEach((it, i) => { it.i = i; id[it.k] = i; });
 export const ID = id;
 const pick = s => s.trim().split(/\s+/).map(k => { if (!(k in id)) throw Error('unknown item ' + k); return id[k]; });
-const COMMON = ' cash cash moneybag moneybag sock bananapeel briefcase bucket loo whoopee penguin chicken goose ';
+const COMMON = ' cash cash moneybag moneybag sock bananapeel briefcase bucket loo whoopee penguin chicken goose gnome vacuum plunger pizza cactus clock router ';
 
 // Furniture: full size w (x), h (y), d (z). mu = grip, m = mass, b = bouncy
 export const PROPS = {
@@ -60,17 +76,17 @@ export const PROPS = {
 // nx,nz bays of 4 m; nf floors of 4 m. open: chance a room side has no wall. holes: missing floor. style picks materials.
 export const LEVELS = [
   { n: 'Bank of Regret', tag: 'Rolling chairs. Nine-hundred-pound safes. No witnesses.', nx: 6, nz: 4, nf: 9, sway: 1.5, open: .38, door: .34, glass: .14, holes: .07, atria: 1, zips: 3, style: 'bank', time: 'sunset',
-    loot: pick(COMMON + 'diamond trophy keyboard fax goldbar goldbar paperclip donut lockbox toupee'), props: ['desk', 'desk', 'chair', 'chair', 'safe', 'copier', 'vending', 'plant', 'sofa'] },
+    loot: pick(COMMON + 'diamond trophy keyboard fax goldbar goldbar paperclip donut lockbox toupee piggy stapler cooler mug shredder calculator throne pen espresso stamp globe'), props: ['desk', 'desk', 'chair', 'chair', 'safe', 'copier', 'vending', 'plant', 'sofa'] },
   { n: 'Hotel Slightly Tilted', tag: 'One huge atrium. Every bed is a trampoline.', nx: 5, nz: 5, nf: 11, sway: 2, open: .22, door: .5, glass: .04, holes: .05, atria: 3, zips: 4, style: 'hotel', time: 'dusk',
-    loot: pick(COMMON + 'bell flipflop champagne tv crown suitcase toilet chandelier robe'), props: ['bed', 'bed', 'bath', 'trolley', 'sofa', 'plant', 'piano', 'vending'] },
+    loot: pick(COMMON + 'bell flipflop champagne tv crown suitcase toilet chandelier robe minibar swan phone cake pillow hairdryer iron trolley soaps roomkey bathtub'), props: ['bed', 'bed', 'bath', 'trolley', 'sofa', 'plant', 'piano', 'vending'] },
   { n: 'Museum of Oops', tag: 'Giant halls. Priceless things. Terrible floors.', nx: 7, nz: 5, nf: 7, sway: 1, open: .62, door: .2, glass: .06, holes: .16, atria: 3, zips: 4, style: 'museum', time: 'morning',
-    loot: pick(COMMON + 'moai painting vase bone trexskull sword egg urn mummy'), props: ['statue', 'statue', 'showcase', 'showcase', 'crate', 'sofa'] },
+    loot: pick(COMMON + 'moai painting vase bone trexskull sword egg urn mummy knight pharaoh wheel modern meteor lamp telescope catstatue ammonite shipbottle cannon'), props: ['statue', 'statue', 'showcase', 'showcase', 'crate', 'sofa'] },
   { n: 'Unfinished Business', tag: 'A building site. No walls, bare girders, ziplines everywhere.', nx: 6, nz: 4, nf: 10, sway: 3, open: .84, door: .08, glass: 0, holes: .3, atria: 2, zips: 7, style: 'site', time: 'noon',
-    loot: pick(COMMON + 'drill hardhat cone sandwich duck blueprint copper portaloo'), props: ['barrel', 'barrel', 'mixer', 'bricks', 'crate', 'crate', 'trampoline'] },
+    loot: pick(COMMON + 'drill hardhat cone sandwich duck blueprint copper portaloo toolbox jackhammer wreckball radio trafficlight paintcan barrow tapemeasure cement boot bigmagnet'), props: ['barrel', 'barrel', 'mixer', 'bricks', 'crate', 'crate', 'trampoline'] },
   { n: 'Casino Wobbleau', tag: 'Neon, slot machines, and it sways both ways first.', nx: 6, nz: 5, nf: 8, sway: 9, open: .5, door: .22, glass: .16, holes: .09, atria: 2, zips: 4, style: 'casino', time: 'night',
-    loot: pick(COMMON + 'slot dice disco ring chips lobster guitar shades goldbar teddy windup train jack'), props: ['slots', 'slots', 'slots', 'table', 'table', 'piano', 'sofa', 'chair', 'bear'] },
+    loot: pick(COMMON + 'slot dice disco ring chips lobster guitar shades goldbar teddy windup train jack roulette fuzzydice aces magichat cherries gumball neon mic cocktail crystalball clawgame'), props: ['slots', 'slots', 'slots', 'table', 'table', 'piano', 'sofa', 'chair', 'bear'] },
   { n: 'The Vertical Zoo', tag: 'Ten floors of animals. None of them consented to this.', nx: 5, nz: 5, nf: 10, sway: 3, open: .5, door: .2, glass: .14, holes: .12, atria: 3, zips: 5, style: 'zoo', time: 'morning',
-    loot: pick(COMMON + 'flamingo flamingo tortoise croc monkey monkey panda snake keys fish giraffe peanuts'), props: ['cage', 'cage', 'trough', 'hay', 'hay', 'palm', 'palm', 'crate', 'trampoline'] },
+    loot: pick(COMMON + 'flamingo flamingo tortoise croc monkey monkey panda snake keys fish giraffe peanuts sloth puffer elephant parrot octopus capybara hedgehog frog owl crab koala'), props: ['cage', 'cage', 'trough', 'hay', 'hay', 'palm', 'palm', 'crate', 'trampoline'] },
 ];
 
 // c main colour, d second colour, k costume, l level that unlocks it
