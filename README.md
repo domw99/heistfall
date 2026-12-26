@@ -60,6 +60,16 @@ Every building has its own loot. Heavy things pay more and slow you down.
 
 Same Landlord, six outfits. He smashes through walls to reach the richest thief nearby.
 
+<img src="media/h-crew.png" alt="26 thieves. One is a hot dog." width="100%">
+
+<img src="media/crew.webp" alt="All 26 thieves: Classic Crook, Gran, Raccoon, Banana, Rubber Duck, Toast, Chef, Cactus, Shark, Pirate, Robot, Clown, Astronaut, Ghost, Traffic Cone, Frog Prince, Devil, Solid Gold, Undercover Pigeon, Ninja, Hot Dog, Eight-Armed Robber, Vampire, Dented Knight, Tiny-Armed Robber and Alien" width="100%">
+
+Start with six. Level up to unlock the rest, all the way to the Alien at level 25.
+
+<img src="media/gear.webp" alt="Dressed-up thieves: a chef in a stolen saucepan, a T-rex in a crown and tie, a gran in a viking helmet, a hot dog in a fedora, a shark with a birthday cake on its head, an alien sheriff, a robot in a toadstool cap and a raccoon wizard" width="100%">
+
+Then dress them up. There are 92 hats, glasses, moustaches, neck pieces, wristbands and colours to earn, and every one fits every thief.
+
 <img src="media/h-moves.png" alt="Your moves" width="100%">
 
 | Key | Move |
@@ -71,7 +81,7 @@ Same Landlord, six outfits. He smashes through walls to reach the richest thief 
 | Right click | Grappling hook |
 | <kbd>F</kbd> | Throw loot |
 
-Play online, open a private room with a four-letter code, or go solo. Bots fill the empty spots. Touch and gamepad controls are built in.
+Play online, open a private room with a four-letter code, or go solo. Up to eight play at once, and bots fill the empty spots. Your crew stays together until you leave, and after every heist you get 15 seconds to vote for the next building. Touch and gamepad controls are built in.
 
 <p align="center"><a href="https://domw99.github.io/heistfall/"><img src="media/play.png" alt="Play now, free" width="360"></a></p>
 
