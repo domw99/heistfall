@@ -651,9 +651,9 @@ export class Landlord extends Character {
 const LU = .3, LF = .27, CURL = 9, SPLAY = 10, HN = 11;
 const armCache = [];
 // a sleeve along -z with gathered cloth: folds that lean round the arm, tightest at the elbow and above the cuff
-function sleeve(r0, r1, len, c, seed, ro, amp) {
+function sleeve(r0, r1, len, c, seed, ro, amp, tuck) { // tuck: it ends inside a cuff, so the folds die out before it
   const cols = list(c), n = seg(52), P = [], N = [], C = [], fold = (u, a) => { let f = 0; for (const [at, k, w, lean] of [[.05, .9, .045, .05], [.17, .75, .04, -.06], [.3, .5, .05, .07], [.52, .3, .06, -.08], [.7, .55, .045, .06], [.83, .85, .038, -.045], [.95, 1, .04, .03]]) { const e = (u - at - lean * sin(a + seed * 1.7 + at * 9)) / w; f += k * exp(-e * e) * (.62 + .38 * cos(a * 2 + at * 17 + seed)); } return f; };
-  const rad = (u, a) => mix(r0, r1, u) + amp * .0042 * fold(u, a), at = (u, a) => { const v = clamp(u), out = u < 0 ? -u : u > 1 ? u - 1 : 0, R = rad(v, a), e = min(1, out * len / (u < 0 ? r0 : r1)), r = R * sqrt(1 - e * e); return [sin(a) * r, cos(a) * r, -v * len + (u < 0 ? 1 : -1) * e * (u < 0 ? r0 : r1)]; };
+  const rad = (u, a) => mix(r0, r1, u) + amp * .0042 * fold(u, a) * (tuck ? 1 - ease((u - .84) / .1) : 1), at = (u, a) => { const v = clamp(u), out = u < 0 ? -u : u > 1 ? u - 1 : 0, R = rad(v, a), e = min(1, out * len / (u < 0 ? r0 : r1)), r = R * sqrt(1 - e * e); return [sin(a) * r, cos(a) * r, -v * len + (u < 0 ? 1 : -1) * e * (u < 0 ? r0 : r1)]; };
   const A = new THREE.Vector3(), B2 = new THREE.Vector3(), E = new THREE.Vector3(), vert = (u, a, col) => { const p = at(u, a), h = .004, q = clamp(u, -r0 / len + .02, 1 + r1 / len - .02), z = at(q, a); A.fromArray(at(q + h, a)).sub(E.fromArray(z)); B2.fromArray(at(q, a + .02)).sub(E); A.cross(B2).normalize().negate(); const s = .74 + .3 * min(1, fold(clamp(u), a) * .8 + (amp ? 0 : 1)); P.push(...p); N.push(A.x, A.y, A.z); C.push(col[0] * s, col[1] * s, col[2] * s); };
   const rows = [], cap0 = r0 / len, cap1 = r1 / len; for (let i = 0; i < 5; i++) rows.push([-cap0 * cos(i / 5 * PI / 2), -cap0 * cos((i + 1) / 5 * PI / 2), 0]); cols.forEach((q, j) => { const k = Math.ceil(seg(44) / cols.length); for (let i = 0; i < k; i++) rows.push([(j + i / k) / cols.length, (j + (i + 1) / k) / cols.length, j]); }); for (let i = 0; i < 4; i++) rows.push([1 + cap1 * sin(i / 4 * PI / 2), 1 + cap1 * sin((i + 1) / 4 * PI / 2), cols.length - 1]);
   for (const [u, v, j] of rows) for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU, q = rgb(cols[j]); for (const [x, y] of [[u, a], [u, b], [v, b], [u, a], [v, b], [v, a]]) vert(x, y, q); }
@@ -668,13 +668,13 @@ function armParts(i) {
   const old = det; det = .84;
   const side = s => ({
     upper: done([sleeve(.064 * fat, .055 * fat, LU, w.sleeve, s, cloth, amp)]),
-    fore: done([sleeve(.0565 * fat, .0395 * fat, LF - .03, sleeveC, s * 2, cloth, amp),
+    fore: done([sleeve(.0565 * fat, .0385 * fat, LF - .055, sleeveC, s * 2, cloth, amp, 1),
       rib(band, .0405 * fat, .05, w.fin || w.bot || w.plate ? 0 : w.fur ? .05 : .028, w.fin ? {} : { r: cloth > .7 ? .92 : .6 }).map(g => g.rotateX(-PI / 2).translate(0, 0, -LF + .06)),
       w.spike && [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => spine(k * 2.4, -.03 - k * .021, .048, .028).map(g => g.rotateX(PI / 2))),
       w.spikecuff && [0, 1, 2, 3, 4, 5].map(k => cyl(0, .009, .028, '#dfe3ea', sin(k * TAU / 6) * .064, cos(k * TAU / 6) * .064, -LF + .03, { rz: -k * TAU / 6, m: 1, r: .25, n: 8 })),
       w.ring && [0, 1, 2].map(k => ball(.0085, GOLD, s * .05, .012, -.17 + k * .026, { m: 1, r: .25, n: 10 })),
       w.bot && [0, 1, 2].map(k => ringg(.052 - k * .003, .005, '#5b6672', 0, 0, -.06 - k * .05, {})),
-      w === W.ghost && flute(rev([[.05, .06], [.052, .03], [.062, 0], [.075, -.03], [.07, -.028], [.045, .03]], '#eef2ff', 0, 0, 0, { n: 30, seg: 9, r: .85 }), 7, y => clamp(.03 - y, 0, .1) * 1.2).flat(9).map(g => g.rotateX(PI / 2).translate(0, 0, -LF + .045)),
+      w === W.ghost && flute(rev([[.05, .06], [.052, .03], [.062, 0], [.075, -.03], [.07, -.028], [.045, .03]], '#eef2ff', 0, 0, 0, { n: 112, seg: 22, r: .62 }), 7, y => clamp(.03 - y, 0, .1) * 1.2).flat(9).map(g => g.rotateX(PI / 2).translate(0, 0, -LF + .045)),
       w === W.clown && flute(rev([[.04, .012], [.07, .01], [.082, 0], [.07, -.01], [.04, -.012]].reverse(), '#ff3d6e', 0, 0, 0, { n: 90, seg: 8 }), 10, .08).flat(9).map(g => g.rotateX(PI / 2).translate(0, 0, -LF + .03)),
       w === W.astro && [box(.055, .014, .06, '#26324a', 0, .056, -.15, { b: .005 }), box(.042, .006, .042, '#5ff2ff', 0, .064, -.15, { e: .8, b: .002 })]]),
     hand: handOf(w, s, H, tip),
@@ -690,7 +690,10 @@ function handOf(w, s, H, tip) {
   if (pro) { // a leather patch with piping, or three stitched darts, on the back of the hand
     const back = (u, v) => { const z = -.026 - v * .046, hw = mix(.014, .0245, v); return [mix(-hw, hw, u) - v * .0015, z]; }, soft = w.panel || shadeOf(H, .86);
     if (w.bare) extra.push([0, panel(back, .0014, soft, .8, 14, 14, .3)], [0, tube(Array.from({ length: 33 }, (_, k) => { const a = k / 32 * TAU, q = max(abs(cos(a)), abs(sin(a))), r = .5 / q * mix(1, .84, (min(abs(cos(a)), abs(sin(a))) / q) ** 3), p = down(...back(.5 + cos(a) * r, .5 + sin(a) * r)); return p.slice(0, 3).map((v, m) => v + p[m + 3] * .0008); }), () => .00125, w.cuff, .6)]);
-    else for (const m of [0, 1, 2]) extra.push([0, tube(Array.from({ length: 9 }, (_, k) => { const t = k / 8, x = mix((KN[m][0] + KN[m + 1][0]) / 2, (KN[m][0] + KN[m + 1][0]) * .3, t), p = down(x, mix(-.079, -.034, t)); return p.slice(0, 3).map((v, q) => v + p[q + 3] * .0006); }), fat(.0021, .3), shadeOf(H, .72), .8)]);
+    else if (kindOf(w, 'cactus')) for (const [x, z] of [[-.012, -.036], [.009, -.044], [-.006, -.058], [.014, -.066], [-.018, -.07]]) { const p = down(x, z); extra.push([0, cyl(0, .0026, .017, '#fff6d8', p[0] + p[3] * .006, p[1] + p[4] * .006, p[2] + p[5] * .006, { rx: Math.atan2(p[5], p[4]), rz: -Math.asin(clamp(p[3], -1, 1)), n: 7, r: .5 })]); }
+    else if (kindOf(w, 'knight')) { for (const [z, hw, c] of [[-.03, .019, '#8f9bab'], [-.046, .0225, '#c9d4e2'], [-.062, .026, '#dfe7f0']]) extra.push([0, panel((u, v) => [mix(-hw, hw, u) - .001, z - v * .02], .0032, c, .3, 14, 5, 0)]); [0, 1, 2, 3].forEach(i => extra.push(on(i, 0, .004, thick(i) * .86, ball(thick(i) * .7, '#f2c94c', 0, 0, 0, { sy: .55, m: 1, r: .3, n: 14 })))); }
+    else if (kindOf(w, 'astro') || kindOf(w, 'cone') || kindOf(w, 'ninja')) { extra.push([0, panel(back, .0022, shadeOf(H, kindOf(w, 'ninja') ? 1.45 : .8), .75, 14, 14, .3)]); [0, 1, 2, 3].forEach(i => extra.push(on(i, 0, .016, thick(i) * .93, ball(thick(i) * .62, kindOf(w, 'astro') ? '#ff8a2a' : kindOf(w, 'cone') ? '#d8ff3a' : shadeOf(H, 1.45), 0, 0, 0, { sy: .4, sz: 1.35, r: .6, n: 14 })))); }
+    else if (H !== w.skin) for (const m of [0, 1, 2]) extra.push([0, tube(Array.from({ length: 13 }, (_, k) => { const t = k / 12, x = mix((KN[m][0] + KN[m + 1][0]) / 2, (KN[m][0] + KN[m + 1][0]) * .3, t), p = down(x, mix(-.074, -.04, t)); return p.slice(0, 3).map((v, q) => v + p[q + 3] * .0012); }), fat(.0021, .8), shadeOf(H, .86), .6)]); // sewn ridges, as on every cartoon glove; none on bare hands
   }
   if (w.ring || w === W.gran) extra.push(on(2, 0, .024, 0, ringg(thick(2) * 1.02, .0032, GOLD, 0, 0, 0, { m: 1, r: .2 })));
   if (w === W.gran) extra.push(on(2, 0, .024, .017, gem(.0085, '#7df3ff', 0, 0, 0, { r: .1 })));
@@ -744,7 +747,7 @@ export class Arms {
       } else if (pose === 'slide') { const j = sin(t * 41) * .004;
         s > 0 ? H_(o, s, .47, -.3 + j, -.2, .75, .15, -.55, -.1, -1, -.1, .2, .9) : H_(o, s, .3, -.23 + j, -.43, .1, .35, -.95, -.25, -1, -.2, .28, .6);
       } else if (pose === 'wallrun') { const drag = sin(ph * 2), sw = cos(ph + 1.25);
-        s === side ? H_(o, s, .43 + drag * .004, -.05 + drag * .022 + sin(t * 37) * .002, -.42 + sw * .03, .16, .66, -.72, 1, -.1, .12, .14, .85) : H_(o, s, .34 + sw * .02, -.27 + sw * .045, -.33 - sw * .04, .35, .25, -.9, -.5, -.85, -.1, .3, .5);
+        s === side ? H_(o, s, .43 + drag * .004, -.075 + drag * .022 + sin(t * 37) * .002, -.43 + sw * .03, .1, .9, -.42, .78, -.1, -.62, .1, .8) /* palm on the wall, turned enough to see the whole hand */ : H_(o, s, .34 + sw * .02, -.27 + sw * .045, -.33 - sw * .04, .35, .25, -.9, -.5, -.85, -.1, .3, .5);
       } else if (pose === 'climb') { const c = ((this.cyc + (s > 0 ? 0 : .5)) % 1), pull = c < .62, u = pull ? 1 - ease(c / .62) : ease((c - .62) / .38), lift = pull ? 0 : sin((c - .62) / .38 * PI);
         H_(o, s, .23 + lift * .04, mix(-.33, .2, u), -.4 + lift * .07, -.08, 1, mix(-.35, -.12, u), 0, -.15 - lift * .2, -1, pull ? .42 : .12, .35);
       } else if (pose === 'mantle') { const a = ease(T / .1), b = ease((T - .12) / .34);
