@@ -81,7 +81,7 @@ Then dress them up. There are 92 hats, glasses, moustaches, neck pieces, wristba
 | Right click | Grappling hook |
 | <kbd>F</kbd> | Throw loot |
 
-Play online, open a private room with a four-letter code, or go solo. Up to eight play at once, and bots fill the empty spots. Your crew stays together until you leave, and after every heist you get 15 seconds to vote for the next building. Touch and gamepad controls are built in.
+Play online, open a private room with a four-letter code, or go solo. Up to eight play at once, and bots fill the empty spots. Your crew stays together until you leave, and after every heist you get 15 seconds to vote for the next building. Touch and gamepad controls are built in. For the new Steam Controller, use Chrome or Edge and press **Connect Steam Controller** in Settings.
 
 <p align="center"><a href="https://domw99.github.io/heistfall/"><img src="media/play.png" alt="Play now, free" width="360"></a></p>
 
