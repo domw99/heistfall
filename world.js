@@ -1,5 +1,5 @@
 // The host's rules: collapse, furniture, loot, fights, scoring and bots. No DOM.
-import { WEAR, twistOf, ITEMS, ID, LEVELS, PROPS, BOT_NAMES, SKINS } from './data.js';
+import { WEAR, TINTED, STYLES, twistOf, ITEMS, ID, LEVELS, PROPS, BOT_NAMES, SKINS } from './data.js';
 import { B, ROUND, EVAC, R, CAP, G, clamp, toward, rng, tilt, genMap, drop, stands, near, cast, cellAt, cellPos, newPlayer, stepPlayer, setTilt, weight, value, comboOf } from './physics.js';
 export const MAXP = 8;
 const say = (S, k, o = {}) => S.ev.push({ k, ...o });
@@ -338,4 +338,4 @@ function decide(S, p, dt) {
   if (p.on && p.run > .7 && r() < dt * .25) a.cr = .5; if ((a.cr = (a.cr || 0) - dt) > 0) inp.crouch = true;
   return inp;
 }
-export function makeBot(id, others = [], r = Math.random) { const used = others.map(p => p.n), left = SKINS.map((_, i) => i).filter(i => !others.some(p => p.skin === i)), names = BOT_NAMES.filter(n => !used.includes(n)); return newPlayer(id, names[r() * names.length | 0], left[r() * left.length | 0] ?? 0, true, r() < .4 ? 0 : WEAR.reduce((f, [l, b]) => f | (r() < .6 ? 0 : r() * l.length | 0) << b, (r() < .75 ? 0 : 1 + r() * 3 | 0) << 12)); } // regulars, with things they have earned
+export function makeBot(id, others = [], r = Math.random) { const used = others.map(p => p.n), left = SKINS.map((_, i) => i).filter(i => !others.some(p => p.skin === i)), names = BOT_NAMES.filter(n => !used.includes(n)); return newPlayer(id, names[r() * names.length | 0], left[r() * left.length | 0] ?? 0, true, r() < .4 ? 0 : WEAR.reduce((f, [l, b]) => f | (r() < .6 ? 0 : r() * l.length | 0) << b, (r() < .75 ? 0 : 1 + r() * (STYLES.length - 1) | 0) << TINTED)); } // regulars, with things they have earned
