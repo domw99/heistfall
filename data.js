@@ -98,6 +98,9 @@ export const SKINS = [
   K('Pirate', 3, '#e8b48c', '#b3202c', 'pirate'), K('Robot', 4, '#b9c7d3', '#ff5a4f', 'robot'), K('Clown', 4, '#fff1e6', '#ff3d6e', 'clown'),
   K('Astronaut', 5, '#f5f7fb', '#3f6fd8', 'astro'), K('Ghost', 6, '#eef2ff', '#a9b6e8', 'ghost'), K('Traffic Cone', 7, '#ff7a2f', '#ffffff', 'cone'),
   K('Frog Prince', 8, '#79c94f', '#ffd23f', 'frog'), K('Devil', 10, '#e5383b', '#7a1020', 'devil'), K('Solid Gold', 12, '#ffd54a', '#b8860b', 'gold'),
+  K('Undercover Pigeon', 9, '#8794a6', '#d9b57d', 'pigeon'), K('Ninja', 11, '#343a63', '#e5383b', 'ninja'), K('Hot Dog', 13, '#dd5a33', '#ffd21f', 'hotdog'),
+  K('Eight-Armed Robber', 14, '#f2637e', '#2b3566', 'octopus'), K('Vampire', 16, '#d6d0ee', '#c4162f', 'vampire'), K('Dented Knight', 18, '#c9d4e2', '#d8303c', 'knight'),
+  K('Tiny-Armed Robber', 20, '#23b39a', '#ff8a3c', 'trex'), K('Alien', 25, '#8fe36a', '#ff4fc3', 'alien'),
 ];
 // Earned by doing things, kept for good and worn over any costume: k = model, n = name, c = what is counted, of = how often, s = what to do. Position in the list is what travels between players: only add at the end, as many as its slot in WEAR holds
 const E = (k, n, c, of, s) => ({ k, n, c, of, s });
