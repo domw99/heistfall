@@ -5,6 +5,7 @@
 <a href="./">Play free now</a><script>
 /* the trailer comes in pieces, always a little ahead of where it is playing: 1440p, or 1080p on a slow line or a slow computer. iPhones read the playlist themselves; anything else gets the small file */
 const v = document.querySelector('video'), M = 'media/', small = () => { const t = v.currentTime, on = !v.paused; v.src = M + 'trailer.mp4'; v.currentTime = t; if (on) v.play(); };
+v.volume = .4; // the mix is loud; about 8 dB down, and the slider still goes up
 const type = c => `video/mp4; codecs="${c},mp4a.40.2"`, QHD = ['q', 'avc1.640033', 25e6], HD = ['h', 'avc1.64002a', 0];
 if (window.MediaSource?.isTypeSupported(type(HD[1]))) (async () => {
   const can = await navigator.mediaCapabilities?.decodingInfo({ type: 'media-source', video: { contentType: `video/mp4; codecs="${QHD[1]}"`, width: 2560, height: 1440, bitrate: 22e6, framerate: 60 } }).catch(() => 0), start = async ([k, codec, need]) => {
