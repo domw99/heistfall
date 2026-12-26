@@ -366,3 +366,4 @@ class EffectComposer {
 }
 
 export { EffectComposer };
+
