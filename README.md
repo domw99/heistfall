@@ -8,16 +8,18 @@
 
 <p align="center">No install. No sign-up. Click, and you're falling.</p>
 
+<p align="center"><a href="https://domw99.github.io/heistfall/trailer.html"><img src="media/trailer.webp" alt="Watch the HEISTFALL trailer" width="88%"></a><br><b><a href="https://domw99.github.io/heistfall/trailer.html">Watch the trailer</a></b> (48 seconds, sound on)</p>
+
 <img src="media/h-job.png" alt="The job" width="100%">
 
 <table>
 <tr>
-<td width="50%"><img src="media/run.webp" alt="First-person run through a building site" width="100%"><br><b>Get in.</b> Vault, slide, wall run, grapple and zipline through a tower that's losing floors as you cross them.</td>
-<td width="50%"><img src="media/loot-run.webp" alt="Running through the zoo with loot in hand" width="100%"><br><b>Grab everything.</b> Loot piles up on your back. Drop into a green chute to bank it, or it doesn't count.</td>
+<td width="50%"><img src="media/run.webp" alt="First-person parkour through three collapsing buildings" width="100%"><br><b>Get in.</b> Vault, slide, wall run, grapple and zipline through a tower that's losing floors as you cross them.</td>
+<td width="50%"><img src="media/loot-run.webp" alt="Thieves carrying loot through the bank and the building site" width="100%"><br><b>Grab everything.</b> Loot piles up on your back. Drop into a green chute to bank it, or it doesn't count.</td>
 </tr>
 <tr>
-<td width="50%"><img src="media/rivals.webp" alt="Rival thieves fighting around a chute" width="100%"><br><b>Trust nobody.</b> Charge rivals, land on their heads and take what falls out. Dodge the Landlord, who wants his rent.</td>
-<td width="50%"><img src="media/collapse.webp" alt="The casino collapses at night" width="100%"><br><b>Get out.</b> Jump before it lands. The later you leap, the more your haul is worth.</td>
+<td width="50%"><img src="media/rivals.webp" alt="A thief lands on a loaded rival and the loot flies out, then the Landlord attacks" width="100%"><br><b>Trust nobody.</b> Charge rivals, land on their heads and take what falls out. Dodge the Landlord, who wants his rent.</td>
+<td width="50%"><img src="media/collapse.webp" alt="The building site and the casino collapse" width="100%"><br><b>Get out.</b> Jump before it lands. The later you leap, the more your haul is worth.</td>
 </tr>
 </table>
 
