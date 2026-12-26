@@ -67,3 +67,4 @@ const LuminosityHighPassShader = {
 };
 
 export { LuminosityHighPassShader };
+
