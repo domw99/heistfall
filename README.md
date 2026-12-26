@@ -14,11 +14,11 @@
 
 <table>
 <tr>
-<td width="50%"><img src="media/run.webp" alt="First-person running and ziplining, a duck flipping in mid-air and an octopus on a grappling hook" width="100%"><br><b>Get in.</b> Vault, slide, wall run, double jump into a flip, swing on your grappling hook and ride ziplines through a tower that's losing floors as you cross them.</td>
-<td width="50%"><img src="media/loot-run.webp" alt="A thief takes a painting, a ninja leaps out of the bank with a sack of money, and a raccoon runs off with a golden goose" width="100%"><br><b>Grab everything.</b> Loot piles up on your back. Drop into a green chute to bank it, or it doesn't count.</td>
+<td width="50%"><img src="media/run.webp" alt="First-person running with a stolen dice, a crowned T-rex flipping in mid-air, a vampire on a grappling hook and a first-person zipline ride" width="100%"><br><b>Get in.</b> Vault, slide, wall run, double jump into a flip, swing on your grappling hook and ride ziplines through a tower that's losing floors as you cross them.</td>
+<td width="50%"><img src="media/loot-run.webp" alt="A knight grabs a piggy bank next to the vault, a gran leaps across the sunset and a frog prince carries a slot machine over the rooftops" width="100%"><br><b>Grab everything.</b> Loot piles up on your back. Drop into a green chute to bank it, or it doesn't count.</td>
 </tr>
 <tr>
-<td width="50%"><img src="media/rivals.webp" alt="A thief lands on a loaded rival and the loot flies out, then the Landlord comes down a zipline" width="100%"><br><b>Trust nobody.</b> Charge rivals, land on their heads and take what falls out. Dodge the Landlord, who wants his rent and rides the ziplines too.</td>
+<td width="50%"><img src="media/rivals.webp" alt="A banana stomps an alien, the Landlord smacks a thief through the air, then he charges" width="100%"><br><b>Trust nobody.</b> Charge rivals, land on their heads and take what falls out. Dodge the Landlord, who wants his rent and rides the ziplines too.</td>
 <td width="50%"><img src="media/collapse.webp" alt="The building site and the casino collapse" width="100%"><br><b>Get out.</b> Jump before it lands. The later you leap, the more your haul is worth.</td>
 </tr>
 </table>
