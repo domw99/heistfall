@@ -1,5 +1,5 @@
 // Player-to-player connections. The host's browser is the server; PeerJS only introduces people to each other.
-const PRE = 'timber-fp-v12-';
+const PRE = 'timber-fp-v13-';
 export const PUBLIC = ['PUB1', 'PUB2', 'PUB3', 'PUB4', 'PUB5'];
 export const newCode = () => Array.from({ length: 4 }, () => 'BCDFGHJKLMNPQRSTVWXZ'[Math.random() * 20 | 0]).join('');
 export const nextCode = c => [...c].map(l => 'BCDFGHJKLMNPQRSTVWXZ'['BCDFGHJKLMNPQRSTVWXZ'.indexOf(l) + 1] || 'B').join('');

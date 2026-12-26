@@ -143,7 +143,7 @@ export const setTilt = (E, th, ruin = 0) => { E.th = th; E.ruin = ruin; E.c = Ma
 export const POSES = ['ground', 'air', 'slide', 'wallrun', 'climb', 'mantle', 'hang', 'dash', 'stun', 'para', 'cheer'];
 export const newPlayer = (id, n, skin, bot = false) => ({
   id, n, skin, bot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, on: 0, gx: 0, gy: 1, gz: 0, coy: 0, buf: 0, run: 0, slide: 0, low: 0, air: 0,
-  wall: 0, wx: 0, wz: 0, wt: 0, lwx: 0, lwz: 0, lwt: 0, wc: 0, climb: 0, climbed: 0, man: null, mcd: 0, zip: null, zcd: 0, hk: null, hcd: 0, dash: 0, dcd: 0, dbu: 0, dec: 0, tk: .45, dbl: 0, stun: 0, inv: 0, roll: 0, trip: 0, ox: 0, oy: 0, oz: 0, lvy: 0, cr: 0,
+  wall: 0, wx: 0, wz: 0, wt: 0, lwx: 0, lwz: 0, lwt: 0, wc: 0, climb: 0, climbed: 0, man: null, mcd: 0, zip: null, zcd: 0, hk: null, hcd: 0, dash: 0, dcd: 0, dbu: 0, hbu: 0, sc: 0, dec: 0, tk: .45, dbl: 0, stun: 0, inv: 0, roll: 0, trip: 0, ox: 0, oy: 0, oz: 0, lvy: 0, cr: 0,
   st: [], bank: 0, out: 0, np: 0, pu: '', pt: 0, fuse: 0, tick: 0, pose: 'ground', side: 0, flow: 0, nem: null, brk: [], fx: [], s: { bonks: 0, bonked: 0, items: 0, best: 0, drops: 0, wall: 0, smash: 0, eggs: 0, even: 0, stomps: 0 },
 });
 export const weight = p => p.st.reduce((a, i) => a + ITEMS[i].w, 0);
@@ -185,8 +185,8 @@ export function stepPlayer(p, inp, E, dt) {
 }
 function move(p, inp, E, dt) {
   const { c, s } = E, W = Math.max(0, weight(p)), wm = Math.max(.72, 1 - W * .013), coffee = p.pu === 'coffee' || E.fast ? 1.22 : 1, g = G * (E.gm || 1);
-  const near = p.man && (1 - p.man.t) * p.man.d < .25, keep = near ? [p.buf, p.dbu] : null; for (const k of ['buf', 'dbu', 'coy', 'mcd', 'zcd', 'hcd', 'dcd', 'stun', 'inv', 'roll', 'trip', 'lwt', 'wc']) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
-  if (keep) [p.buf, p.dbu] = keep; /* a press near the end of a climb waits for the feet */ if (inp.jump) p.buf = .15; if (inp.dash) p.dbu = .2;
+  const near = p.man && (1 - p.man.t) * p.man.d < .25, keep = near ? [p.buf, p.dbu, p.hbu] : null; for (const k of ['buf', 'dbu', 'hbu', 'sc', 'coy', 'mcd', 'zcd', 'hcd', 'dcd', 'stun', 'inv', 'roll', 'trip', 'lwt', 'wc']) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
+  if (keep) [p.buf, p.dbu, p.hbu] = keep; /* a press near the end of a climb waits for the feet */ if (inp.jump) p.buf = .15; if (inp.dash) p.dbu = .2; if (inp.hook) p.hbu = .2; else if (!inp.hookHold) p.hbu = 0;
   p.cr = inp.crouch ? (p.cr || 0) + dt : 0;
   const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), fx = -sy, fz = -cy, rx = cy, rz = -sy, ctl = p.stun > 0 ? 0 : 1;
   let mx = (inp.mx || 0) * ctl, mz = (inp.mz || 0) * ctl; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
@@ -209,7 +209,7 @@ function move(p, inp, E, dt) {
     p.pose = 'hang'; p.on = 0; p.flow = Math.min(1, p.flow + dt * .6);
     const lx = (q.b[0] - q.a[0]) / q.l * a.dir, ly = (q.b[1] - q.a[1]) / q.l * a.dir, lz = (q.b[2] - q.a[2]) / q.l * a.dir;
     const ux = lx * a.v + a.u[0], uy = ly * a.v + a.u[1]; p.vx = ux * c + uy * s; p.vy = -ux * s + uy * c; p.vz = lz * a.v + a.u[2];
-    if (a.t <= 0 || a.t >= 1 || p.buf > 0 || p.stun > 0) { p.zip = null; p.zcd = .7; if (p.buf > 0) { p.vy = Math.max(p.vy * .3, 0) + 6.4; p.buf = 0; say(p, 'jump'); } p.on = 0; p.dbl = 1; }
+    const kick = p.dbu > 0 && p.dcd <= 0 && ctl; if (a.t <= 0 || a.t >= 1 || p.buf > 0 || p.stun > 0 || kick || inp.crouch && p.cr < .1) { p.zip = null; p.zcd = .7; if (p.buf > 0) { p.vy = Math.max(p.vy * .3, 0) + 6.4; p.vx += wx * 4; p.vz += wz * 4; p.buf = 0; say(p, 'jump'); } else if (a.t >= 1) p.vy = Math.max(p.vy, 3.2); /* a hop off the end */ p.on = 0; p.dbl = 1; } // jump leaves towards where you push, charge kicks off, slide lets go
     return after(p, E);
   }
 
@@ -223,9 +223,9 @@ function move(p, inp, E, dt) {
   if (p.dec > 0) { p.dec -= dt; const v = Math.hypot(p.vx, p.vz); if (v > 10.5) { const k = (10.5 + (v - 10.5) * Math.exp(-dt * 16)) / v; p.vx *= k; p.vz *= k; } } // the charge runs out, it does not hit a wall
 
   // grappling hook
-  if (inp.hook && ctl && p.hcd <= 0 && !p.hk) {
+  if (p.hbu > 0 && ctl && p.hcd <= 0 && !p.hk) { p.hbu = 0;
     const cp = Math.cos(p.pitch), dx = fx * cp, dy = Math.sin(p.pitch), dz = fz * cp, e = inp.at || (() => { const h = wcast(E, p.x - s * EYE, p.y + c * EYE, p.z, dx, dy, dz, 30); return h && !h.inside && h.t > 2 ? { x: p.x - s * EYE + (dx * c - dy * s) * h.t, y: p.y + c * EYE + (dx * s + dy * c) * h.t, z: p.z + dz * h.t, b: h.b } : null; })();
-    if (e) { p.hk = { x: e.x, y: e.y, z: e.z, b: e.b, t: 0 }; p.wall = 0; say(p, 'hook'); } else { p.hcd = .25; say(p, 'nohook'); }
+    if (e) { p.hk = { x: e.x, y: e.y, z: e.z, b: e.b, t: 0 }; p.wall = 0; p.buf = 0; say(p, 'hook'); } else { p.hcd = .25; say(p, 'nohook'); }
   }
   if (p.hk) {
     const h = p.hk, ox = h.x - (p.x - s * 1.2), oy = h.y - (p.y + c * 1.2), dz = h.z - p.z, dx = ox * c + oy * s, dy = -ox * s + oy * c, d = Math.hypot(dx, dy, dz) || 1; h.t += dt;
@@ -233,18 +233,19 @@ function move(p, inp, E, dt) {
     const along = (p.vx * dx + p.vy * dy + p.vz * dz) / d, k = 1 - Math.min(1, dt * 1.7), ex = p.vx - dx / d * along, ey = p.vy - dy / d * along, ez = p.vz - dz / d * along, al = Math.min(along, 19); // swing dies down, pull does not
     p.vx = dx / d * al + ex * k; p.vy = dy / d * al + ey * k; p.vz = dz / d * al + ez * k; p.on = 0; p.flow = Math.min(1, p.flow + dt * .5);
     h.s = Math.hypot(p.vx, p.vy, p.vz) < 1.6 && h.t > .15 ? (h.s || 0) + dt : 0; // stuck under something: let go instead of dangling
-    if (!inp.hookHold || d < 1.5 || h.t > 2.4 || h.s > .25 || (h.b && !h.b.on) || p.stun > 0) { p.hk = null; p.hcd = h.s > .25 ? .3 : 1.6; p.zcd = Math.max(p.zcd, .7); if (d < 2.4 && p.vy < 6) p.vy = Math.max(p.vy, 5.5); p.dbl = 1; p.climbed = 0; say(p, 'unhook'); }
+    const hop = p.buf > 0 && h.t > .12; if (hop) { p.buf = 0; const v = Math.hypot(p.vx, p.vz) || 1, k = Math.min(1.12, 17 / v); if (k > 1) { p.vx *= k; p.vz *= k; } p.vy = clamp(p.vy + 3.5, 6.5, 13); say(p, 'jump'); } // jump throws you off the rope
+    if (hop || !inp.hookHold || d < 1.5 || h.t > 2.4 || h.s > .25 || (h.b && !h.b.on) || p.stun > 0) { p.hk = null; p.hcd = h.s > .25 ? .3 : 1.6; p.zcd = Math.max(p.zcd, .7); if (d < 2.4 && p.vy < 6) p.vy = Math.max(p.vy, 5.5); p.dbl = 1; p.climbed = 0; say(p, 'unhook'); }
   }
 
   const wasAir = p.air;
   if (p.on && !p.hk) { // ---- on the ground
     p.air = 0; p.climbed = 0; p.wall = 0; p.lwt = 0; p.dbl = p.pu === 'rocket' ? 5 : 0; p.climb = 0;
     const grip = (1 - clamp((slope - .5) / .45, 0, 1) * .85) * (E.wet ? .3 : 1), dnx = p.gx * p.gy, dny = -(1 - p.gy * p.gy), dnz = p.gz * p.gy; // downhill
-    if (crouch && !p.slide && (hsp > 5 || slope > .3)) { p.slide = 1; const k = hsp > 5 ? Math.min(1.25, 13 / hsp) : 1; if (k > 1 && p.dash <= 0) { p.vx *= k; p.vz *= k; } say(p, 'slide'); }
+    if (crouch && !p.slide && (hsp > 5 || slope > .3)) { p.slide = 1; const k = hsp > 5 && p.sc <= 0 ? Math.min(1.25, 13 / hsp) : 1; if (k > 1 && p.dash <= 0) { p.vx *= k; p.vz *= k; } p.sc = 1.2; /* one push per slide, not one per press */ say(p, 'slide'); }
     if (p.slide && (!crouch || (hsp < 2.2 && slope < .3))) p.slide = 0;
     if (p.slide) {
-      const v = Math.hypot(p.vx, p.vy, p.vz) || 1, f = (E.wet ? .6 : 2.6) * (1 - clamp(slope / .5, 0, 1)); p.vx -= p.vx / v * Math.min(v, f * dt); p.vz -= p.vz / v * Math.min(v, f * dt);
-      p.vx += (dnx * g * .95 + wx * 7) * dt; p.vz += (dnz * g * .95 + wz * 7) * dt; p.vy += dny * g * .95 * dt; const n = Math.hypot(p.vx, p.vy, p.vz); if (n > 19) { p.vx *= 19 / n; p.vy *= 19 / n; p.vz *= 19 / n; } p.flow = Math.min(1, p.flow + dt * .3 * (n > 8));
+      const v = Math.hypot(p.vx, p.vy, p.vz) || 1, f = (E.wet ? 1 : 4.4) * (1 - clamp(slope / .5, 0, 1)); p.vx -= p.vx / v * Math.min(v, f * dt); p.vz -= p.vz / v * Math.min(v, f * dt);
+      if (ml > .3 && hsp > 1) { const a = Math.atan2(p.vx * wz - p.vz * wx, p.vx * wx + p.vz * wz), q = clamp(a, -1.9 * dt, 1.9 * dt) * (Math.abs(a) < 2 ? 1 : 0), cq = Math.cos(q), sq = Math.sin(q), X = p.vx; p.vx = X * cq - p.vz * sq; p.vz = X * sq + p.vz * cq; if (Math.abs(a) >= 2) { p.vx += wx * 9 * dt; p.vz += wz * 9 * dt; } } /* pushing carves the slide round, pulling back brakes it: it never adds speed */ p.vx += dnx * g * .95 * dt; p.vz += dnz * g * .95 * dt; p.vy += dny * g * .95 * dt; const n = Math.hypot(p.vx, p.vy, p.vz); if (n > 19) { p.vx *= 19 / n; p.vy *= 19 / n; p.vz *= 19 / n; } p.flow = Math.min(1, p.flow + dt * .3 * (n > 8));
     } else if (p.dash <= 0) {
       const back = mz < -.1 ? .72 : 1, top = (crouch ? 2.8 : 6.6 + 3.2 * p.run) * wm * coffee * back * (p.trip > 0 ? p.tk : 1) * (p.sk || 1);
       const gl = hsp > 3.5 && mz > .3 && !crouch && !inp.hold ? glance(E, p, wx, wz) : 0, gc = Math.cos(gl), gs = Math.sin(gl);

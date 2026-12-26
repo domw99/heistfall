@@ -35,7 +35,7 @@ export class Post {
       for(int i=1;i<13;i++){if(dq&&dr)break;float k=i<5?1.:i<9?2.:4.;if(!dq){q-=o*k;eq=L(q)-mid;dq=abs(eq)>=g;}if(!dr){r+=o*k;er=L(r)-mid;dr=abs(er)>=g;}}
       float x=h?u.x-q.x:u.y-q.y,y=h?r.x-u.x:r.y-u.y,f=((x<y?eq:er)<0.)!=(M<mid)?.5-min(x,y)/(x+y):0.,t=clamp(abs((2.*(N+S+E+W)+ne+nw+se+sw)/12.-M)/R,0.,1.);t=t*t*(3.-2.*t);f=max(f,t*t*.5);
       gl_FragColor=vec4(textureLod(s,u+(h?vec2(0.,f*st):vec2(f*st,0.)),0.).rgb,1.);}`);
-    this.uniforms = this.fin.uniforms; const gl = this.g = r.getContext(); this.tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.wait = []; this.hist = []; this.hold = 0;
+    this.uniforms = this.fin.uniforms; const gl = this.g = r.getContext(); this.tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.wait = []; this.hist = []; this.hold = 0; this.pace = this.capT = this.stk = 0; this.cap = 1; this.again = 4;
     r.domElement.addEventListener('webglcontextrestored', () => { this.tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.wait = []; this.hist = []; }); // after a driver reset the old timers are gone
   }
   size(w, h, samples, bloom) { // w and h in real pixels
@@ -58,10 +58,11 @@ export class Post {
   // Follows the graphics card: sharper when there is time to spare, softer before a frame would be late. Returns true when even the softest picture is too slow.
   adapt(dt, hz) {
     const { g, tq } = this; let ms = 0;
-    if (tq) { const bad = g.getParameter(tq.GPU_DISJOINT_EXT); while (this.wait.length && g.getQueryParameter(this.wait[0], g.QUERY_RESULT_AVAILABLE)) { const q = this.wait.shift(); if (!bad) ms = g.getQueryParameter(q, g.QUERY_RESULT) / 1e6; g.deleteQuery(q); } } else ms = dt * 1000 > 1150 / hz ? dt * 1000 : 500 / hz; // no timer: a late frame counts as too slow
+    if (tq) { const bad = g.getParameter(tq.GPU_DISJOINT_EXT); while (this.wait.length && g.getQueryParameter(this.wait[0], g.QUERY_RESULT_AVAILABLE)) { const q = this.wait.shift(); if (!bad) ms = g.getQueryParameter(q, g.QUERY_RESULT) / 1e6; g.deleteQuery(q); } } else { ms = dt * 1000 > Math.max(1150 / hz, this.pace * 1.15) ? dt * 1000 : 500 / hz; this.capT -= dt; } // no timer (Firefox, Safari): a late frame counts as too slow
     if (ms > 0 && ms < 400) { this.hist.push(ms); if (this.hist.length > 9) this.hist.shift(); } if ((this.hold -= dt) > 0 || this.hist.length < 7) return false;
     const m = this.gpu = [...this.hist].sort((a, b) => a - b)[this.hist.length * .7 | 0], full = 780 / hz, goal = this.scale > .62 ? full : Math.max(full, 12.5); // 60 a second comes before sharpness, 120 only while it still looks good
     let s = this.scale; if (m > goal) s *= Math.max(.7, Math.sqrt(goal / m) * .97); else if (m < goal * .72) s *= Math.min(1.08, Math.sqrt(goal * .85 / m)); else return false; if (s > .62 && this.scale <= .62 && m > full * .8) s = .62;
-    s = Math.min(1, Math.max(.36, s)); const stuck = s === this.scale && m > goal; if (Math.abs(s - this.scale) > .005) { this.scale = s; this.area(); this.hist.length = 0; } this.hold = .15; return stuck;
+    if (!tq) { if (s < this.scale) { this.cap = this.scale * .93; this.capT = this.again = Math.min(60, this.again * 2); } else if (this.capT > 0) s = Math.max(this.scale, Math.min(s, this.cap)); } // sharper only up to what was last too slow, or it would see-saw for ever
+    s = Math.min(1, Math.max(.36, s)); const stuck = s === this.scale && m > goal; if (!tq && stuck && ++this.stk > 40) { this.stk = 0; this.pace = m; s = .8; } /* the softest picture is no faster: something else sets the pace (battery saver), so look good at that pace */ if (Math.abs(s - this.scale) > .005) { this.scale = s; this.area(); this.hist.length = 0; } this.hold = .15; return stuck;
   }
 }

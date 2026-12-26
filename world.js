@@ -187,21 +187,27 @@ function stepLoot(S, dt) {
 
 // ---------- the Landlord: walks through walls towards whoever is richest, and takes everything they carry ----------
 export const RENT = 1.75;
-const richest = S => live(S).filter(p => p.inv <= 0 && p.id !== S.boss?.last).sort((a, b) => value(b) + b.bank * .15 - value(a) - a.bank * .15)[0];
+const prey = (S, b) => { const w = p => (value(p) + p.bank * .15 + 1500) / (Math.hypot(p.x - b.x, (p.y - b.y) * 1.5, p.z - b.z) + 25); return live(S).filter(p => p.inv <= 0 && p.id !== b.last).sort((a, b) => w(b) - w(a))[0]; }; // rich and near: no more marching past three full pockets to reach a fourth
 function stepBoss(S, dt) {
   const { m, E, r } = S; let b = S.boss;
   if (!b) { if (S.t < S.bossAt) return; const far = rooms(S).map(c => cellPos(m, c)).filter(c => live(S).every(p => Math.hypot(c[0] - p.x, c[1] - p.y, c[2] - p.z) > 9)), c = far[r() * far.length | 0] || cellPos(m, rooms(S)[0]); b = S.boss = Object.assign(newPlayer('boss', 'The Landlord', 0, true), { x: c[0], y: c[1] + .2, z: c[2], got: [], tgt: '', re: 0, lift: 0 }); say(S, 'boss', { x: r1(b.x), y: r1(b.y), z: r1(b.z) }); }
-  if (S.t > ROUND - 6) { b.vx = b.vy = b.vz = 0; return; } b.stun = Math.max(0, b.stun - dt); if (b.joy > 0) { b.joy -= dt; b.pose = 'cheer'; b.vx = b.vy = b.vz = 0; return; } b.fx.length = 0; b.brk.length = 0;
-  let t = S.players.find(p => p.id === b.tgt); if ((b.re -= dt) <= 0 || !t || t.out) { b.re = 7; const q = richest(S); if (q && q !== t) { t = q; b.tgt = q.id; b.wait = 0; say(S, 'hunt', { id: q.id }); } else if ((!t || t.out) && (b.wait = (b.wait || 0) + dt) > 6) b.last = ''; } // nobody else left: the last victim gets 6 s of peace
-  if (!t || t.out) { b.vx = b.vy = b.vz = 0; b.pose = b.stun > 0 ? 'stun' : 'cheer'; return; } const [ex, ey] = L2W(S, t.x - b.x, t.y - b.y), ez = t.z - b.z, d = Math.hypot(ex, ez) || 1, sp = Math.min(6.4, 4.4 + S.t / 45) * (b.stun > 0 ? 0 : 1);
+  if (S.t > ROUND - 6) { b.vx = b.vy = b.vz = 0; return; } b.stun = Math.max(0, b.stun - dt); b.lcd = Math.max(0, (b.lcd || 0) - dt); if (b.stun <= 0) b.mad = Math.max(0, (b.mad || 0) - dt); if (b.joy > 0) { b.joy -= dt; b.pose = 'cheer'; b.vx = b.vy = b.vz = 0; return; } b.fx.length = 0; b.brk.length = 0;
+  let t = S.players.find(p => p.id === b.tgt); if (b.rest > 0) b.rest -= dt; /* a stroll between two visits */ else if ((b.re -= dt) <= 0 || !t || t.out) { b.re = 7; const q = prey(S, b); if (q && q !== t) { t = q; b.tgt = q.id; b.wait = 0; say(S, 'hunt', { id: q.id }); } else if ((!t || t.out) && (b.wait = (b.wait || 0) + dt) > 6) b.last = ''; } // nobody else left: the last victim gets 6 s of peace
+  const roam = !t || t.out; if (roam) { if ((b.rt = (b.rt || 0) - dt) <= 0) { const ok = rooms(S), c = cellPos(m, ok[r() * ok.length | 0]); b.rt = 4; b.at = { x: c[0], y: c[1] + .2, z: c[2] }; } t = b.at; } // nobody to visit: he inspects the building
+  const [ex, ey] = L2W(S, t.x - b.x, t.y - b.y), ez = t.z - b.z, d = Math.hypot(ex, ez) || 1, sp = roam ? Math.min(2.6, d * 2) * (b.stun > 0 ? 0 : 1) : Math.min(6.4, 4.4 + S.t / 45) * (b.mad > 0 ? 1.15 : 1) * (b.stun > 0 ? 0 : 1);
+  // the grab: arms up, a moment to dodge, then he throws himself at where you are heading. A miss leaves him out of breath
+  if (b.stun > 0) b.wind = b.lun = b.puff = 0; else if (b.puff > 0) { b.puff -= dt; b.vx = b.vy = b.vz = 0; b.pose = 'ground'; return; }
+  if (!roam && b.stun <= 0 && !(b.wind > 0) && !(b.lun > 0) && b.lcd <= 0 && d > 2.6 && d < 6 && Math.abs(ey) < 1.3) { b.wind = .5 + .2 * S.ease; b.lcd = 5.5; say(S, 'lunge', { id: t.id }); }
+  if (b.wind > 0) { b.wind -= dt; b.vx *= .8; b.vz *= .8; b.vy = 0; b.yaw = Math.atan2(-ex, -ez); b.pose = 'dash'; if (b.wind > 0) return; const ax = ex + clamp(t.vx || 0, -8, 8) * .22, az = ez + clamp(t.vz || 0, -8, 8) * .22, l = Math.hypot(ax, az) || 1; b.lx = ax / l; b.lz = az / l; b.lun = .46; }
   // he does not climb: he drifts straight up or down through the floors, breaking them on the way
   b.yaw = Math.atan2(-ex, -ez); const k = 1 - Math.exp(-dt * 5), up = Math.abs(ey) > 1.6 ? Math.sign(ey) * 3.1 : 0; b.vx += (ex / d * sp - b.vx) * k; b.vz += (ez / d * sp - b.vz) * k; b.vy = up && b.stun <= 0 ? up : clamp(ey * 3, -5, 3) * (b.stun > 0 ? 0 : 1);
-  if (d < 1) { b.vx *= .8; b.vz *= .8; } const [lx, ly] = W2L(S, b.vx, b.vy); b.x = clamp(b.x + lx * dt, .8, m.X - .8); b.y = clamp(b.y + ly * dt, 0, m.Y); b.z = clamp(b.z + b.vz * dt, .8, m.Z - .8); b.pose = b.stun > 0 ? 'stun' : d < 3.4 && Math.abs(ey) < 2 ? 'dash' : 'ground';
+  if (b.lun > 0) { b.lun -= dt; b.vx = b.lx * 12.5; b.vz = b.lz * 12.5; b.yaw = Math.atan2(-b.lx, -b.lz); if (b.lun <= 0) b.puff = .8; }
+  if (d < 1 && !(b.lun > 0)) { b.vx *= .8; b.vz *= .8; } const [lx, ly] = W2L(S, b.vx, b.vy); b.x = clamp(b.x + lx * dt, .8, m.X - .8); b.y = clamp(b.y + ly * dt, 0, m.Y); b.z = clamp(b.z + b.vz * dt, .8, m.Z - .8); b.pose = b.stun > 0 ? 'stun' : b.lun > 0 || !roam && d < 2.6 && Math.abs(ey) < 2 ? 'dash' : 'ground';
   if (b.stun <= 0) { const cx = b.x - E.s * 1.5, cy = b.y + E.c * 1.5, ids = []; near(m, cx - .95, cy - 1.3, b.z - .95, cx + .95, cy + 1.25, b.z + .95, w => { if (w.br && w.k !== 'facade') ids.push(w.id); }); if (ids.length) smash(S, ids, 'boss', b.x, b.y + 1, b.z); }
-  for (const p of live(S)) if (b.stun <= 0 && Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) < RENT) { const n = p.st.length, v = value(p); if (p.inv > 0 || p.stun > 0 || p.id === b.last) continue; if (p.pu !== 'wrap') { b.got.push(...p.st); p.st = []; p.fuse = 0; } if (knock(S, p, ex / d * 9, 6, ez / d * 9, 'landlord', null, 1)) say(S, 'rent', { id: p.id, n, v }); b.re = 0; b.tgt = ''; b.last = p.id; b.joy = 3.6; break; }
+  for (const p of live(S)) if (b.stun <= 0 && Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) < RENT) { const n = p.st.length, v = value(p); if (p.inv > 0 || p.stun > 0 || p.id === b.last) continue; if (p.pu !== 'wrap') { b.got.push(...p.st); p.st = []; p.fuse = 0; } if (knock(S, p, ex / d * 9, 6, ez / d * 9, 'landlord', null, 1)) say(S, 'rent', { id: p.id, n, v }); b.re = 0; b.tgt = ''; b.last = p.id; b.joy = 2.6; b.rest = 4 + 3 * S.ease; b.lun = b.wind = 0; break; }
 }
 export const bounce = p => { Object.assign(p, { vy: 9.5, dbl: 1, dcd: 0, hk: null, man: null }); }; // off a head, with everything ready again
-export function hitBoss(S, by) { const b = S.boss; if (!b || b.stun > .4) return false; b.stun = 4.5; b.joy = 0; const n = b.got.length; for (const i of b.got.splice(0)) { const a = S.r() * 6.28, [x, y] = W2L(S, Math.cos(a) * 4, 5), l = spawnLoot(S, i, b.x - S.E.s * 1.6, b.y + S.E.c * 1.6, b.z, [x, y, Math.sin(a) * 4]); l.lk = .5; } if (by) by.s.bonks++; say(S, 'down', { id: by?.id, n }); return true; }
+export function hitBoss(S, by) { const b = S.boss; if (!b || b.stun > .4) return false; b.stun = 3.6 + .9 * S.ease; b.mad = 5; b.joy = 0; const n = b.got.length; for (const i of b.got.splice(0)) { const a = S.r() * 6.28, [x, y] = W2L(S, Math.cos(a) * 4, 5), l = spawnLoot(S, i, b.x - S.E.s * 1.6, b.y + S.E.c * 1.6, b.z, [x, y, Math.sin(a) * 4]); l.lk = .5; } if (by) by.s.bonks++; say(S, 'down', { id: by?.id, n }); return true; }
 // ---------- revenge from above: anyone already out can drop a piano on the richest thief still inside ----------
 export function dropPiano(S, p) {
   if (!p.out || S.over || S.t > ROUND - 4 || S.t < (p.nextDrop || 0)) return; const t = live(S).filter(q => q.inv <= 0).sort((a, b) => b.bank + value(b) - a.bank - value(a))[0]; if (!t) return;
@@ -259,8 +265,8 @@ export function stepWorld(S, dt) {
   for (const a of ps) if (a.dash > 0 && !a.out) for (const b of ps) { if (a === b || b.out || Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 1.55) continue; if (knock(S, b, a.vx * .7, 4.5, a.vz * .7, 'tackle', a)) a.dash = Math.min(a.dash, .05); }
   for (const a of ps) if (a.vy < -2 && !a.on && a.stun <= 0 && !a.out) { // feet first onto somebody's head: they drop a random handful, you bounce off
     const top = S.tw === 'tiny' ? 1 : 1.75, over = (b, h, w, u = .9) => { const d = a.y - b.y; return d > h - u && d < h + .4 && Math.hypot(a.x - b.x, a.z - b.z) < w; };
-    for (const b of ps) { if (a === b || b.out || b.inv > 0 || b.stun > 0 || a.vy - b.vy > -2.5 || !over(b, top, .85)) continue; const st = b.st; for (let i = st.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [st[i], st[j]] = [st[j], st[i]]; } if (knock(S, b, a.vx * .25, 1, a.vz * .25, 'stomp', a, .3 + r() * .4)) { a.s.stomps++; if (a.bot) bounce(a); break; } }
-    if (S.boss && over(S.boss, 2.7, 1.25, 1.2) && // his shoulders count: a ceiling leaves no room to stand on his head
+    for (const b of ps) { if (a === b || b.out || b.inv > 0 || b.stun > 0 || a.vy - b.vy > -2.5 || a.bot && a.ai.nap > 0 /* only dancing */ || !over(b, top, .85)) continue; const st = b.st; for (let i = st.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [st[i], st[j]] = [st[j], st[i]]; } if (knock(S, b, a.vx * .25, 1, a.vz * .25, 'stomp', a, .3 + r() * .4)) { a.s.stomps++; if (a.bot) bounce(a); break; } }
+    if (S.boss && !(a.bot && (a.ai.kb ||= r() < .6 ? 1 : 2) === 1) && over(S.boss, 2.7, 1.25, 1.2) && /* most bots only ever land on him by accident, and that does not count */ // his shoulders count: a ceiling leaves no room to stand on his head
        hitBoss(S, a)) { say(S, 'bounce', { id: a.id }); if (a.bot) bounce(a); }
   }
   for (const l of S.loot) if (!l.dead && l.by !== null) for (const h of m.chutes) if (!h.off && Math.hypot(l.x - h.x, l.y - h.y, l.z - h.z) < 1.6) { const p = S.players.find(o => o.id === l.by); if (!p || p.out || ITEMS[l.i].fx.startsWith('p:')) continue; l.dead = 1; say(S, 'bank', { id: p.id, v: bank(S, p, [l.i], 1, h === jackpot(S) ? 2.5 : 1.25), n: 1, x: h.x, y: h.y, z: h.z, far: 1 }); }
@@ -278,26 +284,34 @@ function finish(S) {
 
 // ---------- bots ----------
 function edge(m, a, b) { const e = m.edges.get(a < b ? a + '|' + b : b + '|' + a); if (!e) return null; let cost = 1e9, at = null, brk = 0; e.ids.forEach((id, i) => { const x = id < 0 ? null : m.boxes[id], c = !x || !x.on ? 0 : x.br === 1 ? .5 : x.br === 2 ? 1.6 : 1e9; if (c < cost) { cost = c; at = e.at[i]; brk = c > 0; } }); return at ? { cost, at, brk } : null; }
-function flood(S, from) { // cheapest way from here to every room, given what is still standing
+function flood(S, from, avoid = -1) { // cheapest way from here to every room, given what is still standing and which room to stay out of
   const { m, E } = S, n = m.nx * m.nz * m.nf, d = new Float64Array(n).fill(1e9), prev = new Int32Array(n).fill(-1), q = [[0, from]]; d[from] = 0; const nxz = m.nx * m.nz;
   while (q.length) {
     let bi = 0; for (let i = 1; i < q.length; i++) if (q[i][0] < q[bi][0]) bi = i; const [du, u] = q.splice(bi, 1)[0]; if (du > d[u]) continue; const i = u % m.nx, k = (u / m.nx | 0) % m.nz, f = u / nxz | 0;
-    for (const [v, ok, dx, dy] of [[u + 1, i < m.nx - 1, 1, 0], [u - 1, i > 0, -1, 0], [u + m.nx, k < m.nz - 1, 0, 0], [u - m.nx, k > 0, 0, 0], [u + nxz, f < m.nf - 1, 0, 1], [u - nxz, f > 0, 0, -1]]) { if (!ok || !stands(m, v)) continue; const e = edge(m, u, v); if (!e) continue; const rise = -dx * E.s + dy * E.c, c = du + 1 + e.cost + Math.max(0, rise) * 1.6; if (c < d[v]) { d[v] = c; prev[v] = u; q.push([c, v]); } }
+    for (const [v, ok, dx, dy] of [[u + 1, i < m.nx - 1, 1, 0], [u - 1, i > 0, -1, 0], [u + m.nx, k < m.nz - 1, 0, 0], [u - m.nx, k > 0, 0, 0], [u + nxz, f < m.nf - 1, 0, 1], [u - nxz, f > 0, 0, -1]]) { if (!ok || !stands(m, v)) continue; const e = edge(m, u, v); if (!e) continue; const rise = -dx * E.s + dy * E.c, c = du + 1 + e.cost + Math.max(0, rise) * 1.6 + (v === avoid ? 9 : 0); if (c < d[v]) { d[v] = c; prev[v] = u; q.push([c, v]); } }
   }
   return { d, prev };
 }
+// what a bot wants, done the way a person would: the head turns quickly but never snaps, and the legs already run the right way
 export function botThink(S, p, dt) {
+  const y = p.yaw, inp = decide(S, p, dt), a = p.ai, { m, E } = S; let w = p.yaw, go = inp.mz;
+  if (go && !a.exit && S.t < EVAC) { // no walking out of a hole in the front of the building
+    let vx = -Math.sin(w), vz = -Math.cos(w); const o = inp.dash ? 4.5 : 1; if (p.x < o && vx * E.c < 0 || p.x > m.X - o && vx * E.c > 0) vx = 0; if (p.z < o && vz < 0 || p.z > m.Z - o && vz > 0) vz = 0; const l = Math.hypot(vx, vz); if (l < .99) { inp.dash = false; if (l > .2) w = Math.atan2(-vx, -vz); else go = 0; }
+  }
+  const d = Math.atan2(Math.sin(w - y), Math.cos(w - y)); p.yaw = y + clamp(d, -dt * Math.min(15, 3 + Math.abs(d) * 9), dt * Math.min(15, 3 + Math.abs(d) * 9)); const q = w - p.yaw; inp.mz = go * Math.cos(q); inp.mx = -go * Math.sin(q); return inp;
+}
+function decide(S, p, dt) {
   const a = p.ai, { m, E, r } = S, inp = { mx: 0, mz: 0, hold: true, jump: false, dash: false, crouch: false, hook: false, hookHold: true };
-  const bo = S.boss; if (bo && bo.tgt === p.id && bo.stun <= 0 && p.st.length && Math.hypot(bo.x - p.x, bo.y - p.y, bo.z - p.z) < 7 && p.stun <= 0 && r() < dt * .9) { const [ex, ey] = L2W(S, bo.x - p.x, bo.y - p.y); throwTop(S, p, ex, ey + .4, bo.z - p.z); }
+  const bo = S.boss; if (bo && bo.tgt === p.id && bo.stun <= 0 && p.st.length && Math.hypot(bo.x - p.x, bo.y - p.y, bo.z - p.z) < 7 && p.stun <= 0 && r() < dt * .35) { const [ex, ey] = L2W(S, bo.x - p.x, bo.y - p.y); throwTop(S, p, ex, ey + .4, bo.z - p.z); }
   if (p.bank > (a.had || 0)) { a.nap = 9 * S.ease; a.had = p.bank; } // against new players, bots stop for a victory dance after every haul
   if (a.nap > 0 && S.t < EVAC && p.stun <= 0) { a.nap -= dt; a.still = 0; p.yaw += dt * 7; inp.jump = p.on > 0 && r() < dt * 2; return inp; }
   if (p.stun > 0 || p.man || p.zip) return inp; const cx = p.x - E.s * .9, cy = p.y + E.c * .9, here = cellAt(m, cx, cy, p.z); a.re -= dt; a.jc = (a.jc || 0) - dt; a.pan = Math.max(0, (a.pan || 0) - dt); a.still += dt;
   if (a.re <= 0 || (a.lid && !S.loot.some(l => l.id === a.lid))) {
-    a.re = .8 + r() * .7; a.lid = 0; const F = flood(S, here); let g = null; a.exit = 0;
+    a.re = .8 + r() * .7; a.lid = 0; const hot = bo && bo.stun <= 0 && Math.hypot(bo.x - p.x, bo.y - p.y, bo.z - p.z) < 16, mine = hot && bo.tgt === p.id && p.st.length, F = flood(S, here, mine ? cellAt(m, bo.x, bo.y + 1, bo.z) : -1); let g = null; a.exit = 0;
     if (S.t > EVAC + a.nerve) { let bd = 1e9; for (let c = 0; c < F.d.length; c++) { const i = c % m.nx, k = (c / m.nx | 0) % m.nz, q = cellPos(m, c); for (const [ok, x, z] of [[i === 0, -4, q[2]], [i === m.nx - 1, m.X + 4, q[2]], [k === 0, q[0], -4], [k === m.nz - 1, q[0], m.Z + 4]]) if (ok && F.d[c] < bd) { bd = F.d[c]; g = { x, y: q[1] + 1.2, z, c }; } } a.exit = 1; }
-    else if (p.st.length >= a.greed || value(p) > 22000 - 14000 * S.ease || (p.fuse > 0 && p.fuse < 6)) { let bd = 1e9; for (const h of m.chutes) { const d = F.d[h.c] - (h === jackpot(S) ? 6 : 0); if (!h.off && d < bd) { bd = d; g = h; } } }
+    else if (mine && r() > .4 * S.ease || p.st.length >= a.greed || value(p) > 22000 - 14000 * S.ease || (p.fuse > 0 && p.fuse < 6)) { let bd = 1e9; for (const h of m.chutes) { const d = F.d[h.c] - (h === jackpot(S) ? 6 : 0); if (!h.off && d < bd) { bd = d; g = h; } } }
     else if (p.ai.mean > .45 && (g = golden(S))?.st && g !== p && g.inv <= 0 && F.d[cellAt(m, g.x, g.y + 1, g.z)] < 9) a.goal = g; // after the goose thief
-    else { g = null; let bs = -1; for (const l of S.loot) { const c = cellAt(m, l.x, l.y, l.z); if (F.d[c] > 1e8) continue; const sc = ((ITEMS[l.i].v || 3000) + 400) / (F.d[c] * 4 + Math.hypot(l.x - p.x, l.z - p.z) * .4 + 3) * (.6 + r() * .8); if (sc > bs) { bs = sc; g = l; a.lid = l.id; } } }
+    else { g = null; let bs = -1; const taken = new Set(S.players.filter(o => o !== p && o.ai).map(o => o.ai.lid)); /* somebody else is on it already */ for (const l of S.loot) { const c = cellAt(m, l.x, l.y, l.z); if (F.d[c] > 1e8) continue; const sc = ((ITEMS[l.i].v || 3000) + 400) / (F.d[c] * 4 + Math.hypot(l.x - p.x, l.z - p.z) * .4 + 3) * (.6 + r() * .8) * (taken.has(l.id) ? .3 : 1) * (hot && Math.hypot(l.x - bo.x, l.y - bo.y, l.z - bo.z) < 7 ? .3 : 1); if (sc > bs) { bs = sc; g = l; a.lid = l.id; } } }
     // no way there on foot: do what anybody would, and jump for the nearest one
     if (!g) g = (a.exit ? [[-4, p.z], [m.X + 4, p.z], [p.x, -4], [p.x, m.Z + 4]].map(([x, z]) => ({ x, y: cy + .3, z, c: here })) : p.st.length ? m.chutes.filter(h => !h.off) : S.loot).reduce((b, o) => { const d = Math.hypot(o.x - p.x, (o.y - p.y) * 1.5, o.z - p.z); return d < b[0] ? [d, o] : b; }, [1e9, null])[1];
     a.goal = g; a.path = null; if (g) { let c = g.c ?? cellAt(m, g.x, g.y, g.z), n = 0; const path = []; while (c !== here && c >= 0 && n++ < 99) { path.push(c); c = F.prev[c]; } if (c === here) a.path = path; }
@@ -317,6 +331,10 @@ export function botThink(S, p, dt) {
   if (a.pan > 0) { p.yaw = a.pd; inp.mz = 1; if (inp.dash) p.yaw = a.pd; }
   const foe = p.nem && S.players.find(o => o.id === p.nem && !o.out && Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) < 5); // whoever flattened me is worth a detour
   if (p.dcd <= 0 && S.t > 4 && r() < a.mean * dt * (a.goal?.st ? 9 : foe ? 9 - 6 * S.ease : 2.2)) for (const o of a.goal?.st ? [a.goal] : foe ? [foe] : S.players) { if (o === p || o.out || o.inv > 0 || !o.st.length && o !== foe) continue; const [ex, ey] = L2W(S, o.x - p.x, o.y - p.y), ez = o.z - p.z, d = Math.hypot(ex, ez); if (d < 5 && Math.abs(ey) < 1.2) { if (r() < .4 && p.st.length > 1) throwTop(S, p, ex, ey + d * .06, ez); else if (d < 3.4) { p.yaw = Math.atan2(-ex, -ez); inp.dash = true; inp.mz = 1; } break; } }
+  // sees a grab or a charge coming, sometimes, and steps out of its way
+  a.dc = Math.max(0, (a.dc || 0) - dt); const wise = .6 - .45 * S.ease, side = (vx, vz) => { p.yaw = Math.atan2(-vz, vx) + (r() < .5 ? Math.PI : 0); inp.mz = 1; a.pan = .3; a.pd = p.yaw; };
+  if (bo && bo.tgt === p.id && bo.wind > 0 && bo.wind < .22 && a.dc <= 0) { a.dc = 2; if (r() < wise) { side(bo.x - p.x, bo.z - p.z); inp.dash = true; } }
+  else if (a.dc <= 0) for (const o of S.players) if (o !== p && !o.out && o.dash > 0) { const ex = p.x - o.x, ez = p.z - o.z, l = Math.hypot(ex, ez); if (l < 4.5 && Math.abs(o.y - p.y) < 1.2 && (o.vx * ex + o.vz * ez) / l > 9) { a.dc = 1.5; if (r() < wise * .7) { side(ex, ez); inp.jump = p.on > 0; } break; } }
   if (p.on && p.run > .7 && r() < dt * .25) a.cr = .5; if ((a.cr = (a.cr || 0) - dt) > 0) inp.crouch = true;
   return inp;
 }
