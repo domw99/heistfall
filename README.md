@@ -8,14 +8,14 @@
 
 <p align="center">No install. No sign-up. Click, and you're falling.</p>
 
-<p align="center"><a href="https://domw99.github.io/heistfall/trailer.html"><img src="media/trailer-card.webp" alt="Watch the HEISTFALL trailer" width="100%"></a><br>48 seconds, 1440p at 60 frames a second. Turn the sound on.</p>
+<p align="center"><a href="https://domw99.github.io/heistfall/trailer.html"><img src="media/trailer-card.webp" alt="Watch the HEISTFALL trailer" width="100%"></a><br>72 seconds, 1440p at 60 frames a second. Turn the sound on.</p>
 
 <img src="media/h-job.png" alt="The job" width="100%">
 
 <table>
 <tr>
 <td width="50%"><img src="media/run.webp" alt="First-person parkour through three collapsing buildings" width="100%"><br><b>Get in.</b> Vault, slide, wall run, grapple and zipline through a tower that's losing floors as you cross them.</td>
-<td width="50%"><img src="media/loot-run.webp" alt="Thieves carrying loot through the bank and the building site" width="100%"><br><b>Grab everything.</b> Loot piles up on your back. Drop into a green chute to bank it, or it doesn't count.</td>
+<td width="50%"><img src="media/loot-run.webp" alt="Thieves carrying loot across the museum, out of the bank and over the rooftops" width="100%"><br><b>Grab everything.</b> Loot piles up on your back. Drop into a green chute to bank it, or it doesn't count.</td>
 </tr>
 <tr>
 <td width="50%"><img src="media/rivals.webp" alt="A thief lands on a loaded rival and the loot flies out, then the Landlord attacks" width="100%"><br><b>Trust nobody.</b> Charge rivals, land on their heads and take what falls out. Dodge the Landlord, who wants his rent.</td>
