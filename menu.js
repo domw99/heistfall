@@ -12,7 +12,7 @@ const OOPS = ['You had one job', 'Stop that', 'Uh oh', 'It came off. That is on 
 // light is painted on: everything gets darker away from the bulb
 function lit(g, lx, ly, lz) { const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color; for (let i = 0; i < p.count; i++) { const x = lx - p.getX(i), y = ly - p.getY(i), z = lz - p.getZ(i), d = Math.hypot(x, y, z), f = Math.max(0, (x * n.getX(i) + y * n.getY(i) + z * n.getZ(i)) / d), k = .3 + (.3 + f) * 1.5 / (1 + d * d * .16); c.setXYZ(i, c.getX(i) * k, c.getY(i) * k * .93, c.getZ(i) * k * .8); } return g; }
 
-const REG = FLOORS.map((f, i) => i).filter(i => !FLOORS[i].secret), SECRET = FLOORS.map((f, i) => i).filter(i => FLOORS[i].secret); let found = []; try { found = JSON.parse(localStorage['timber.floors'] || '[]').filter(n => FLOORS.some(f => f.n === n && f.secret)); } catch { }
+const REG = FLOORS.map((f, i) => i).filter(i => !FLOORS[i].secret), SECRET = FLOORS.map((f, i) => i).filter(i => FLOORS[i].secret); let found = []; try { found = JSON.parse(localStorage['heistfall.floors'] || '[]').filter(n => FLOORS.some(f => f.n === n && f.secret)); } catch { }
 
 export class Lift {
   constructor(view, o) {
@@ -40,7 +40,7 @@ export class Lift {
   ride(d, mine) { if (this.to !== null || this.busy) return; this.reg = (this.reg + d + REG.length) % REG.length; this.to = REG[this.reg]; if (this.rides > 2 && Math.random() < (this.drop > 0 ? .5 : .1)) { const l = SECRET.filter(i => i !== this.at), n = l.filter(i => !found.includes(FLOORS[i].n)), q = n.length ? n : l; this.to = q[Math.random() * q.length | 0]; } this.rt = 0; this.loud = mine ? 1 : .3; this.rides++; play('lift', .6 * this.loud); }
   arrive() {
     this.room?.free(); this.at = this.to; this.to = null; this.wait = 9; const d = this.door; this.room = makeFloor(this.at, d.dw * 2, d.h, this.mat); if (this.room) { this.room.g.position.set(d.mid, d.y - d.h / 2, d.z - .06); this.g.add(this.room.g); }
-    play('bell', .5 * this.loud); this.jolt = Math.max(this.jolt, .45); const f = FLOORS[this.at]; if (f.secret) { if (!found.includes(f.n)) { found.push(f.n); try { localStorage['timber.floors'] = JSON.stringify(found); } catch { } play('win', .5); } this.wait = 14; this.say(`Secret ${found.length}/${SECRET.length}! Floor ${f.n}. ${f.say}.`.replace('!.', '!'), 9); } else this.say(f.say, 7);
+    play('bell', .5 * this.loud); this.jolt = Math.max(this.jolt, .45); const f = FLOORS[this.at]; if (f.secret) { if (!found.includes(f.n)) { found.push(f.n); try { localStorage['heistfall.floors'] = JSON.stringify(found); } catch { } play('win', .5); } this.wait = 14; this.say(`Secret ${found.length}/${SECRET.length}! Floor ${f.n}. ${f.say}.`.replace('!.', '!'), 9); } else this.say(f.say, 7);
   }
   go() { this.armed = true; this.knock(.8); }
   // something comes off the wall and drops out of the picture

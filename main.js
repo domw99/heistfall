@@ -9,7 +9,7 @@ import { net, host, join, leave, to, toHost, all, PUBLIC, newCode, nextCode } fr
 import { play, music, wake, setMute, setVol, snd, loops, ambience } from './audio.js';
 
 const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, money = v => '$' + Math.round(v).toLocaleString('en-US'), rand = n => Math.random() * n | 0;
-const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('timber.' + k)); return v !== null && typeof v === typeof d && Array.isArray(v) === Array.isArray(d) ? v : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('timber.' + k, JSON.stringify(v)); } catch { } } };
+const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('heistfall.' + k)); return v !== null && typeof v === typeof d && Array.isArray(v) === Array.isArray(d) ? v : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('heistfall.' + k, JSON.stringify(v)); } catch { } } };
 let TOUCH; const FF = 'MozAppearance' in document.documentElement.style, CROUCH = FF ? 'C' : 'SHIFT'; // Firefox always opens its own menu on Shift + right click, so it is told about C
 const setTouch = v => { if (v === TOUCH) return; TOUCH = v; document.body.classList.toggle('touch', v); document.getElementById('lookN').textContent = v ? 'Look speed' : 'Mouse speed'; if (v) document.exitPointerLock?.(); }; setTouch(matchMedia('(pointer:coarse)').matches);
 addEventListener('pointerdown', e => setTouch(e.pointerType !== 'mouse'), true); // whatever was used last: phones with a pen and laptops with a touch screen have both
