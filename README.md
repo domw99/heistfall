@@ -6,7 +6,7 @@
 
 <p align="center"><a href="https://domw99.github.io/heistfall/"><img src="media/play.png" alt="Play now, free" width="360"></a></p>
 
-<p align="center">No install. No sign-up. Click, and you're falling.</p>
+<p align="center">No install. No sign-up. PC, phone or tablet. Click, and you're falling.</p>
 
 <p align="center"><a href="https://domw99.github.io/heistfall/trailer.html"><img src="media/trailer-card.webp" alt="Watch the HEISTFALL trailer" width="100%"></a><br>72 seconds, 1440p at 60 frames a second. Turn the sound on.</p>
 
@@ -14,12 +14,12 @@
 
 <table>
 <tr>
-<td width="50%"><img src="media/run.webp" alt="First-person running with a stolen dice, a crowned T-rex flipping in mid-air, a vampire on a grappling hook and a first-person zipline ride" width="100%"><br><b>Get in.</b> Vault, slide, wall run, double jump into a flip, swing on your grappling hook and ride ziplines through a tower that's losing floors as you cross them.</td>
-<td width="50%"><img src="media/loot-run.webp" alt="A knight grabs a piggy bank next to the vault, a gran leaps across the sunset and a frog prince carries a slot machine over the rooftops" width="100%"><br><b>Grab everything.</b> Loot piles up on your back. Drop into a green chute to bank it, or it doesn't count.</td>
+<td width="50%"><img src="media/run.webp" alt="A first-person zipline ride, a leap through the casino window with a golden goose, a flip in mid-air and a race across the building site" width="100%"><br><b>Get in.</b> Vault, slide, wall run, double jump into a flip, swing on your grappling hook and ride ziplines through a tower that's losing floors as you cross them.</td>
+<td width="50%"><img src="media/loot-run.webp" alt="First-person hands grab crowned golden geese in the bank, four thieves run off with a tower of loot and an octopus in a top hat gets robbed" width="100%"><br><b>Grab everything.</b> Loot piles up on your back. Drop into a green chute to bank it, or it doesn't count.</td>
 </tr>
 <tr>
-<td width="50%"><img src="media/rivals.webp" alt="A banana stomps an alien, the Landlord smacks a thief through the air, then he charges" width="100%"><br><b>Trust nobody.</b> Charge rivals, land on their heads and take what falls out. Dodge the Landlord, who wants his rent and rides the ziplines too.</td>
-<td width="50%"><img src="media/collapse.webp" alt="The building site and the casino collapse" width="100%"><br><b>Get out.</b> Jump before it lands. The later you leap, the more your haul is worth.</td>
+<td width="50%"><img src="media/rivals.webp" alt="First-person charge into a vampire carrying loot, three thieves bowled over at once, the Landlord charging at the camera and a dinosaur flattening an alien" width="100%"><br><b>Trust nobody.</b> Charge rivals, land on their heads and take what falls out. Dodge the Landlord, who wants his rent and rides the ziplines too.</td>
+<td width="50%"><img src="media/collapse.webp" alt="The casino, the building site and the hotel collapse" width="100%"><br><b>Get out.</b> Jump before it lands. The later you leap, the more your haul is worth.</td>
 </tr>
 </table>
 
@@ -70,17 +70,31 @@ Start with six. Level up to unlock the rest, all the way to the Alien at level 2
 
 Then dress them up. There are 92 hats, glasses, moustaches, neck pieces, wristbands and colours to earn, and every one fits every thief.
 
+<img src="media/h-phone.png" alt="Rob it from your phone" width="100%">
+
+<img src="media/phone.webp" alt="Heistfall on a phone with a thumbstick and touch buttons: ramming a vampire in a pink hotel so his loot flies, scooping up treasure and the Golden Goose in a museum, then backing away as the Landlord smashes through a wall" width="100%">
+
+It's the whole game, on the same page and with the same friends. Phone and computer players share a room.
+
+<img src="media/phones.webp" alt="Three phones: grabbing the Golden Goose in the museum, bonking a vampire so his crown and cake fly off, and the Landlord bursting through a wall with a rent notice" width="100%">
+
+- **Turn it sideways.** Your left thumb runs, your right thumb looks around, and the buttons do the rest.
+- **Nothing to install.** Open the link in Chrome on Android, or in Safari on an iPhone or iPad with iOS 16.4 or newer.
+- **A clean screen.** Your money, the clock, who is winning, and big buttons. The rest stays out of your way.
+- **It fits your device.** The game tests your phone or PC when it opens, picks the graphics that run smoothly, and keeps adjusting as you play. You can still choose for yourself in Settings.
+- **Got a controller?** Pair it with your phone and play with that instead.
+
 <img src="media/h-moves.png" alt="Your moves" width="100%">
 
-| Key | Move |
-|---|---|
-| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> + mouse | Run and look |
-| <kbd>Space</kbd> | Jump, again in the air to flip, climb, wall run |
-| <kbd>Shift</kbd> | Slide, roll |
-| Left click | Charge |
-| Right click | Grappling hook |
-| <kbd>F</kbd> | Throw loot |
-| Jump at a zipline | Ride it |
+| Move | Keyboard and mouse | Phone | Controller |
+|---|---|---|---|
+| Run and look | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> + mouse | Left thumb, right thumb | Sticks |
+| Jump, again in the air to flip, climb, wall run | <kbd>Space</kbd> | JUMP | A / Cross |
+| Slide, roll | <kbd>Shift</kbd> | SLIDE | B / Circle |
+| Charge | Left click | CHARGE | Right trigger |
+| Grappling hook | Right click | HOOK | Left trigger |
+| Throw loot | <kbd>F</kbd> | THROW | X / Square |
+| Ride a zipline | Jump at it | Jump at it | Jump at it |
 
 Every key and mouse button can be changed in Settings. So can the crosshair, the field of view, the outlines, the camera shake and plenty more.
 
@@ -88,7 +102,7 @@ New here? **Crime School** teaches every move in a building that waits for you.
 
 Streaming? Turn on **Streamer mode** in Settings. It hides your room code everywhere, and you can still copy it for your friends.
 
-Play online, open a private room with a four-letter code, or go solo. Up to eight play at once, and bots fill the empty spots. Your crew stays together until you leave, and after every heist you get 15 seconds to vote for the next building. Touch controls are built in, and so is any controller: Xbox, PlayStation and Switch ones work right away, and for others the game asks you to press each button once. For the new Steam Controller, use Chrome or Edge and press **Connect Steam Controller** in Settings.
+Play online, open a private room with a four-letter code, or go solo. Up to eight play at once, and bots fill the empty spots. Your crew stays together until you leave, and after every heist you get 15 seconds to vote for the next building. Any controller works: Xbox, PlayStation and Switch ones right away, and for others the game asks you to press each button once. For the new Steam Controller, use Chrome or Edge and press **Connect Steam Controller** in Settings.
 
 <p align="center"><a href="https://domw99.github.io/heistfall/"><img src="media/play.png" alt="Play now, free" width="360"></a></p>
 
