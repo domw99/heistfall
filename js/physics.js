@@ -214,7 +214,7 @@ function move(p, inp, E, dt) {
     return after(p, E);
   }
 
-  const crouch = inp.crouch && ctl && p.wall === 0, slope = Math.acos(clamp(p.gy, -1, 1));
+  const crouch = inp.crouch && ctl && p.wall === 0, duck = crouch && !inp.hold /* keeping low: no climbing by itself */, slope = Math.acos(clamp(p.gy, -1, 1));
   // dash: shoulder charge, goes through plaster
   if (p.dbu > 0 && ctl && p.dcd <= 0) { p.dbu = 0;
     let dx = wx, dz = wz; const l = Math.hypot(dx, dz); if (l < .2) { dx = fx; dz = fz; } else { dx /= l; dz /= l; }
@@ -242,7 +242,7 @@ function move(p, inp, E, dt) {
   if (p.on && !p.hk) { // ---- on the ground
     p.air = 0; p.climbed = 0; p.wall = 0; p.lwt = 0; p.dbl = p.pu === 'rocket' ? 5 : 1; p.climb = 0;
     const grip = (1 - clamp((slope - .5) / .45, 0, 1) * .85) * (E.wet ? .3 : 1), dnx = p.gx * p.gy, dny = -(1 - p.gy * p.gy), dnz = p.gz * p.gy; // downhill
-    if (crouch && !p.slide && (hsp > 5 || slope > .3)) { p.slide = 1; const k = hsp > 5 && p.sc <= 0 ? Math.min(1.25, 13 / hsp) : 1; if (k > 1 && p.dash <= 0) { p.vx *= k; p.vz *= k; } p.sc = 1.2; /* one push per slide, not one per press */ say(p, 'slide'); }
+    p.slo = slope > .3 ? (p.slo || 0) + dt : 0; if (crouch && !p.slide && (hsp > 5 || p.slo > .2 /* not the edge of a step */)) { p.slide = 1; const k = hsp > 5 && p.sc <= 0 ? Math.min(1.25, 13 / hsp) : 1; if (k > 1 && p.dash <= 0) { p.vx *= k; p.vz *= k; } p.sc = 1.2; /* one push per slide, not one per press */ say(p, 'slide'); }
     if (p.slide && (!crouch || (hsp < 2.2 && slope < .3))) p.slide = 0;
     if (p.slide) {
       const v = Math.hypot(p.vx, p.vy, p.vz) || 1, f = (E.wet ? 1 : 4.4) * (1 - clamp(slope / .5, 0, 1)); p.vx -= p.vx / v * Math.min(v, f * dt); p.vz -= p.vz / v * Math.min(v, f * dt);
@@ -257,7 +257,7 @@ function move(p, inp, E, dt) {
     }
     p.vx -= p.gx * 1.2 * dt * 60 * .05; p.vy -= 1.5 * dt * 60 * .05;
   } else if (!p.hk) { // ---- in the air
-    p.air += dt; p.slide = 0;
+    p.air += dt; if (!crouch || p.coy <= .03) p.slide = 0; // a floor seam is not the end of a slide
     if (p.wall) {
       const tx = -p.wz * p.wall, tz = p.wx * p.wall; // along the wall
       const al = Math.abs(p.vx * tx + p.vz * tz), sp = al < 8.6 * wm ? Math.min(8.6 * wm, al + 30 * dt) : Math.min(12.5, al), sgn = Math.sign(p.vx * tx + p.vz * tz) || 1, feel = a => wcast(E, p.x - s * 1 + tx * sgn * a, p.y + c * 1, p.z + tz * sgn * a, -p.wx, 0, -p.wz, 1.15); p.wt += dt;
@@ -276,7 +276,7 @@ function move(p, inp, E, dt) {
   } else { p.air += dt; p.slide = 0; }
 
   // walls: run along them sideways, up them head on
-  if (!p.on && !p.hk && ctl && !p.wall && mz > .3 && p.air > .06 && p.climb <= 0) {
+  if (!p.on && !p.hk && ctl && !p.wall && !duck && mz > .3 && p.air > .06 && p.climb <= 0) {
     for (const sd of [1, -1]) {
       if (hsp < 4.6) break; const h = wcast(E, p.x - s * 1, p.y + c * 1, p.z, rx * sd * .94 + fx * .34, 0, rz * sd * .94 + fz * .34, .95);
       if (!h || h.inside || Math.abs(h.wy) > .5 || h.b.hy + h.b.hx + h.b.hz < 1) continue; const into = fx * h.wx + fz * h.wz; if (into > .35 || into < -.88) continue; if (p.lwt > 0 && h.wx * p.lwx + h.wz * p.lwz > .85) continue;
@@ -294,7 +294,7 @@ function move(p, inp, E, dt) {
     else if (p.dbl > 0 && !(p.vy < -2 && wcast(E, p.x, p.y + .3, p.z, 0, -1, 0, .3 - p.vy * .1))) /* about to land: that press is for the next jump off the floor */ { p.dbl--; p.vy = Math.max(7.2, p.vy + 2.5); p.vx += wx * 2; p.vz += wz * 2; p.buf = 0; say(p, 'double'); }
   }
   // ledges: low ones are vaulted at a run, high ones are grabbed from the air
-  if (ctl && mz > .3 && p.mcd <= 0 && !p.wall && p.dash <= 0) {
+  if (ctl && mz > .3 && p.mcd <= 0 && !p.wall && !duck && p.dash <= 0) {
     let dx = fx, dz = fz; if (p.on && ml > 0) { const l = Math.hypot(wx, wz) || 1; dx = wx / l; dz = wz / l; }
     const a = p.on ? (hsp > 1.5 || p.block > 0) ? ledge(p, E, dx, dz, .5, 1.45) : null : ledge(p, E, dx, dz, p.vy > 3 ? 1 : .35, 2.3);
     if (a && !(p.on && a.b.k === 'step')) {

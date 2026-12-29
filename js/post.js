@@ -59,10 +59,10 @@ export class Post {
   adapt(dt, hz) {
     const { g, tq } = this; let ms = 0;
     if (tq) { const bad = g.getParameter(tq.GPU_DISJOINT_EXT); while (this.wait.length && g.getQueryParameter(this.wait[0], g.QUERY_RESULT_AVAILABLE)) { const q = this.wait.shift(); if (!bad) ms = g.getQueryParameter(q, g.QUERY_RESULT) / 1e6; g.deleteQuery(q); } } else { ms = dt * 1000 > Math.max(1150 / hz, this.pace * 1.15) ? dt * 1000 : 500 / hz; this.capT -= dt; } // no timer (Firefox, Safari): a late frame counts as too slow
-    if (ms > 0 && ms < 400) { this.hist.push(ms); if (this.hist.length > 9) this.hist.shift(); } if ((this.hold -= dt) > 0 || this.hist.length < 7) return false;
+    if (ms > 0) { this.hist.push(Math.min(ms, 400)); if (this.hist.length > 9) this.hist.shift(); } if ((this.hold -= dt) > 0 || this.hist.length < 7) return false;
     const m = this.gpu = [...this.hist].sort((a, b) => a - b)[this.hist.length * .7 | 0], full = 780 / hz, goal = this.scale > .62 ? full : Math.max(full, 12.5); // 60 a second comes before sharpness, 120 only while it still looks good
     let s = this.scale; if (m > goal) s *= Math.max(.7, Math.sqrt(goal / m) * .97); else if (m < goal * .72) s *= Math.min(1.08, Math.sqrt(goal * .85 / m)); else return false; if (s > .62 && this.scale <= .62 && m > full * .8) s = .62;
     if (!tq) { if (s < this.scale) { this.cap = this.scale * .93; this.capT = this.again = Math.min(60, this.again * 2); } else if (this.capT > 0) s = Math.max(this.scale, Math.min(s, this.cap)); } // sharper only up to what was last too slow, or it would see-saw for ever
-    s = Math.min(this.top || 1, Math.max(.36, s)); const stuck = s === this.scale && m > goal; if (!tq && stuck && ++this.stk > 40) { this.stk = 0; this.pace = m; s = .8; } /* the softest picture is no faster: something else sets the pace (battery saver), so look good at that pace */ if (Math.abs(s - this.scale) > .005) { this.scale = s; this.area(); this.hist.length = 0; } this.hold = .15; return stuck;
+    s = Math.min(this.top || 1, Math.max(.36, s)); const stuck = s === this.scale && m > goal; if (!tq && stuck && m < 45 && ++this.stk > 40) { this.stk = 0; this.pace = m; s = .8; } /* the softest picture is no faster: something else sets the pace (battery saver), so look good at that pace */ if (Math.abs(s - this.scale) > .005) { this.scale = s; this.area(); this.hist.length = 0; } this.hold = .15; return stuck;
   }
 }

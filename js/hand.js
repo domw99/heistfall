@@ -46,6 +46,10 @@ export function nets(f, lo, hi, h, sym, ao = [.004, .009, .016]) {
   const S = new Float32Array(P.length / 3); for (let i = 0; i < S.length; i++) { let s = 0; const j = i * 3; for (const d of ao) s += clamp(F(P[j] + N[j] * d, P[j + 1] + N[j + 1] * d, P[j + 2] + N[j + 2] * d) / d) / ao.length; S[i] = .42 + .58 * s; } // soft shade where surface faces surface
   return { P, N, I, S };
 }
+// The sculpted hand comes ready-made from hand.bin (made by pack), because working it out froze slow computers for seconds. Without the file it is worked out here.
+const PARTS = [['P', 3, .25], ['N', 3, 1], ['W', 4, 1], ['Z', 2, 8], ['S', 1, 2], ['B', 4, 0], ['I', 0, 0]];
+export const pack = () => { const m = sculpt(), v = [m.S.length, m.I.length]; for (const [k, , r] of PARTS) for (const x of m[k]) v.push(r ? Math.round(x / r * 32767) & 65535 : x); return new Uint16Array(v); };
+export async function preload(url) { try { const r = await fetch(url), a = new Uint16Array(await r.arrayBuffer()), m = {}; let o = 2; for (const [k, w, s] of PARTS) { const n = w ? a[0] * w : a[1], q = a.subarray(o, o += n); const f = x => (x << 16 >> 16) / 32767 * s; m[k] = k === 'B' ? Uint8Array.from(q) : k === 'W' || k === 'Z' ? Float32Array.from(q, k === 'Z' ? (x, i) => i & 1 ? Math.round(f(x)) /* which finger: a whole number */ : f(x) : f) : Array.from(q, s ? f : undefined); } if (r.ok && o === a.length) skin ||= m; } catch { } }
 let skin; function sculpt() {
   if (skin) return skin; const { P, N, I, S } = nets(field, [-.108, -.043, -.222], [.066, .036, .047], .0028);
   // which bones move each point, and how far along which finger it lies (for the colours)
