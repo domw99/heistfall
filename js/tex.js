@@ -84,7 +84,7 @@ const PART = {
 };
 function part(style, k) { const c = cache[style] ||= {}; if (!c[k]) { seed = 7 + k.charCodeAt(0); SC = k === 'floor' || k === 'wall' ? 2 : 1; c[k] = PART[k](style); SC = 1; } return c; }
 export function surfaces(style) { for (const k in PART) part(style, k); return cache[style]; }
-export function* paintAhead() { for (const style in FLOOR) for (const k in PART) yield part(style, k); } // one small piece at a time, for a menu with nothing better to do
+export function* paintAhead(first) { for (const k in PART) yield part(first, k); yield "next"; for (const style in FLOOR) for (const k in PART) yield part(style, k); } // one small piece at a time, for a menu with nothing better to do
 // draws lettering now, and again once the web fonts have arrived
 const sheet = new Promise(ok => { const l = document.getElementById('fonts'); !l || l.media === 'all' ? ok() : l.addEventListener('load', ok); }); // the game never waits for the font server
 export const lettered = (t, draw) => { draw(); sheet.then(() => Promise.all([document.fonts.load('40px Bangers'), document.fonts.load('40px "Lilita One"')])).then(() => { draw(); t.needsUpdate = true; }, () => { }); return t; };
