@@ -14,7 +14,7 @@ export function newWorld(lvl, seed, players, ease = 0) {
   const steps = m.boxes.filter(b => b.k === 'step');
   for (let tries = 0; S.props.length < Math.min(120, m.solid.length * .8) && tries < 1200; tries++) {
     const k = L.props[r() * L.props.length | 0], P = PROPS[k], c = cellPos(m, m.solid[r() * m.solid.length | 0]), turn = r() < .5 && P.w !== P.d;
-    const b = { on: 1, k, turn: turn ? 1 : 0, hx: (turn ? P.d : P.w) / 2, hy: P.h / 2, hz: (turn ? P.w : P.d) / 2, mu: P.mu, m: P.m, b: P.b || 0, vx: 0, vy: 0, vz: 0, fx: 0, fy: 0, fz: 0, x: c[0] + (r() - .5) * 2, y: c[1] + P.h / 2 + .02, z: c[2] + (r() - .5) * 2 };
+    const b = { on: 1, k, turn: turn ? 1 : 0, hx: (turn ? P.d : P.w) / 2, hy: P.h / 2, hz: (turn ? P.w : P.d) / 2, mu: P.mu, m: P.m, b: P.b || 0, vx: 0, vy: 0, vz: 0, fx: 0, fy: 0, fz: 0, dy: 0, x: c[0] + (r() - .5) * 2, y: c[1] + P.h / 2 + .02, z: c[2] + (r() - .5) * 2 };
     let ok = !S.props.some(o => hits(b, o, .15)) && !steps.some(q => Math.abs(b.x - q.x) < b.hx + q.hx + .1 && Math.abs(b.z - q.z) < b.hz + q.hz + .1 && b.y + b.hy > q.y && b.y - b.hy < q.y + 4.2) /* nothing on the stairs, or over the stairwell to drop on them */ && !m.chutes.some(h => Math.hypot(h.x - b.x, h.y - b.y, h.z - b.z) < 2.2); if (ok) near(m, b.x - b.hx, b.y - b.hy + .03, b.z - b.hz, b.x + b.hx, b.y + b.hy, b.z + b.hz, () => ok = false);
     if (ok) S.props.push(b);
   }
@@ -35,7 +35,7 @@ function stepGoose(S, dt) {
 }
 export const jackpot = S => S.ambient?.k === 'hot' ? S.m.chutes[S.ambient.i] : null; // one chute pays double for a while
 const rooms = S => S.ok || S.m.solid; // still standing
-const hits = (a, b, g = 0) => Math.abs(a.x - b.x) < a.hx + b.hx + g && Math.abs(a.y - b.y) < a.hy + b.hy + g && Math.abs(a.z - b.z) < a.hz + b.hz + g;
+const hits = (a, b, g = 0) => Math.abs(a.y - b.y) < a.hy + b.hy + g && Math.abs(a.x - b.x) < a.hx + b.hx + g && Math.abs(a.z - b.z) < a.hz + b.hz + g;
 export function spawn(S, p) {
   const { m, r } = S, keep = p.remote; let c, yaw = 0, far = 0;
   for (let k = 0; k < 24 && far < 8; k++) { // start clear of furniture, facing the longest view, never a wall
@@ -49,7 +49,7 @@ export function spawn(S, p) {
 export function spawnLoot(S, i, x, y, z, v) {
   const { r, m } = S, pool = LEVELS[S.lvl].loot; if (i === undefined) { const a = pool[r() * pool.length | 0], b = pool[r() * pool.length | 0]; i = r() < .5 && ITEMS[a].v > ITEMS[b].v ? b : a; if (S.tw === 'fowl' && r() < .5) i = r() < .12 ? ID.goose : r() < .4 ? ID.penguin : ID.chicken; } if (S.school && ITEMS[i].fx.startsWith('p:')) i = ITEMS.findIndex(x => x.v > 0); /* no power-ups in class */
   if (x === undefined) { const ok = rooms(S), c = cellPos(m, ok[r() * ok.length | 0]); x = c[0] + (r() - .5) * 2.6; y = c[1] + 1; z = c[2] + (r() - .5) * 2.6; }
-  const l = { id: S.nid++, i, x, y, z, vx: v?.[0] || 0, vy: v?.[1] || 0, vz: v?.[2] || 0, thr: 0, by: null, lk: 0, on: 0, ai: r() * 3, a: r() * 6.28, fuse: 0 }; S.loot.push(l); return l;
+  const l = { id: S.nid++, i, x, y, z, vx: v?.[0] || 0, vy: v?.[1] || 0, vz: v?.[2] || 0, thr: 0, by: null, lk: 0, on: 0, ai: r() * 3, a: r() * 6.28, fuse: 0, rest: 0, sup: null, dead: 0 }; S.loot.push(l); return l;
 }
 const L2W = (S, x, y) => [x * S.E.c + y * S.E.s, -x * S.E.s + y * S.E.c], W2L = (S, x, y) => [x * S.E.c - y * S.E.s, x * S.E.s + y * S.E.c];
 
@@ -128,36 +128,42 @@ export function leap(S, p) {
 }
 
 // ---------- furniture ----------
+const AXES = [['x', 'vx', 'hx', 'fx'], ['y', 'vy', 'hy', 'fy'], ['z', 'vz', 'hz', 'fz']], by = [];
+const rub = (b, f, n, k1, k2) => { const v = Math.hypot(b[k1], b[k2]), q = v > 0 ? Math.max(0, 1 - f * n / v) : 0; b[k1] *= q; b[k2] *= q; };
 function stepProps(S, dt) {
+  let b, was, stop, broke; const hit = w => { const sp = Math.abs(was); if (w.br === 1 && sp > 2.5 || w.br === 2 && sp > 4 && b.m > 1.5 || w.br === 3 && sp > 7.5 && b.m > 6) { (broke ||= []).push(w.id); return; } stop = w; };
   const { m, E } = S, g = G * E.gm, gx = g * E.s, gy = -g * E.c, slick = E.wet ? .35 : 1;
-  for (const b of S.props) {
-    if (!b.on) continue; b.vx += gx * dt; b.vy += gy * dt;
-    const f = b.mu * slick * dt, fr = (n, k1, k2) => { const v = Math.hypot(b[k1], b[k2]), q = v > 0 ? Math.max(0, 1 - f * n / v) : 0; b[k1] *= q; b[k2] *= q; };
-    if (b.fy) fr(Math.abs(gy), 'vx', 'vz'); if (b.fx) fr(Math.abs(gx), 'vy', 'vz');
-    b.fx = b.fy = b.fz = 0;
-    for (const [q, v, h, F] of [['x', 'vx', 'hx', 'fx'], ['y', 'vy', 'hy', 'fy'], ['z', 'vz', 'hz', 'fz']]) {
-      b[v] = clamp(b[v], -15, 15); const was = b[v], steps = Math.max(1, Math.ceil(Math.abs(was) * dt / .14));
+  S.pn = (S.pn || 0) + 1; for (let i = 0; i < S.props.length; i++) {
+    b = S.props[i]; if (!b.on) continue; if (Math.abs(b.vx) > .06 || Math.abs(b.vz) > .06 || Math.abs(b.vy) > .5) b.nap = 0; else if (++b.nap > 30 && (S.pn + i) % 6) continue; /* lying still: a look every sixth step is enough to notice a missing floor */ b.vx += gx * dt; b.vy += gy * dt;
+    by.length = 0; for (const o of S.props) if (o.on && o !== b && hits(b, o, 1)) by.push(o); // the few it could reach in this step
+    const f = b.mu * slick * dt; if (b.fy) rub(b, f, Math.abs(gy), 'vx', 'vz'); if (b.fx) rub(b, f, Math.abs(gx), 'vy', 'vz');
+    b.fx = b.fy = b.fz = 0; const y0 = b.y;
+    for (const [q, v, h, F] of AXES) {
+      b[v] = clamp(b[v], -15, 15); was = b[v]; const steps = Math.max(1, Math.ceil(Math.abs(was) * dt / .14));
       for (let n = 0; n < steps && b[v] === was; n++) {
-        b[q] += was * dt / steps; let stop = null; const broke = [];
-        near(m, b.x - b.hx, b.y - b.hy, b.z - b.hz, b.x + b.hx, b.y + b.hy, b.z + b.hz, w => {
-          const sp = Math.abs(was); if (w.br === 1 && sp > 2.5 || w.br === 2 && sp > 4 && b.m > 1.5 || w.br === 3 && sp > 7.5 && b.m > 6) { broke.push(w.id); return; } stop = w;
-        });
-        if (broke.length) { smash(S, broke, 'prop', b.x, b.y, b.z); if (!stop) b[v] = was * .72; }
+        b[q] += was * dt / steps; stop = broke = null; near(m, b.x - b.hx, b.y - b.hy, b.z - b.hz, b.x + b.hx, b.y + b.hy, b.z + b.hz, hit);
+        if (broke) { smash(S, broke, 'prop', b.x, b.y, b.z); if (!stop) b[v] = was * .72; }
         if (stop) { b[q] = was > 0 ? stop[q] - stop[h] - b[h] - .002 : stop[q] + stop[h] + b[h] + .002; b[F] = 1; if (Math.abs(was) > 3.4) say(S, 'thud', { x: r1(b.x), y: r1(b.y), z: r1(b.z), m: b.m, v: r1(Math.abs(was)) }); b[v] = Math.abs(was) > 1.6 ? -was * .15 : 0; if (b[v] === 0 && was === 0) break; }
       }
-      for (const o of S.props) if (o !== b && o.on && hits(b, o)) {
-        const sd = Math.sign(b[q] - o[q]) || 1; if (was * sd < 0) { const u = (b.m * was + o.m * o[v]) / (b.m + o.m); b[v] = o[v] = u; b[F] = 1; }
+      for (const o of by) if (hits(b, o)) {
+        const sd = Math.sign(b[q] - o[q]) || 1; if (was * sd < 0) { const u = (b.m * was + o.m * o[v]) / (b.m + o.m), lies = q === 'y' && sd > 0 && o.fy && o.dy < .004; /* on top of something that lies still: that is a floor. By only sharing speed with it, stacks kept falling without moving and never slept */ b[v] = !lies ? u : was < -1.6 ? was * .5 : 0; if (!lies || was < -1.6) o[v] = u; b[F] = 1; }
         const to = o[q] + sd * (b[h] + o[h] + .002), old = b[q]; b[q] = to; let bad = false; near(m, b.x - b.hx, b.y - b.hy, b.z - b.hz, b.x + b.hx, b.y + b.hy, b.z + b.hz, () => bad = true); if (bad) b[q] = old;
       }
     }
-    if (b.x < -3 || b.x > m.X + 3 || b.z < -3 || b.z > m.Z + 3 || b.y > m.Y + 12 || b.y < -.2) { b.on = 0; say(S, 'gone', { i: S.props.indexOf(b) }); }
+    b.dy = Math.abs(b.y - y0); if (b.x < -3 || b.x > m.X + 3 || b.z < -3 || b.z > m.Z + 3 || b.y > m.Y + 12 || b.y < -.2) { b.on = 0; say(S, 'gone', { i: S.props.indexOf(b) }); }
   }
 }
 
 function stepLoot(S, dt) {
-  const { m, E } = S, near2 = live(S), g = G * .85 * E.gm;
-  for (const l of S.loot) {
-    const it = ITEMS[l.i], rad = it.r * .8; l.lk = Math.max(0, l.lk - dt); l.thr = Math.max(0, l.thr - dt);
+  const { m, E } = S, near2 = live(S), g = G * .85 * E.gm; let l, rad, n;
+  const t = b => {
+    const dx = l.x - clamp(l.x, b.x - b.hx, b.x + b.hx), dy = l.y - clamp(l.y, b.y - b.hy, b.y + b.hy), dz = l.z - clamp(l.z, b.z - b.hz, b.z + b.hz), d2 = dx * dx + dy * dy + dz * dz; if (d2 >= rad * rad || d2 < 1e-9) return;
+    const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d; l.x += nx * (rad - d); l.y += ny * (rad - d); l.z += nz * (rad - d);
+    const vn = (l.vx - (b.vx || 0)) * nx + (l.vy - (b.vy || 0)) * ny + (l.vz - (b.vz || 0)) * nz; if (vn < 0) { if (b.br === 1 && b.k !== 'facade' && vn < -9) { smash(S, [b.id], 'prop', l.x, l.y, l.z); return; } const e = vn < -2 ? 1.35 : 1; l.vx -= vn * nx * e; l.vy -= vn * ny * e; l.vz -= vn * nz * e; }
+    if (-nx * E.s + ny * E.c > .6) { l.on = 1; l.sup = b; const f = Math.max(0, 1 - 3.4 * dt / n); l.vx *= f; l.vy *= f; l.vz *= f; }
+  };
+  for (l of S.loot) {
+    const it = ITEMS[l.i]; rad = it.r * .8; l.lk = Math.max(0, l.lk - dt); l.thr = Math.max(0, l.thr - dt);
     if (l.fuse > 0 && (l.fuse -= dt) <= 0) { l.dead = 1; boom(S, l.x, l.y, l.z); continue; }
     const alive = it.fx === 'live' || it.fx === 'goose' || it.fx === 'gold';
     if (alive) {
@@ -169,16 +175,10 @@ function stepLoot(S, dt) {
       const [vx, vy] = L2W(S, l.vx, l.vy), nx = toward(vx, Math.cos(l.a) * 3, 16 * dt), nz = toward(l.vz, Math.sin(l.a) * 3, 16 * dt);[l.vx, l.vy] = W2L(S, nx, vy); l.vz = nz;
     } else if (l.on && l.rest > .5 && Math.hypot(l.vx, l.vy, l.vz) < .15 && E.s < .3 && l.sup?.on) { l.vx = l.vy = l.vz = 0; continue; } // asleep
     const q = it.fx === 'balloon' ? -.1 : 1; l.vx += E.s * g * q * dt; l.vy -= E.c * g * q * dt; l.on = 0;
-    let sp = Math.hypot(l.vx, l.vy, l.vz); if (sp > 26) { l.vx *= 26 / sp; l.vy *= 26 / sp; l.vz *= 26 / sp; sp = 26; } const n = Math.max(1, Math.ceil(sp * dt / .25));
+    let sp = Math.hypot(l.vx, l.vy, l.vz); if (sp > 26) { l.vx *= 26 / sp; l.vy *= 26 / sp; l.vz *= 26 / sp; sp = 26; } n = Math.max(1, Math.ceil(sp * dt / .25));
     for (let k = 0; k < n; k++) {
       l.x += l.vx * dt / n; l.y += l.vy * dt / n; l.z += l.vz * dt / n;
-      const t = b => {
-        const dx = l.x - clamp(l.x, b.x - b.hx, b.x + b.hx), dy = l.y - clamp(l.y, b.y - b.hy, b.y + b.hy), dz = l.z - clamp(l.z, b.z - b.hz, b.z + b.hz), d2 = dx * dx + dy * dy + dz * dz; if (d2 >= rad * rad || d2 < 1e-9) return;
-        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d; l.x += nx * (rad - d); l.y += ny * (rad - d); l.z += nz * (rad - d);
-        const vn = (l.vx - (b.vx || 0)) * nx + (l.vy - (b.vy || 0)) * ny + (l.vz - (b.vz || 0)) * nz; if (vn < 0) { if (b.br === 1 && b.k !== 'facade' && vn < -9) { smash(S, [b.id], 'prop', l.x, l.y, l.z); return; } const e = vn < -2 ? 1.35 : 1; l.vx -= vn * nx * e; l.vy -= vn * ny * e; l.vz -= vn * nz * e; }
-        if (-nx * E.s + ny * E.c > .6) { l.on = 1; l.sup = b; const f = Math.max(0, 1 - 3.4 * dt / n); l.vx *= f; l.vy *= f; l.vz *= f; }
-      };
-      near(m, l.x - rad, l.y - rad, l.z - rad, l.x + rad, l.y + rad, l.z + rad, t); for (const b of S.props) if (b.on && Math.abs(b.x - l.x) < b.hx + rad && Math.abs(b.y - l.y) < b.hy + rad && Math.abs(b.z - l.z) < b.hz + rad) t(b);
+      near(m, l.x - rad, l.y - rad, l.z - rad, l.x + rad, l.y + rad, l.z + rad, t); for (const b of S.props) if (b.on && Math.abs(b.y - l.y) < b.hy + rad && Math.abs(b.x - l.x) < b.hx + rad && Math.abs(b.z - l.z) < b.hz + rad) t(b);
     }
     l.rest = l.on ? (l.rest || 0) + dt : 0;
     if (l.x < -2 || l.x > m.X + 2 || l.z < -2 || l.z > m.Z + 2 || l.y < -.5 || l.y > m.Y + 25) l.dead = 1;
@@ -252,7 +252,7 @@ export function stepWorld(S, dt) {
     if (p.fuse > 0 && (p.fuse -= dt) <= 0) { const k = p.st.findIndex(i => ITEMS[i].fx === 'bomb'); if (k >= 0) p.st.splice(k, 1); p.inv = 0; p.fuse = 0; boom(S, cx, cy, p.z); }
     if (p.st.some(i => ITEMS[i].fx === 'goose') && (p.tick -= dt) <= 0) { p.tick = 3 + r() * 2; say(S, 'honk', { id: p.id }); const k = p.st.findIndex(i => ITEMS[i].fx !== 'goose'); if (k >= 0) { const [i] = p.st.splice(k, 1), l = spawnLoot(S, i, cx, cy, p.z, [(r() - .5) * 8, 4, (r() - .5) * 8]); l.lk = .8; if (ITEMS[i].fx === 'bomb') { l.fuse = p.fuse; p.fuse = 0; } } }
     if (p.stun <= 0) for (const l of S.loot) {
-      if (l.dead) continue; const it = ITEMS[l.i], dx = cx - l.x, dy = cy - l.y, dz = p.z - l.z, d = Math.hypot(dx, dy, dz);
+      if (l.dead) continue; const it = ITEMS[l.i], dx = cx - l.x, dy = cy - l.y, dz = p.z - l.z, far = p.pu === 'magnet' ? 7 : 1.15 + it.r; if (dy > far || dy < -far || dx > far || dx < -far) continue; const d = Math.hypot(dx, dy, dz);
       if (l.thr > 0 && l.by !== p.id) { if (d < .95 + it.r && Math.hypot(l.vx, l.vy, l.vz) > 7) { const by = S.players.find(o => o.id === l.by), [vx, vy] = L2W(S, l.vx, l.vy); if (knock(S, p, vx * .55, 4.5, l.vz * .55, l.i, by)) { l.vx *= -.3; l.vy *= -.3; l.vz *= -.3; } l.thr = 0; } continue; }
       if (p.pu === 'magnet' && d < 7 && l.lk <= 0 && p.st.length < CAP) { l.rest = 0; l.vx += dx / (d + .1) * 70 * dt; l.vy += dy / (d + .1) * 70 * dt; l.vz += dz / (d + .1) * 70 * dt; }
       if (d > 1.15 + it.r || l.lk > 0 || p.np > 0) continue;
@@ -261,7 +261,7 @@ export function stepWorld(S, dt) {
     }
     for (const h of m.chutes) if (!h.off && p.st.length && Math.hypot(cx - h.x, cy - h.y, p.z - h.z) < 1.75) { const n = p.st.length, hot = h === jackpot(S) ? 1 : 0, got = bank(S, p, p.st, n, 1 + hot); p.st = []; p.fuse = 0; say(S, 'bank', { id: p.id, v: got, n, x: h.x, y: h.y, z: h.z, hot }); }
     for (const b of S.props) {
-      if (!b.on || Math.abs(b.x - cx) > b.hx + 1.1 || Math.abs(b.y - cy) > b.hy + 1.1 || Math.abs(b.z - p.z) > b.hz + .45) continue; const dx = clamp(cx, b.x - b.hx, b.x + b.hx) - cx, dy = clamp(cy, b.y - b.hy, b.y + b.hy) - cy, dz = clamp(p.z, b.z - b.hz, b.z + b.hz) - p.z, d = Math.hypot(dx, dy, dz) || .01; if (d > .75) continue;
+      if (!b.on || Math.abs(b.y - cy) > b.hy + 1.1 || Math.abs(b.x - cx) > b.hx + 1.1 || Math.abs(b.z - p.z) > b.hz + .45) continue; const dx = clamp(cx, b.x - b.hx, b.x + b.hx) - cx, dy = clamp(cy, b.y - b.hy, b.y + b.hy) - cy, dz = clamp(p.z, b.z - b.hz, b.z + b.hz) - p.z, d = Math.hypot(dx, dy, dz) || .01; if (d > .75) continue;
       const nx = -dx / d, ny = -dy / d, nz = -dz / d, vn = b.vx * nx + b.vy * ny + b.vz * nz;
       if (vn > 4.4 && b.m > 1.5) { const [vx, vy] = L2W(S, b.vx, b.vy); knock(S, p, vx * .9, Math.max(3, vy * .5 + 3), b.vz * .9, b.k, null); }
       else { const [wx, wy] = L2W(S, nx, ny), pv = -(p.vx * wx + p.vy * wy + p.vz * nz); if (pv > 1) { const f = (p.dash > 0 ? 160 : 26) / b.m * dt; b.vx -= nx * f; b.vz -= nz * f; } }
@@ -289,12 +289,13 @@ function finish(S) {
 }
 
 // ---------- bots ----------
-function edge(m, a, b) { const e = m.edges.get(a < b ? a + '|' + b : b + '|' + a); if (!e) return null; let cost = 1e9, at = null, brk = 0; e.ids.forEach((id, i) => { const x = id < 0 ? null : m.boxes[id], c = !x || !x.on ? 0 : x.br === 1 ? .5 : x.br === 2 ? 1.6 : 1e9; if (c < cost) { cost = c; at = e.at[i]; brk = c > 0; } }); return at ? { cost, at, brk } : null; }
+const ways = m => { const o = [], nxz = m.nx * m.nz; for (const [k, e] of m.edges) { const [a, b] = k.split('|').map(Number), d = b - a; o[a * 3 + (d === 1 ? 0 : d === nxz ? 2 : 1)] = e; } return o; }, door = { cost: 0, at: null, brk: false }; // door: the answer of the last edge()
+function edge(m, a, b) { if (a > b) { const q = a; a = b; b = q; } const d = b - a, w = d === 1 ? 0 : d === m.nx ? 1 : d === m.nx * m.nz ? 2 : -1, e = w < 0 ? null : (m.ways ||= ways(m))[a * 3 + w]; if (!e) return null; let cost = 1e9, at = null; for (let i = 0; i < e.ids.length; i++) { const id = e.ids[i], x = id < 0 ? null : m.boxes[id], c = !x || !x.on ? 0 : x.br === 1 ? .5 : x.br === 2 ? 1.6 : 1e9; if (c < cost) { cost = c; at = e.at[i]; } } if (!at) return null; door.cost = cost; door.at = at; door.brk = cost > 0; return door; }
 function flood(S, from, avoid = -1) { // cheapest way from here to every room, given what is still standing and which room to stay out of
-  const { m, E } = S, n = m.nx * m.nz * m.nf, d = new Float64Array(n).fill(1e9), prev = new Int32Array(n).fill(-1), q = [[0, from]]; d[from] = 0; const nxz = m.nx * m.nz;
+  const { m, E } = S, n = m.nx * m.nz * m.nf, d = new Float64Array(n).fill(1e9), prev = new Int32Array(n).fill(-1), q = [from], qd = [0], nxz = m.nx * m.nz; d[from] = 0; const go = (du, u, v, rise) => { if (!stands(m, v)) return; const e = edge(m, u, v); if (!e) return; const c = du + 1 + e.cost + Math.max(0, rise) * 1.6 + (v === avoid ? 9 : 0); if (c < d[v]) { d[v] = c; prev[v] = u; q.push(v); qd.push(c); } };
   while (q.length) {
-    let bi = 0; for (let i = 1; i < q.length; i++) if (q[i][0] < q[bi][0]) bi = i; const [du, u] = q.splice(bi, 1)[0]; if (du > d[u]) continue; const i = u % m.nx, k = (u / m.nx | 0) % m.nz, f = u / nxz | 0;
-    for (const [v, ok, dx, dy] of [[u + 1, i < m.nx - 1, 1, 0], [u - 1, i > 0, -1, 0], [u + m.nx, k < m.nz - 1, 0, 0], [u - m.nx, k > 0, 0, 0], [u + nxz, f < m.nf - 1, 0, 1], [u - nxz, f > 0, 0, -1]]) { if (!ok || !stands(m, v)) continue; const e = edge(m, u, v); if (!e) continue; const rise = -dx * E.s + dy * E.c, c = du + 1 + e.cost + Math.max(0, rise) * 1.6 + (v === avoid ? 9 : 0); if (c < d[v]) { d[v] = c; prev[v] = u; q.push([c, v]); } }
+    let bi = 0; for (let i = 1; i < q.length; i++) if (qd[i] < qd[bi]) bi = i; const u = q[bi], du = qd[bi]; for (let i = bi + 1; i < q.length; i++) { q[i - 1] = q[i]; qd[i - 1] = qd[i]; } q.pop(); qd.pop(); /* in order: of two equal ones the older goes first */ if (du > d[u]) continue; const i = u % m.nx, k = (u / m.nx | 0) % m.nz, f = u / nxz | 0;
+    if (i < m.nx - 1) go(du, u, u + 1, -E.s); if (i > 0) go(du, u, u - 1, E.s); if (k < m.nz - 1) go(du, u, u + m.nx, 0); if (k > 0) go(du, u, u - m.nx, 0); if (f < m.nf - 1) go(du, u, u + nxz, E.c); if (f > 0) go(du, u, u - nxz, -E.c);
   }
   return { d, prev };
 }

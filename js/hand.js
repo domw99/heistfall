@@ -1,7 +1,7 @@
 // The first-person hand: one smooth surface wrapped around a skeleton, sculpted once and coloured per costume.
 // Right hand, palm down: fingers along -z, back of the hand +y, thumb at -x. The left one is its mirror image.
 import * as THREE from 'three';
-const { sin, cos, min, max, hypot } = Math, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, ss = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
+const { sin, cos, min, max } = Math, hypot = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z) /* Math.hypot guards against overflow and takes many times as long */, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, ss = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 const smin = (a, b, k) => { const h = max(k - Math.abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; };
 // knuckle x, y, z, how far it fans out, the three bone lengths, thickness
 const F = [[-.0335, .0005, -.097, .15, .044, .028, .021, .0127], [-.0112, .003, -.104, .035, .049, .031, .022, .013], [.0112, .0015, -.1, -.08, .045, .029, .0215, .0125], [.032, -.003, -.09, -.21, .034, .0215, .019, .0112]];

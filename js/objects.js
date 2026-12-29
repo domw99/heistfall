@@ -88,11 +88,12 @@ function lumps(f, melt, least = .075) {
   }
   return [L, parts.filter(l => !l.lump), L.map(({ c, b, q, i, k, rm, lo, hi }) => ({ c, b, q, i, k, rm, lo, hi }))];
 }
-function clay(k, f) {
-  const [L, rest, D] = lumps(f, CLAY[k][0], CLAY[k][2]), { P, N, I, S, near } = skinOf(k, D, CLAY[k][1]), m = I.length, p = new Float32Array(m * 3), n = p.slice(), c = p.slice(), q = p.slice(), cs = [], v = V(0, 0);
+const kept = {}, lumped = k => { if (!kept[k]) { const q = Q; Q = DETAIL[k] || 1; seed = 7; kept[k] = lumps(IT[k] || PR[k], CLAY[k][0], CLAY[k][2]); Q = q; } return kept[k]; }; // worked out once: for the worker, then for the model itself
+function clay(k) {
+  const [L, rest, D] = lumped(k), { P, N, I, S, near } = skinOf(k, D, CLAY[k][1]), m = I.length, p = new Float32Array(m * 3), n = p.slice(), c = p.slice(), q = p.slice(), cs = [], v = V(0, 0);
   for (let i = 0; i < near.length; i++) { const b = L[near[i]], s = .3 + .7 * S[i]; col.set(b.f?.(v.fromArray(P, i * 3)) || b.c); cs.push(col.r * s, col.g * s, col.b * s); }
   for (let j = 0; j < m; j++) { const i = I[j], o = L[near[i]].o; for (let a = 0; a < 3; a++) { p[j * 3 + a] = P[i * 3 + a]; n[j * 3 + a] = N[i * 3 + a]; c[j * 3 + a] = cs[i * 3 + a]; } q[j * 3] = o.r ?? .6; q[j * 3 + 1] = o.m || 0; q[j * 3 + 2] = o.e || 0; }
-  const g = new THREE.BufferGeometry(); for (const [t, a] of [['position', p], ['normal', n], ['color', c], ['aPbr', q]]) g.setAttribute(t, new THREE.BufferAttribute(a, 3)); return [g, ...rest];
+  delete kept[k]; const g = new THREE.BufferGeometry(); for (const [t, a] of [['position', p], ['normal', n], ['color', c], ['aPbr', q]]) g.setAttribute(t, new THREE.BufferAttribute(a, 3)); return [g, ...rest];
 }
 // Hard-edged facets; j: brightness jitter between faces, per: triangles that share one shade
 const facet = (g, j = 0, per = 1) => { g.computeVertexNormals(); const C = g.attributes.color; for (let i = 0, f = 1; i < C.count; i++) { if (i % (3 * per) === 0) f = 1 + (rnd() - .5) * 2 * j; C.setXYZ(i, C.getX(i) * f, C.getY(i) * f, C.getZ(i) * f); } return g; };
@@ -736,9 +737,9 @@ function shade(g) {
   for (let i = 0; i < p.count; i++) if (q.getZ(i) < .4) { const f = (.8 + .22 * (p.getY(i) - y0) / h) * (n.getY(i) < -.3 ? .85 : 1); c.setXYZ(i, c.getX(i) * f, c.getY(i) * f, c.getZ(i) * f); }
   return g;
 }
-const build = (f, k) => { seed = 7; Q = DETAIL[k] || 1; const parts = (CLAY[k] ? clay(k, f) : f()).flat(9).filter(Boolean); Q = 1; return shade(merge(parts)); };
+const build = (f, k) => { seed = 7; Q = DETAIL[k] || 1; const parts = (CLAY[k] ? clay(k) : f()).flat(9).filter(Boolean); Q = 1; return shade(merge(parts)); };
 const done = g => { g.computeBoundingBox(); g.computeBoundingSphere(); return g; };
-const items = [], props = {};
+const items = [], props = {}, sent = new Set();
 export function itemGeo(i) {
   if (items[i]) return items[i];
   const g = build(IT[ITEMS[i].k], ITEMS[i].k), p = g.attributes.position, v = V(0, 0); g.center(); let R = 0;
@@ -750,7 +751,9 @@ export function propGeo(k) {
   const g = build(PR[k], k), s = V(0, 0), { w, h, d } = PROPS[k]; g.center(); g.boundingBox.getSize(s);
   g.userData.fit = [w / s.x, h / s.y, d / s.z]; g.scale(...g.userData.fit); return props[k] = done(g);
 }
-if (globalThis.Worker) bake(Object.keys(CLAY).map(k => { seed = 7; return [k, lumps(IT[k] || PR[k], CLAY[k][0], CLAY[k][2])[2], CLAY[k][1]]; }));
+// hands the clay models among these to the worker, a step at a time: all of them at once froze a slow phone for two seconds
+export function* bakeAhead(names = Object.keys(CLAY)) { const jobs = []; for (const k of names) if (CLAY[k] && !sent.has(k) && !props[k] && !items[ITEMS.findIndex(q => q.k === k)]) { sent.add(k); jobs.push([k, lumped(k)[2], CLAY[k][1]]); yield; } if (jobs.length) bake(jobs); }
+export function* buildAhead(names) { for (const k of [...names].sort((a, b) => !!CLAY[a] - !!CLAY[b])) yield PR[k] ? propGeo(k) : itemGeo(ITEMS.findIndex(q => q.k === k)); } // clay last, so the worker has time
 let heliG, rotorG;
 // Centred on its box; userData.hub is where the centre of rotorGeo() goes.
 export function heliGeo() {

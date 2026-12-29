@@ -117,8 +117,8 @@ export function drop(m, cells) {
 export const cellAt = (m, x, y, z) => clamp(x / B | 0, 0, m.nx - 1) + m.nx * (clamp(z / B | 0, 0, m.nz - 1) + m.nz * clamp(y / B | 0, 0, m.nf - 1));
 export const cellPos = (m, c) => [(c % m.nx + .5) * B, ((c / (m.nx * m.nz) | 0)) * B + .05, ((c / m.nx | 0) % m.nz + .5) * B];
 export function near(m, x0, y0, z0, x1, y1, z1, fn) {
-  const st = ++m.stamp, seen = m.seen;
-  m.range(x0, y0, z0, x1, y1, z1, c => { for (let i = 0; i < c.length; i++) { const b = c[i]; if (seen[b.id] === st || !b.on) continue; seen[b.id] = st; if (b.x + b.hx > x0 && b.x - b.hx < x1 && b.y + b.hy > y0 && b.y - b.hy < y1 && b.z + b.hz > z0 && b.z - b.hz < z1) fn(b); } });
+  const st = ++m.stamp, seen = m.seen, look = c => { for (let i = 0; i < c.length; i++) { const b = c[i]; if (!b.on || seen[b.id] === st) continue; seen[b.id] = st; if (b.x + b.hx > x0 && b.x - b.hx < x1 && b.y + b.hy > y0 && b.y - b.hy < y1 && b.z + b.hz > z0 && b.z - b.hz < z1) fn(b); } };
+  m.range(x0, y0, z0, x1, y1, z1, look);
 }
 function slab(b, ox, oy, oz, dx, dy, dz) { // distance along the ray, or -1
   let t0 = -1e9, t1 = 1e9, ax = 0;
@@ -133,7 +133,7 @@ function slab(b, ox, oy, oz, dx, dy, dz) { // distance along the ray, or -1
 export function cast(E, ox, oy, oz, dx, dy, dz, max) {
   let best = null, bt = max;
   const test = b => { const t = slab(b, ox, oy, oz, dx, dy, dz); if (t >= 0 && t < bt) { bt = t; const a = slab.ax; best = { t, b, nx: a === 0 ? -Math.sign(dx) : 0, ny: a === 1 ? -Math.sign(dy) : 0, nz: a === 2 ? -Math.sign(dz) : 0, inside: t === 0 }; } };
-  for (const b of E.props) if (b.on) test(b);
+  { const x1 = ox + dx * max, y1 = oy + dy * max, z1 = oz + dz * max, X0 = Math.min(ox, x1) - .01, X1 = Math.max(ox, x1) + .01, Y0 = Math.min(oy, y1) - .01, Y1 = Math.max(oy, y1) + .01, Z0 = Math.min(oz, z1) - .01, Z1 = Math.max(oz, z1) + .01, L = E.props; for (let i = 0; i < L.length; i++) { const b = L[i]; if (b.on && b.y + b.hy > Y0 && b.y - b.hy < Y1 && b.x + b.hx > X0 && b.x - b.hx < X1 && b.z + b.hz > Z0 && b.z - b.hz < Z1) test(b); } } // most furniture is on another floor
   for (let s = 0; s < max; s += 3) { const e = Math.min(max, s + 3), x0 = ox + dx * s, x1 = ox + dx * e, y0 = oy + dy * s, y1 = oy + dy * e, z0 = oz + dz * s, z1 = oz + dz * e; near(E.m, Math.min(x0, x1) - .01, Math.min(y0, y1) - .01, Math.min(z0, z1) - .01, Math.max(x0, x1) + .01, Math.max(y0, y1) + .01, Math.max(z0, z1) + .01, test); if (best && bt <= e) break; }
   return best;
 }
@@ -153,7 +153,7 @@ export const comboOf = n => 1 + .15 * Math.max(0, n - 1);
 const TALL = [.34, .9, 1.46], SHORT = [.34, .62];
 
 function free(E, x, y, z, hs, r = R - .05) { // room to stand here?
-  for (const h of hs) { const X = x - E.s * h, Y = y + E.c * h; let ok = true; const t = b => { const dx = X - clamp(X, b.x - b.hx, b.x + b.hx), dy = Y - clamp(Y, b.y - b.hy, b.y + b.hy), dz = z - clamp(z, b.z - b.hz, b.z + b.hz); if (dx * dx + dy * dy + dz * dz < r * r) ok = false; }; near(E.m, X - r, Y - r, z - r, X + r, Y + r, z + r, t); for (const b of E.props) if (b.on) t(b); if (!ok) return false; }
+  for (const h of hs) { const X = x - E.s * h, Y = y + E.c * h; let ok = true; const t = b => { const dx = X - clamp(X, b.x - b.hx, b.x + b.hx), dy = Y - clamp(Y, b.y - b.hy, b.y + b.hy), dz = z - clamp(z, b.z - b.hz, b.z + b.hz); if (dx * dx + dy * dy + dz * dz < r * r) ok = false; }; near(E.m, X - r, Y - r, z - r, X + r, Y + r, z + r, t); if (ok) for (const b of E.props) if (b.on && Math.abs(b.y - Y) < b.hy + r && Math.abs(b.x - X) < b.hx + r) t(b); if (!ok) return false; }
   return true;
 }
 // is there a ledge in front, between lo and hi metres above our feet, with room on top?
@@ -168,6 +168,8 @@ function ledge(p, E, fx, fz, lo, hi) {
   return null;
 }
 const say = (p, k, v = 1) => p.fx.push([k, v]);
+const COOL = ['buf', 'dbu', 'hbu', 'sc', 'coy', 'mcd', 'zcd', 'hcd', 'dcd', 'stun', 'inv', 'roll', 'trip', 'lwt', 'wc']; // clocks that run down
+const shove = (o, v, a, b, dt) => { const lo = Math.min(a, b, 0) * dt - .012, hi = Math.max(a, b, 0) * dt + .012, e = v - clamp(v, lo, hi); return Math.abs(e) < 1.6 ? clamp(o - e, -.8, .8) : o; };
 
 // The one movement function, shared by the local player and the bots.
 // inp: mx (right), mz (forward), jump/dash/hook/use = pressed this frame, hold/crouch/hookHold = held
@@ -182,11 +184,11 @@ export function stepPlayer(p, inp, E, dt) {
   const { c, s } = E, x = p.x, y = p.y, z = p.z, vx = p.vx, vy = p.vy, vz = p.vz, was = p.man; move(p, inp, E, dt);
   // the body may be shoved out of a wall or up a step in one go; the eyes catch up smoothly (ox, oy, oz)
   const o = Math.hypot(p.ox, p.oy, p.oz), k = Math.max(Math.exp(-dt * 13), 1 - (4.5 + .5 * Math.hypot(vx, vy, vz)) * dt / (o || 1)), dx = p.x - x, dy = p.y - y; p.ox *= k; p.oy *= k; p.oz *= k;
-  if (!p.man && !was && !p.zip) { const v = [dx * c + dy * s, -dx * s + dy * c, p.z - z], a = [vx, vy, vz], b = [p.vx, p.vy, p.vz], n = ['ox', 'oy', 'oz']; for (let i = 0; i < 3; i++) { const lo = Math.min(a[i], b[i], 0) * dt - .012, hi = Math.max(a[i], b[i], 0) * dt + .012, e = v[i] - clamp(v[i], lo, hi); if (Math.abs(e) < 1.6) p[n[i]] = clamp(p[n[i]] - e, -.8, .8); } }
+  if (!p.man && !was && !p.zip) { p.ox = shove(p.ox, dx * c + dy * s, vx, p.vx, dt); p.oy = shove(p.oy, -dx * s + dy * c, vy, p.vy, dt); p.oz = shove(p.oz, p.z - z, vz, p.vz, dt); }
 }
 function move(p, inp, E, dt) {
   const { c, s } = E, W = Math.max(0, weight(p)), wm = Math.max(.72, 1 - W * .013), coffee = p.pu === 'coffee' || E.fast ? 1.22 : 1, g = G * (E.gm || 1);
-  const near = p.man && (1 - p.man.t) * p.man.d < .25, keep = near ? [p.buf, p.dbu, p.hbu] : null; for (const k of ['buf', 'dbu', 'hbu', 'sc', 'coy', 'mcd', 'zcd', 'hcd', 'dcd', 'stun', 'inv', 'roll', 'trip', 'lwt', 'wc']) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
+  const near = p.man && (1 - p.man.t) * p.man.d < .25, keep = near ? [p.buf, p.dbu, p.hbu] : null; for (const k of COOL) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
   if (keep) [p.buf, p.dbu, p.hbu] = keep; /* a press near the end of a climb waits for the feet */ if (inp.jump) p.buf = .15; if (inp.dash) p.dbu = .2; if (inp.hook) p.hbu = .2; else if (!inp.hookHold) p.hbu = 0;
   p.cr = inp.crouch ? (p.cr || 0) + dt : 0;
   const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), fx = -sy, fz = -cy, rx = cy, rz = -sy, ctl = p.stun > 0 ? 0 : 1;
@@ -333,8 +335,9 @@ function after(p, E) {
 }
 function crack(p, b) { b.on = 0; p.brk.push(b.id); p.s.smash++; say(p, b.br === 1 ? 'glass' : 'smash'); }
 
+const close = []; // the furniture in reach during this step
 function collide(p, E, dt, hs) {
-  const { c, s, m } = E, sp = Math.hypot(p.vx, p.vy, p.vz), n = Math.min(40, Math.max(1, Math.ceil(sp * dt / .16))), h = dt / n; p.on = 0; p.block = Math.max(0, (p.block || 0) - dt);
+  const { c, s, m } = E, sp = Math.hypot(p.vx, p.vy, p.vz), n = Math.min(40, Math.max(1, Math.ceil(sp * dt / .16))), h = dt / n; p.on = 0; p.block = Math.max(0, (p.block || 0) - dt); { const g = 1.5 + sp * dt; close.length = 0; for (const b of E.props) if (b.on && Math.abs(b.y - p.y) < b.hy + g + 1.5 && Math.abs(b.x - p.x) < b.hx + g && Math.abs(b.z - p.z) < b.hz + g) close.push(b); }
   for (let k = 0; k < n; k++) {
     p.x += (p.vx * c - p.vy * s) * h; p.y += (p.vx * s + p.vy * c) * h; p.z += p.vz * h; let best = .6;
     for (let q = 0; q < hs.length; q++) {
@@ -354,7 +357,7 @@ function collide(p, E, dt, hs) {
         if (vn < 0) { const e = p.stun > 0 && vn < -5 ? 1.4 : 1; p.vx -= vn * ux * e; p.vy -= vn * uy * e; p.vz -= vn * nz * e; }
         if (q === 0 && uy > best) { best = uy; p.on = 1; p.gx = ux; p.gy = uy; p.gz = nz; p.gb = b; } else if (uy < .5 && uy > -.5) p.block = .1;
       };
-      const X = p.x - s * H, Y = p.y + c * H; for (const b of E.props) if (b.on && Math.abs(b.x - X) < b.hx + R && Math.abs(b.y - Y) < b.hy + R && Math.abs(b.z - p.z) < b.hz + R) test(b);
+      const X = p.x - s * H, Y = p.y + c * H; for (const b of close) if (b.on && Math.abs(b.y - Y) < b.hy + R && Math.abs(b.x - X) < b.hx + R && Math.abs(b.z - p.z) < b.hz + R) test(b);
       near(m, X - R, Y - R, p.z - R, X + R, Y + R, p.z + R, test);
     }
     if (p.y < 0 && p.x > -1 && p.x < m.X + 1 && p.z > -1 && p.z < m.Z + 1) { p.y = 0; p.vy = Math.max(0, p.vy); p.on = 1; p.gx = 0; p.gy = 1; p.gz = 0; } // a falling slab can squash you, not push you through the ground

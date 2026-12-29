@@ -1,12 +1,13 @@
 // Costumed thieves and the Landlord (third person), and first-person arms. Bodies and heads are sculpted once per skin and moved by a skeleton.
 import * as THREE from 'three';
+import { mergeVertices } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { SKINS, LANDLORD } from './data.js';
 import { wear, wearArms, recolour, styleOf } from './gear.js';
 import { nets, handGeo, handBones, onFinger, thick, FAN, panel, KN, down } from './hand.js';
 import { reelMesh } from './hook.js';
 import { box as kitBox, ball as kitBall, cyl as kitCyl, ringg as kitRing, lathe as kitLathe, gem, merge, kitMaterial } from './kit.js';
 
-const PI = Math.PI, TAU = PI * 2, { sin, cos, abs, min, max, sqrt, exp, acos, atan2, hypot } = Math;
+const PI = Math.PI, TAU = PI * 2, { sin, cos, abs, min, max, sqrt, exp, acos, atan2 } = Math, hypot = (x, y, z = 0) => sqrt(x * x + y * y + z * z); // Math.hypot guards against overflow and takes many times as long
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => (t = clamp(t), t * t * (3 - 2 * t));
 const WHITE = '#fbfbfd', INK = '#17171d', GOLD = '#ffc933', SKIN = '#f3bd94', BLUSH = '#ff8f86';
 
@@ -457,7 +458,7 @@ function sculptBody(i) {
     if (w.peg && s < 0) { low.kit(g + 3, cyl(.052, .032, sh - .0, '#a8713c', 0, -sh / 2 - .03, 0, { r: .7, n: 14 }), ringg(.056, .014, GOLD, 0, -.06, 0, { rx: PI / 2, m: 1, r: .3 }), ringg(.04, .01, '#7a4d24', 0, -sh + .02, 0, { rx: PI / 2, r: .7 }), ball(.04, '#5c3a1c', 0, -sh - .055, 0, { sy: .62 })); continue; }
     low.skin(shoes, g + 4, () => [g + 4, 1], { flip: s }); if (foot === 'shoe' || foot === 'boot') low.kit(g + 4, foot === 'boot' ? ringg(.074, .013, w.trim || (w.puff ? '#c9d2e0' : '#4a3020'), 0, .108, .006, { rx: PI / 2, r: .7 }) : [0, 1, 2].map(j => tube([[-.024, .0 - j * .013, -.052 - j * .023 * k], [0, .007 - j * .013, -.058 - j * .023 * k], [.024, .0 - j * .013, -.052 - j * .023 * k]], .0062, sole === '#f4f4f7' ? '#ffffff' : sole, .8)));
     if (w.slip) low.kit(g + 4, [0, 1, 2, 3, 4].map(j => ball(.022 * k, w.own ? '#e8b64a' : '#fff0f3', sin(j * 2.4) * .02 * k, -.0 + (k - 1) * .02, -.075 * k + cos(j * 2.4) * .02 * k, { r: .95, n: 8 }))); }
-  const merged = v => prune(merge(v.flat(9).filter(Boolean))), out = { w, D, inv: bones.map(b => b.matrixWorld.clone().invert()), up: up.done(), low: low.done(), skirt: p.skirt.length ? shade(merged(p.skirt), (x, y) => mix(1, .85, ease((y + .05) / .12))) : null, extra: p.extra && merged(p.extra), note: w.note && merged(w.note()) };
+  const merged = v => prune(merge(v.flat(9).filter(Boolean))), out = { w, D, inv: bones.map(b => b.matrixWorld.clone().invert()), up: up.done(), low: low.done(), skirt: p.skirt.length ? mergeVertices(shade(merged(p.skirt), (x, y) => mix(1, .85, ease((y + .05) / .12))), 1e-5) /* a corner shared by six triangles is draped once */ : null, extra: p.extra && merged(p.extra), note: w.note && merged(w.note()) };
   det = old; return out;
 }
 
@@ -508,7 +509,7 @@ export class Character {
     const skin = geo => { const m = add(new THREE.SkinnedMesh(geo, kitMaterial)); m.bind(sk, new THREE.Matrix4()); m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, w.own ? 1.4 : .95, 0), w.own ? 3 : 1.9); this.root.add(m); return m; }, up = skin(g.up), low = skin(g.low); this.mesh = up;
     this.back = new THREE.Group(); this.back.position.set(0, w.backY || .2, w.back || .2); this.chest.add(this.back);
     this.arm = [0, 1].map(i => { const k = BN.arm + i * 6; return [b[k + 1], b[k + 3], b[k + 4], b[k + 5]]; }); this.leg = [0, 1].map(i => { const k = BN.leg + i * 5; return [b[k + 1], b[k + 3], b[k + 4]]; }); this.leg[0].push(low); // whoever hides your own body keeps what is listed here
-    if (g.skirt) { const s = g.skirt, c = new THREE.BufferGeometry(); for (const k in s.attributes) c.setAttribute(k, k === 'position' || k === 'normal' ? s.attributes[k].clone() : s.attributes[k]); c.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); this.skirt = add(new THREE.Mesh(c, kitMaterial)); this.body.add(this.skirt); }
+    if (g.skirt) { const s = g.skirt, c = new THREE.BufferGeometry(); for (const k in s.attributes) c.setAttribute(k, k === 'position' || k === 'normal' ? s.attributes[k].clone() : s.attributes[k]); c.setIndex(s.index); c.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); this.skirt = add(new THREE.Mesh(c, kitMaterial)); this.body.add(this.skirt); }
     this.face = [0, 1].map(i => { const k = BN.face + i * 5; return { fr: b[k], pu: b[k + 1], up: b[k + 2], lo: b[k + 3], br: b[k + 4], y: b[k].scale.y, by: b[k + 4].position.y }; }); this.fc = new Float32Array(5); this.grip = .35; this.fx = this.fv = 0; this.look = [0, 0, 0, 0]; b[BN.open].scale.setScalar(.001);
     this.cur = new Float32Array(B.n); this.from = new Float32Array(B.n); this.to = new Float32Array(B.n);
     this.was = ''; this.time = this.phase = this.cyc = this.dip = this.dipV = this.lag = 0; this.mixT = 1; this.poseT = 0; this.vy = 0; this.seed = (+skinIndex || 0) * 1.7 + 1; if (fit) wear(this, SKINS[skinIndex].k, fit, () => shape(skinIndex, fit));

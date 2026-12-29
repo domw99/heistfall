@@ -9,7 +9,7 @@ const PAGES = [
     ['sens', 'Look speed', 'Mouse or finger. [ and ] change it while you play', [.1, 5, .05, x]], ['psens', 'Controller look speed', 'How fast the right stick turns you', [.2, 3, .05, x]], ['inv', 'Flip up and down', 'Pull back to look up, like a pilot', 'on'],
     ['dead', 'Stick dead zone', 'Raise it if you drift with your hands off', [.05, .4, .01, pc]], ['rumble', 'Vibration', 'On controllers and phones that can', 'on']]],
   ['video', 'Video', [
-    ['q', 'Graphics', 'Automatic follows your computer', [[-1, 'Automatic'], [2, 'High'], [1, 'Medium'], [0, 'Low']]], ['sharp', 'Sharpest picture', 'Lower is softer, cooler and quieter', [.5, 1, .05, pc]], ['cap', 'Frame rate limit', 'Saves battery. No limit is smoothest', [[0, 'No limit'], [120, '120'], [60, '60'], [30, '30']]],
+    ['q', 'Graphics', 'Automatic tests this device and keeps the best look that runs smoothly', [[-1, 'Automatic'], [2, 'High'], [1, 'Medium'], [0, 'Low']]], ['sharp', 'Sharpest picture', 'Lower is softer, cooler and quieter', [.5, 1, .05, pc]], ['cap', 'Frame rate limit', 'Saves battery. No limit is smoothest', [[0, 'No limit'], [120, '120'], [60, '60'], [30, '30']]],
     ['fov', 'Field of view', 'How much you see to the sides', [80, 120, 1, v => v + '°']], ['bright', 'Brightness', 'For dark rooms and bright windows', [.7, 1.4, .05, pc]], ['ink', 'Ink outlines', 'The drawn lines around everything', [0, 1, .1, pc]]]],
   ['audio', 'Audio', [
     ['vol', 'Volume', 'Everything together', [0, 1, .05, pc]], ['mus', 'Music', 'Songs to run away to', [0, 1, .05, pc]], ['sfx', 'Sound effects', 'Smashing, stealing and shouting', [0, 1, .05, pc]], ['hush', 'Quiet in the background', 'No sound while you are in another window', 'on']]],

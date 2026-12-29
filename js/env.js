@@ -91,8 +91,8 @@ export function buildEnv(scene, renderer, time, tower) {
   const town = buildTown({ cx, cz, P, near }); g.add(town.g);
   const PQ = new THREE.Quaternion(), PO = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), red = C('#ff1a22').multiplyScalar(4), blue = C('#2050ff').multiplyScalar(4), dark = C('#111');
   let wasShut = false; for (const c of car) c.u0 = -999;
-  return { city: list, town: town.g,
-    T, sun, dir, dispose() { scene.remove(g); g.remove(town.g); town.dispose(); env.dispose(); sun.dispose(); g.traverse(o => { o.geometry?.dispose(); if (o.material !== kitMaterial) o.material?.dispose(); }); },
+  return { city: list, town: town.g, many: [city, rm, ...cars, cops, lights],
+    T, sun, dir, dispose() { scene.remove(g); g.remove(town.g); town.dispose(); env.dispose(); sun.dispose(); g.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); if (o.material !== kitMaterial) o.material?.dispose(); }); },
     update(t, cam, focus, shut) { // shut: the police close the two streets on each side, so no bus drives through the ending. Cars already there drive off
       if (shut !== wasShut) { wasShut = shut; for (const c of car) c.u0 = shut && Math.abs(c.lane) < P ? (c.o + t * c.v) % 700 - 350 : -999; }
       U.t.value = t; if (town.g.visible) town.update(t); sky.position.copy(cam.position);

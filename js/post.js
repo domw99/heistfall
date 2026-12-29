@@ -14,6 +14,7 @@ vec4 q=a+b*hi;u=q.xy/q.w*.5+.5;vec2 r=(ro*.06*min(hi,3.)/q.w+.0016)*vec2(sz.y/sz
 vec2 e=smoothstep(vec2(0.),vec2(.12),min(u,1.-u));return vec4(c,e.x*e.y*(1.-smoothstep(9.,18.,hi)));}t0=t;t*=1.195;}return vec4(0.);}`;
 export class Post {
   constructor(r, scene, cam, noise) {
+    if (!r.getContext().getExtension('EXT_color_buffer_float')) Object.assign(small, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat }); // old phones cannot draw into brighter-than-white pictures: less glow, but a picture
     Object.assign(this, { r, scene, cam, scale: 1, gpu: 0, budget: 6.4, q: 2 }); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.pre = mat({ s: { value: null }, k: { value: 1 }, px: { value: new V2() } }, `varying vec2 u;uniform sampler2D s;uniform float k;uniform vec2 px;vec3 f(vec2 o){vec3 c=min(texture2D(s,min(u*k,vec2(k)-px)+o*px).rgb,vec3(24.));float l=max(c.r,max(c.g,c.b));return c*max(0.,l-1.)/max(l,.001);}void main(){gl_FragColor=vec4((f(vec2(-1.,-1.))+f(vec2(1.,-1.))+f(vec2(-1.,1.))+f(vec2(1.,1.)))*.25,1.);}`);
     this.keep = mat({ s: { value: null }, z: { value: null }, k: { value: 1 }, px: { value: new V2() } }, 'varying vec2 u;uniform sampler2D s,z;uniform float k;uniform vec2 px;void main(){vec2 p=min(u*k,vec2(k)-px);gl_FragColor=vec4(min(texture2D(s,p).rgb,vec3(6.)),(1.-textureLod(z,p,0.).r*.99994167)/.07);}'); this.vp = new THREE.Matrix4();
